@@ -40,7 +40,8 @@ jobs:
           GC_KEY_PASS: ${{ secrets.GC_KEYSTORE_PASS }}
         run: |
           if [ -z "$GC_KEYSTORE" ]; then unset GC_KEYSTORE; fi
-          gradle -p android assembleRelease bundleRelease --no-daemon --stacktrace
+          gradle -p android assembleRelease --no-daemon --stacktrace
+          gradle -p android bundleRelease -PstoreBuild=true --no-daemon --stacktrace
       - name: Checksum and signing certificate
         if: steps.sign.outputs.ok == 'true'
         run: |

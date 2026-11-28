@@ -529,6 +529,7 @@ async function ensurePeer(id) {
 }
 const others = (g) => g.members.filter((x) => x !== S.me.id);
 async function post(c, body, local, convId) {
+  if (S.guest && body && body.k !== "noise") body = { ...body, gst: 1 };
   const o = { to: c.id, mid: rid(16), env: await seal(c, body), local, conv: convId || c.id };
   if (o.env.length > MAX_ENV) throw new Error("Too large to send");
   S.outbox.push(o); persist();
@@ -540,7 +541,7 @@ async function fanout(g, body, local) { // send to every other member of a group
 }
 async function sendBody(id, local, body, msg) {
   const c = conv(id); if (!c) return;
-  if (c.ann && c.admin !== S.me.id) return toast("Only the admin can post in this channel");
+  if (c.ann && c.admin !== S.me.id && !(c.admins || []).includes(S.me.id)) return toast("Only the admin can post in this channel");
   msgs(id).push(msg);
   c.last = { text: preview(msg), ts: msg.ts, me: true }; c.request = false; persist();
   renderMessages(); renderList();
@@ -550,10 +551,11 @@ async function sendBody(id, local, body, msg) {
   } catch (e) { setStatus(id, local, "failed"); toast(e.message); }
 }
 function takeReply() { const r = replyTo; cancelReply(); return r ? { re: r } : {}; }
-async function sendText(text) {
-  const c = conv(current); if (!c) return;
-  const ts = Date.now(), local = rid(12), timer = timerFor(c), re = takeReply();
-  await sendBody(current, local, { k: "text", mid: local, text, name: S.me.name, ts, timer, ...re }, { mid: local, me: true, text, ts, status: "sending", exp: timer ? ts + timer : 0, ...re });
+async function sendText(text) { return sendTextTo(current, text, takeReply()); }
+async function sendTextTo(id, text, re = {}) {
+  const c = conv(id); if (!c) return;
+  const ts = Date.now(), local = rid(12), timer = timerFor(c);
+  await sendBody(id, local, { k: "text", mid: local, text, name: S.me.name, ts, timer, ...re }, { mid: local, me: true, text, ts, status: "sending", exp: timer ? ts + timer : 0, ...re });
 }
 async function sendKind(id, kind, fields) { // files and voice messages
   const c = conv(id); if (!c) return;
@@ -575,7 +577,7 @@ async function sendPhoto(id, photo, once) {
 // group admin actions — only the admin's group "state" messages are accepted by members
 async function pushGroupState(g, extraTo = []) {
   g.v = (g.v || 0) + 1;
-  const st = { k: "gstate", gid: g.gid, name: g.name, members: g.members, admin: g.admin, timer: g.timer || 0, v: g.v, name_: S.me.name, ...(g.ann ? { ann: 1 } : {}), ...(g.org ? { org: g.org } : {}) };
+  const st = { k: "gstate", gid: g.gid, name: g.name, members: g.members, admin: g.admin, timer: g.timer || 0, v: g.v, name_: S.me.name, ...(g.ann ? { ann: 1, admins: g.admins || [g.admin] } : {}), ...(g.org ? { org: g.org } : {}) };
   await Promise.all([...new Set([...others(g), ...extraTo])].map(async (id) => { try { await post(await ensurePeer(id), { ...st, name: g.name, mid: rid() }, null, g.gid); } catch {} }));
 }
 async function createGroup(name, ids, ann) {
@@ -607,8 +609,10 @@ async function onEnvelope(m, viaMesh) {
   }
   if (nm && !(groupish && k === "gstate")) c.name = nm.slice(0, 30);
   if (k === "gstate" && body.name_) c.name = String(body.name_).slice(0, 30);
+  if (body.gst && !c.guest) c.guest = true; // they joined from a guest link
   if (k === "heal") { persist(); return; }
   if (k === "call") { if (!(body.gid && isGroup(body.gid))) onCallSignal(c, body); persist(); return; }
+  if (k === "gcall") { onGroupCallSignal(from, body).catch(() => {}); return; }
   if (k === "burn") { // their panic button: erase them everywhere
     delete S.contacts[from]; delete S.msgs[from]; if (S.hidden) delete S.hidden[from]; if (S.sessions) delete S.sessions[from];
     for (const g of Object.values(S.groups || {})) { S.msgs[g.gid] = msgs(g.gid).filter((x) => x.from !== from); g.members = g.members.filter((x) => x !== from); }
@@ -628,7 +632,7 @@ async function onEnvelope(m, viaMesh) {
     if (!members.includes(S.me.id)) { if (g) { sysMsg(g.gid, "You were removed from this group"); g.members = []; g.removed = true; } persist(); renderList(); if (current === body.gid) renderMessages(); return; }
     const name = String(body.name || "Group").slice(0, 40), timer = TIMERS.some((t) => t[0] === +body.timer) ? +body.timer : 0;
     if (!g) {
-      S.groups[body.gid] = { gid: body.gid, name, members, admin: from, timer, v: +body.v, unread: 1, request: !S.contacts[from] && !(S.org && S.org.admin === from), added: Date.now(), ann: !!body.ann, ...(typeof body.org === "string" ? { org: body.org.slice(0, 20) } : {}) };
+      S.groups[body.gid] = { gid: body.gid, name, members, admin: from, timer, v: +body.v, unread: 1, request: !S.contacts[from] && !(S.org && S.org.admin === from), added: Date.now(), ann: !!body.ann, admins: Array.isArray(body.admins) ? body.admins.filter((x) => ID_RE.test(x)).slice(0, 20) : undefined, ...(typeof body.org === "string" ? { org: body.org.slice(0, 20) } : {}) };
       sysMsg(body.gid, `${displayName(c)} added you to "${name}"`);
     } else {
       const added = members.filter((x) => !g.members.includes(x)), gone = g.members.filter((x) => !members.includes(x));
@@ -636,7 +640,7 @@ async function onEnvelope(m, viaMesh) {
       if (added.length) sysMsg(g.gid, `${added.map(memberName).join(", ")} joined`);
       if (gone.length) sysMsg(g.gid, `${gone.map(memberName).join(", ")} left`);
       if ((g.timer || 0) !== timer) sysMsg(g.gid, timer ? `Disappearing messages: ${timerLabel(timer)}` : "Disappearing messages off");
-      Object.assign(g, { name, members, timer, v: +body.v, ann: !!body.ann });
+      Object.assign(g, { name, members, timer, v: +body.v, ann: !!body.ann, admins: Array.isArray(body.admins) ? body.admins.filter((x) => ID_RE.test(x)).slice(0, 20) : undefined });
     }
     for (const id of members) ensurePeer(id).catch(() => {});
     persist(); renderList(); if (current === body.gid) renderMessages(); return;
@@ -651,7 +655,7 @@ async function onEnvelope(m, viaMesh) {
   const target = conv(cid);
   if (!target) return;
   if (isGroup(cid) && !target.members.includes(from)) return; // not a member: ignore
-  if (target.ann && from !== target.admin && k !== "react") return; // announcement channel: only the admin posts
+  if (target.ann && from !== target.admin && !(target.admins || []).includes(from) && k !== "react") return; // announcement channel: only the admin posts
   const list = msgs(cid), mid = safeMid(body.mid);
   if (list.some((x) => x.mid === mid)) return;
   if (k === "pin") { const ref = String(body.ref || ""); if (list.some((x) => x.mid === ref)) { target.pinMsg = body.on ? ref : target.pinMsg === ref ? null : target.pinMsg; persist(); if (current === cid) renderMessages(true); } return; }
@@ -853,20 +857,20 @@ function renderList() {
   const q = $("#search").value.trim().toLowerCase();
   const all = [...Object.values(S.contacts), ...Object.values(S.groups || {})];
   const unreadChats = all.filter((c) => c.unread).length, unreadMsgs = all.reduce((n, c) => n + (c.unread || 0), 0);
-  $("#unread-n").textContent = unreadChats || "";
+  $("#unread-n").textContent = unreadChats || ""; renderFolderChips();
   const tb = $("#tab-badge"); tb.textContent = unreadMsgs > 99 ? "99+" : unreadMsgs; tb.classList.toggle("hidden", !unreadMsgs);
   const missed = allCalls().filter((x) => x.m.cst === "missed" && x.m.ts > (S.settings.callsSeen || 0)).length, cbd = $("#calls-badge");
   if (cbd) { cbd.textContent = missed; cbd.classList.toggle("hidden", !missed || tab === "calls"); }
   $("#tab-av").innerHTML = identicon(S.me.id);
   const items = all.filter((c) => (!q || displayName(c).toLowerCase().includes(q) || (c.id || "").toLowerCase().includes(q)) &&
-      (listFilter === "all" || (listFilter === "unread" && c.unread) || (listFilter === "groups" && c.gid) || (listFilter === "pinned" && c.pinned)))
+      (listFilter === "all" || (listFilter === "unread" && c.unread) || (listFilter === "groups" && c.gid) || (listFilter === "pinned" && c.pinned) || (listFilter.startsWith("f:") && inFolder(listFilter.slice(2), chatKey(c)))))
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.pinned || 0) - (a.pinned || 0) || (b.last?.ts || b.added || 0) - (a.last?.ts || a.added || 0));
   $("#empty-list").classList.toggle("hidden", all.length > 0);
   const html = items.map((c) => { const key = chatKey(c); return `
     <div class="chat-item ${key === current ? "active" : ""} ${c.unread ? "unread" : ""}" data-id="${esc(key)}">
       ${avatarHtml(key, !!c.gid)}
       <div class="meta">
-        <div class="row"><span class="name">${esc(displayName(c))}${(S.blocked || {})[c.id] ? '<span class="tag">BLOCKED</span>' : c.request ? '<span class="tag">NEW</span>' : ""}</span><span class="time">${c.last ? fmtTime(c.last.ts) : ""}</span></div>
+        <div class="row"><span class="name">${esc(displayName(c))}${(S.blocked || {})[c.id] ? '<span class="tag">BLOCKED</span>' : c.request ? '<span class="tag">NEW</span>' : c.guest ? '<span class="tag">GUEST</span>' : ""}</span><span class="time">${c.last ? fmtTime(c.last.ts) : ""}</span></div>
         <div class="row"><span class="last ${c.last && /^(📞|🎥) Missed/.test(c.last.text) ? "miss" : ""}">${c.last ? (c.last.me && !/^(📞|🎥) /.test(c.last.text) ? "You: " : "") + esc(c.last.text) : '<span class="muted">' + (c.gid ? c.members.length + " members" : esc(c.id)) + "</span>"}</span>
           <span class="icons">${c.timer ? IC.timer : ""}${c.pinned ? IC.pin : ""}${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</span></div>
       </div>
@@ -877,6 +881,7 @@ function chatItemMenu(id) {
   const c = conv(id); if (!c) return;
   menu(displayName(c), "", [
     [c.pinned ? "📌  Unpin chat" : "📌  Pin chat", () => togglePin(c)],
+    ["🗂  Add to folder", () => pickFolder(id)],
     [c.unread ? "✓  Mark as read" : "●  Mark as unread", () => { c.unread = c.unread ? 0 : 1; persist(); renderList(); }],
     [c.gid ? "🚪  Leave group" : "🗑️  Delete chat", () => { current = id; c.gid ? leaveGroup(c) : deleteChat(); }, "danger"],
   ]);
@@ -896,6 +901,7 @@ function renderYou() {
         <button id="you-copy">${IC.copy}Copy ID</button>
       </div>
     </div>
+    ${S.guest ? `<div class="notice">👤 Guest account on this device. It erases itself after 30 days without use and has no passcode. <a href="#" data-act="pass">Set a passcode</a> to make it a full account.</div>` : ""}
     ${STORAGE_MODE !== "indexeddb" ? `<div class="notice">⚠️ This browser may erase Raazdar when it closes. Keep an encrypted backup.</div>` : ""}
     <div class="card-h">Plan</div>
     <div class="card">
@@ -913,6 +919,8 @@ function renderYou() {
     <div class="card-h">Messages</div>
     <div class="card">
       ${rowItem("star", "Starred messages", "", 'data-act="starred"')}
+      ${S.guest ? "" : rowItem("share", "Guest link for clients  ✦", "Clients message you with one tap, no app setup", 'data-act="guestlink"')}
+      ${rowItem("shield", "Check a message or link", "Is it a scam? Checked on your phone", 'data-act="check"')}
       ${rowItem("bell", "Broadcast", "One message to many, sent privately", 'data-act="broadcast"')}
       ${rowItem("save", "Storage and data", "Space used, clear downloaded files", 'data-act="storage"')}
       ${rowItem("bell", "Notifications", S.settings.push ? "On · never show names or text" : "Off · never show names or text", 'data-act="notif"')}
@@ -925,7 +933,7 @@ function renderYou() {
       ${rowItem("info", "Help and feedback", "FAQ, contact, what's new", 'data-act="help"')}
       ${rowItem("heart", "Invite a friend", "Share your private invite link", 'data-act="invite"')}
     </div>
-    <p class="ver">Raazdar 7.4 · no phone · no email · no trace</p>`;
+    <p class="ver">Raazdar 7.5 · no phone · no email · no trace</p>`;
   $("#you-name").onclick = renameSelf;
   $("#you-qr").onclick = myQrDialog;
   $("#you-share").onclick = shareInvite;
@@ -998,7 +1006,7 @@ function renderSecurity() {
 }
 const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(),
   secinfo: () => securityDialog(), privacy: () => privacyDialog(), move: () => moveDialog(), invite: () => shareInvite(), panic: () => panicSettings(), stealth: () => stealthDialog(), lock: () => lockNow(), wipe: () => wipeDialog(),
-  broadcast: () => broadcastDialog(), storage: () => storageDialog(), help: () => helpDialog(),
+  broadcast: () => broadcastDialog(), check: () => checkTextDialog(), guestlink: () => guestLinkDialog(), storage: () => storageDialog(), help: () => helpDialog(),
   plus: () => planDialog(), org: () => { const inv = Object.keys(S.orgInvites || {}); if (!S.org && inv.length) return orgInviteDialog(inv[0]); orgDialog(); }, theme: () => themeDialog() };
 for (const id of ["#you-body", "#sec-body"]) $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b && ACTIONS[b.dataset.act]) ACTIONS[b.dataset.act](); });
 
@@ -1007,7 +1015,7 @@ function headerFor(c) {
   const av = $("#chat-avatar"); av.className = "avatar" + (c.gid ? " group" : ""); av.innerHTML = identicon(key);
   $("#chat-name").textContent = displayName(c);
   if (!c.gid && c.verified && c.verified === c.sign) { const v = document.createElement("span"); v.className = "verified"; v.title = "Safety number verified"; v.textContent = " ✓"; $("#chat-name").appendChild(v); }
-  $("#btn-call").classList.toggle("hidden", !!c.gid); $("#btn-vcall").classList.toggle("hidden", !!c.gid);
+  $("#btn-call").classList.toggle("hidden", !!(c.gid && (c.ann || c.removed))); $("#btn-vcall").classList.toggle("hidden", !!(c.gid && (c.ann || c.removed)));
   const tmr = timerFor(c), ext = S.org && S.org.policy && S.org.policy.external && !c.gid && !isColleague(c.id);
   if (!c.gid && isColleague(c.id)) { const o = document.createElement("span"); o.className = "tag org"; o.textContent = "🏢 " + S.org.name; $("#chat-name").appendChild(o); }
   if (ext) { const o = document.createElement("span"); o.className = "tag ext"; o.textContent = "External"; $("#chat-name").appendChild(o); }
@@ -1118,6 +1126,7 @@ function bubbleBody(m) {
     return `<button class="filecard ${lvl ? "f-" + lvl : ""}" data-file="${esc(m.mid)}"><span class="fi">${esc(ext)}</span><span><span class="fn">${esc((m.name || "file").replace(BIDI, "�"))}</span><span class="fs">${fmtSize(m.size || 0)} · ${act}</span></span></button>${shieldLine(m)}`;
   }
   if (m.kind === "voice") return `<div class="voice" data-voice="${esc(m.mid)}"><button class="play" data-play="${esc(m.mid)}" aria-label="Play">${playing === m.mid ? IC.pause : IC.play}</button><div class="wave">${waveBars(m)}</div><span class="vd">${fmtDur(m.dur || 0)}</span></div>`;
+  if (m.kind !== "img" && !m.me && m.text && !m.revealed && (m.scam === undefined ? (m.scam = scamCheck(m.text).level === "danger") : m.scam)) return esc(m.text) + `<button class="mshield s-danger scam-tag" data-scam="${esc(m.mid)}">🛑 This looks like a scam. Tap to see why.</button>`;
   if (m.kind !== "img") return esc(m.text) + (!m.me && conv(current) && conv(current).request && RISKY_LINK.test(m.text || "") ? `<div class="mshield s-warn">⚠️ This message from someone you haven't added contains a link. Scammers use fake invitations, prizes and bank alerts. Don't open it or share codes.</div>` : "");
   if (!m.me && !m.revealed && conv(current) && conv(current).request && m.data && !m.once) return `<button class="once open" data-reveal="${esc(m.mid)}">🛡️ Photo from someone you haven't added · tap to view</button>`;
   if (m.data && !m.once) return `<img class="photo" src="${esc(photoUrl(m.mid, m.data))}" data-mid="${esc(m.mid)}" alt="Photo" />`;
@@ -1143,7 +1152,7 @@ function renderMessages(keepScroll) {
   if (c.ann) html += `<div class="sys">📢 Announcement channel: ${c.admin === S.me.id ? "only you can post here" : "only the admin can post here"}.</div>`;
   if (inOrgChat(c) && S.org.policy && (S.org.policy.timer || S.org.policy.noForward || S.org.policy.noSave)) html += `<div class="sys">🏢 ${esc(S.org.name)} office rules apply in this chat.</div>`;
   if (!c.gid && S.org && S.org.policy && S.org.policy.external && !isColleague(c.id) && c.id !== S.me.id) html += `<div class="sys ext-warn">⚠️ External: this person is not in ${esc(S.org.name)}. Be careful with anyone claiming to be a colleague or your boss.</div>`;
-  if (!rec) $("#composer").classList.toggle("hidden", !!(c.ann && c.admin !== S.me.id));
+  if (!rec) $("#composer").classList.toggle("hidden", !!(c.ann && c.admin !== S.me.id && !(c.admins || []).includes(S.me.id)));
   const pm = c.pinMsg && msgs(current).find((x) => x.mid === c.pinMsg && !x.deleted); let pb = $("#pin-bar");
   if (pm) {
     if (!pb) { pb = document.createElement("button"); pb.id = "pin-bar"; pb.className = "pin-bar"; $("#messages").before(pb); }
@@ -1194,6 +1203,7 @@ $("#messages").addEventListener("click", (e) => {
   if (selecting) { const mm = e.target.closest(".msg"); if (mm) { e.preventDefault(); e.stopPropagation(); toggleSel(mm.dataset.m); } return; }
   const j = e.target.closest("[data-jump]"); if (j) return jumpTo(j.dataset.jump);
   const p = e.target.closest("[data-play]"); if (p) return toggleVoice(p.dataset.play);
+  const sc = e.target.closest("[data-scam]"); if (sc) { const m = msgs(current).find((x) => x.mid === sc.dataset.scam); if (m) scamDialog(m); return; }
   const cb = e.target.closest("[data-callback]"); if (cb) { const c = conv(current); if (c && !c.gid) { if (!CALL_OK()) return toast(IS_ONION ? "Calls need the normal address, not Tor" : "Calls aren't supported in this browser"); startCall(cb.dataset.callback === "video"); } return; }
   const rv = e.target.closest("[data-reveal]"); if (rv) { const m = msgs(current).find((x) => x.mid === rv.dataset.reveal); if (m) { m.revealed = true; renderMessages(true); } return; }
   const rq = e.target.closest("[data-req]"); if (rq) { const c = conv(current); if (!c) return; if (rq.dataset.req === "accept") { c.request = false; persist(); renderList(); renderMessages(true); toast("Accepted"); } else if (c.gid) leaveGroup(c); else toggleBlock(c.id); return; }
@@ -1264,12 +1274,14 @@ function msgMenu(mid) {
   if (!m.deleted) items.push(["↩️  Reply", () => startReply(m)]);
   if (canForward(m)) items.push(["↪️  Forward", () => forwardDialog(m)]);
   if (!m.deleted && m.text) items.push(["📋  Copy", () => copy(m.text, "Copied")]);
+  if (!m.me && !m.deleted && m.kind !== "voice") items.push(["🛡️  Is this safe?", () => scamDialog(m)]);
   if (m.me && !m.deleted && m.text && !m.kind && Date.now() - m.ts < EDIT_MS && !(c && c.ann && c.admin !== S.me.id)) items.push(["✏️  Edit", () => startEdit(m)]);
   items.push(["🗑️  Delete", () => deleteSheet([m]), "danger"]);
   items.push(["⋯  More…", () => menu("", `<div class="preview-msg">${esc(preview(m))}</div>`, [
     ["‹  Back", () => msgMenu(mid), "back"],
     ...(!m.deleted ? [[c && c.pinMsg === m.mid ? "📌  Unpin" : "📌  Pin", () => pinMsg(id, m)]] : []),
     ["ℹ️  Info", () => msgInfo(m)],
+    ...(!m.deleted ? [["⏰  Remind me  ✦", () => remindDialog(m)]] : []),
     ...(!m.deleted ? [[m.star ? "☆  Unstar" : "⭐  Star", () => { m.star = !m.star; persist(); renderMessages(true); }]] : []),
     ...(!m.deleted && m.kind === "file" ? [["⬇️  Save file", () => saveFile(m.mid)]] : []),
     ["☑️  Select", () => startSelect(mid)],
@@ -1399,9 +1411,10 @@ function attachSheet() {
       <button data-a="camera"><span class="ai">${IC.camera}</span>Camera</button>
       <button data-a="video"><span class="ai">${IC.play}</span>Video</button>
       <button data-a="file"><span class="ai">${IC.doc}</span>Document</button>
+      <button data-a="sched"><span class="ai">${IC.timer}</span>Schedule</button>
     </div><p class="muted small center mt">Photos are cleaned of location and camera data. Files and videos up to ${fmtSize(BIG_MAX)}.</p>`, [["Cancel", () => {}]]);
   document.querySelectorAll(".attach-grid button").forEach((b) => b.onclick = () => {
-    closeModal(); const f = $("#file");
+    closeModal(); if (b.dataset.a === "sched") return scheduleDialog(); const f = $("#file");
     const d = $("#file-doc");
     if (b.dataset.a === "file" || b.dataset.a === "video") { if (b.dataset.a === "video") d.setAttribute("accept", "video/*"); else d.removeAttribute("accept"); return d.click(); }
     if (b.dataset.a === "camera") f.setAttribute("capture", "environment"); else f.removeAttribute("capture");
@@ -1618,6 +1631,7 @@ function passDialog() {
       err("#npe", "Checking…");
       if (await openVault(await IDB.get(otherSlot()), p).then(() => true, () => false)) return err("#npe", "Choose a different passcode");
       vaultSalt = rand(16); vaultKey = await deriveVaultKey(p, vaultSalt, vaultKdf.iter, vaultKdf.h); await flush(); toast("Passcode changed");
+      if (S.guest) { delete S.guest; LS.del("gpass"); LS.set("autoerase", "0"); persist(); renderYou(); toast("You now have a full, passcode-protected account"); }
     }, "primary"], ["Cancel", () => {}]]);
 }
 function wipeDialog() {
@@ -1976,7 +1990,8 @@ function ringBackStart() { // what the caller hears while the other phone rings
 }
 function ringBackStop() { clearInterval(ringBackT); ringBackT = null; }
 async function startCall(video) {
-  const c = conv(current); if (!c || c.gid || call) return;
+  const c = conv(current); if (c && c.gid) return startGroupCall(video);
+  if (!c || call || gcall) return;
   if (!CALL_OK()) return toast(IS_ONION ? "Calls are off on the Tor address because they would reveal your IP. Use the normal web address for calls" : "Calls aren't supported in this browser");
   if ((S.blocked || {})[c.id]) return toast("Unblock this contact to call");
   const cfg = await getTurn();
@@ -2379,11 +2394,12 @@ async function enter(v) {
 let started = false;
 async function start() {
   if (!K) await loadKeys();
-  show("main"); applyTheme(); renderList(); await maintainKeys(); connect(); connectDrop(); sweep(); fetchNotice();
+  show("main"); applyTheme(); renderList(); await maintainKeys(); connect(); connectDrop(); sweep(); fetchNotice(); renewalBanner();
+  if (!started) setInterval(runDue, 20e3); setTimeout(runDue, 3000);
   if (NATIVE) try { NATIVE.meshStart(S.me.id); } catch {}
   if (!started) { started = true; setInterval(sweep, 5000); setInterval(() => maintainKeys().catch(() => {}), 3600e3); scheduleNoise(); }
   const add = new URLSearchParams(location.search).get("add");
-  if (add) { history.replaceState(null, "", "/"); addContact(add).catch((e) => toast(e.message)); }
+  if (add) { history.replaceState(null, "", "/app"); addContact(add).catch((e) => toast(e.message)); }
 }
 
 // ---------------- Raazdar Plus & Raazdar Work ----------------
@@ -2393,12 +2409,13 @@ async function start() {
 // The pass lives only inside this encrypted vault; the app shows it to the server when it connects.
 const PLAN_LIM = { free: { file: 25 * 1048576, group: 32, pins: 3 }, plus: { file: 64 * 1048576, group: 256, pins: Infinity } };
 const BUY_URL = "https://raazdar.app/plus";
+const STORE_BUILD = (() => { try { return !!(NATIVE && NATIVE.store && NATIVE.store()); } catch { return false; } })(); // Play/App Store: no outside "Buy" links
 let PLAN = { tier: "free" }; // what the server confirmed for this connection
 function planLocal() {
   const now = Date.now(), own = S && S.plan && S.plan.pass;
   if (own && +own.exp > now) return { tier: own.tier, exp: +own.exp, role: own.tier === "work" ? "admin" : "" };
   const o = S && S.org;
-  if (o && o.role === "member" && o.cert && +o.cert.exp > now) return { tier: "plus", exp: +o.cert.exp, role: "member" };
+  if (o && o.cert && o.admin !== S.me.id && +o.cert.exp > now) return { tier: "plus", exp: +o.cert.exp, role: "member" };
   return { tier: "free" };
 }
 const hasPlus = () => planLocal().tier !== "free" && !PLAN.rejected;
@@ -2408,7 +2425,7 @@ function planLabel() {
   const p = planLocal();
   if (p.tier === "free") return "Free";
   if (p.role === "admin") return `Work · ${S.org ? S.org.name : "organisation"} · until ${fmtDate(p.exp)}`;
-  if (p.role === "member") return `Work · ${S.org.name} (via your organisation)`;
+  if (p.role === "member") return `Work · ${S.org.name} (${S.org.role === "admin" ? "admin" : "via your organisation"})`;
   return `Plus · until ${fmtDate(p.exp)}`;
 }
 const wsWait = {};
@@ -2430,7 +2447,7 @@ function sendPass() {
   if (!inbox || !ready || !S) return;
   const now = Date.now(), own = S.plan && S.plan.pass, o = S.org;
   if (own && +own.exp > now) inbox.send(JSON.stringify({ t: "pass", pass: own }));
-  else if (o && o.role === "member" && o.cert) inbox.send(JSON.stringify({ t: "pass", pass: o.pass, cert: o.cert, csig: o.csig }));
+  else if (o && o.cert && o.admin !== S.me.id) inbox.send(JSON.stringify({ t: "pass", pass: o.pass, cert: o.cert, csig: o.csig }));
   else PLAN = { tier: "free" };
 }
 function upsell(what) {
@@ -2453,10 +2470,10 @@ function planDialog() {
       ${row("App colours", "Gold", "5 colours")}
       ${row("Encryption, panic, Safe Media, calls", "✓", "✓")}
     </table>
-    <p class="muted small">Pay on the website and you get a code. Your payment is never linked to your Raazdar ID.</p>
+    <p class="muted small">${STORE_BUILD ? "Have a Raazdar code? Redeem it here." : "Pay on the website and you get a code. Your payment is never linked to your Raazdar ID."}</p>
     <label class="field"><span>Have a code?</span><input id="vcode" placeholder="RZD-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="40" autocapitalize="characters" /></label>
     <p id="ve" class="err"></p>
-    <a class="btn ghost full" href="${BUY_URL}" target="_blank" rel="noopener noreferrer">Buy Plus or Work</a>`,
+    ${STORE_BUILD ? "" : `<a class="btn ghost full" href="${BUY_URL}" target="_blank" rel="noopener noreferrer">Buy Plus or Work</a>`}`,
     [["Redeem code", async () => { err("#ve", "Checking…"); const r = await redeem($("#vcode").value); if (r !== true) err("#ve", r); return true; }, "primary"], ["Close", () => {}]]);
 }
 async function redeem(code) {
@@ -2468,6 +2485,7 @@ async function redeem(code) {
   if (r.error || !r.pass) return r.error || "Couldn't redeem";
   const was = S.plan && S.plan.pass;
   S.plan = { pass: r.pass, at: Date.now() };
+  if (r.pass.tier === "work" && S.org && S.org.role === "admin" && S.org.admin !== S.me.id) { S.plan = { pass: was, at: Date.now() }; if (!was) delete S.plan; return `You're an admin of ${S.org.name}. Only its owner can renew it. A new Work code starts a separate organisation: leave this one first.`; }
   if (r.pass.tier === "work" && !(S.org && S.org.role === "admin")) {
     if (S.org && S.org.role === "member") { try { await post(await ensurePeer(S.org.admin), { k: "org", op: "leave", mid: rid() }); } catch {} S.org = null; }
     S.org = { id: await orgIdOf(r.pass.org), name: "My organisation", role: "admin", admin: S.me.id, pub: r.pass.org, key: await subtle.exportKey("jwk", kp.privateKey),
@@ -2535,7 +2553,10 @@ function timerFor(c) { // an organisation can require disappearing messages in w
   const t = c.timer || 0, need = S.org && S.org.policy && inOrgChat(c) ? +S.org.policy.timer || 0 : 0;
   return need && (!t || t > need) ? need : t;
 }
-const seatsTotal = () => Math.max(0, ((S.plan && S.plan.pass && S.plan.pass.seats) || 1) - 1);
+const isOwner = () => !!(S.org && S.org.role === "admin" && S.org.admin === S.me.id);
+const orgPass = () => (isOwner() ? S.plan && S.plan.pass : S.org && S.org.pass);
+const isOrgAdmin = (id) => !!(S.org && (id === S.org.admin || (S.org.admins || []).includes(id)));
+const seatsTotal = () => Math.max(0, ((orgPass() || {}).seats || 1) - 1);
 const seatsUsed = () => Object.keys(S.org.members || {}).length;
 function orgNameDialog(first) {
   modal(first ? "Set up your organisation" : "Organisation name", `${first ? `<p class="muted small">Raazdar Work is active with ${seatsTotal()} seats for colleagues, until ${fmtDate(S.plan.pass.exp)}.</p>` : ""}
@@ -2548,7 +2569,7 @@ function orgDialog() {
     return modal("Raazdar Work", `<p>Private messaging for your office, firm or team.</p>
       <ul class="small plan-list"><li>Add and remove colleagues; their seat stops working the moment you remove them</li><li>Erase Raazdar on a lost phone (only if the colleague agreed when joining)</li><li>Office rules: required disappearing messages, no forwarding, no saving files</li><li>“External” label on anyone outside the organisation, against fake-boss scams</li><li>An announcement channel to reach everyone at once</li><li>Every colleague gets all Plus features</li></ul>
       <p class="muted small">The admin buys a Work code with the number of seats needed and redeems it here. Colleagues use the normal app.</p>`,
-      [["I have a code", () => { planDialog(); return true; }, "primary"], ["See prices", () => { window.open(BUY_URL, "_blank", "noopener"); }], ["Close", () => {}]]);
+      [["I have a code", () => { planDialog(); return true; }, "primary"], ...(STORE_BUILD ? [] : [["See prices", () => { window.open(BUY_URL, "_blank", "noopener"); }]]), ["Close", () => {}]]);
   }
   if (o.role === "member") {
     const rules = orgRulesText(o.policy);
@@ -2557,7 +2578,7 @@ function orgDialog() {
       ${rules ? `<div class="card-h">Office rules</div><ul class="small plan-list">${rules}</ul>` : ""}
       <div class="card-h">Colleagues (${cols.length})</div>
       ${cols.map(([id, n]) => `<button class="opt colleague" data-id="${id}"><span class="flex1">${esc(n || "Colleague")}<br><span class="muted small mono">${id}</span></span>💬</button>`).join("") || `<p class="muted small">No one else yet.</p>`}`,
-      [["Leave organisation", async () => { if (!(await confirmBox("Leave " + o.name + "?", "You lose your work seat and its Plus features."))) return true; try { await post(await ensurePeer(o.admin), { k: "org", op: "leave", mid: rid() }); } catch {} orgLeftLocally("You left the organisation"); }, "danger"], ["Close", () => {}]]);
+      [["Leave organisation", async () => { if (!(await confirmBox("Leave " + o.name + "?", "You lose your work seat and its Plus features."))) return true; for (const a of new Set([o.admin, o.inviter, ...(o.admins || [])].filter((x) => x && x !== S.me.id))) { try { await post(await ensurePeer(a), { k: "org", op: "leave", mid: rid() }); } catch {} } orgLeftLocally("You left the organisation"); }, "danger"], ["Close", () => {}]]);
     document.querySelectorAll(".colleague").forEach((b) => (b.onclick = () => { closeModal(); openColleague(b.dataset.id); }));
     return;
   }
@@ -2570,14 +2591,59 @@ function orgDialog() {
       <button class="btn ghost" id="o-rules">📋 Office rules</button><button class="btn ghost" id="o-more">⋯ More</button>
     </div>
     <div class="card-h">Colleagues</div>
-    ${ms.length ? ms.map(([id, m]) => `<div class="opt"><span class="flex1">${esc(m.name || "Colleague")} <span class="tag">${m.state === "active" ? "joined" : "invited"}</span>${m.wipe ? ' <span class="tag">erase allowed</span>' : ""}<br><span class="muted small mono">${id} · seat ${m.seat}</span></span>
+    ${ms.length ? ms.map(([id, m]) => `<div class="opt"><span class="flex1">${esc(m.name || "Colleague")} <span class="tag">${m.state === "active" ? "joined" : "invited"}</span>${id === o.admin ? ' <span class="tag">owner</span>' : (o.admins || []).includes(id) ? ' <span class="tag">admin</span>' : ""}${m.wipe ? ' <span class="tag">erase allowed</span>' : ""}<br><span class="muted small mono">${id} · seat ${m.seat}</span></span>
       <button class="btn ghost small o-rm" data-id="${id}">Remove</button></div>`).join("") : `<p class="muted small">Add colleagues by their Raazdar ID. Each one gets an invite to accept.</p>`}`,
     [["Close", () => {}]]);
   $("#o-add").onclick = () => orgAddDialog();
   $("#o-ann").onclick = () => { closeModal(); orgAnnouncements(); };
   $("#o-rules").onclick = () => orgRulesDialog();
-  $("#o-more").onclick = () => menu("Organisation", "", [["✏️  Rename organisation", () => orgNameDialog(false)], ["🔁  Renew or add seats", () => planDialog()], ["🗂  Who can see what", orgPrivacyNote]]);
+  $("#o-more").onclick = () => menu("Organisation", "", [["👥  Invite several at once", bulkInviteDialog], ["📊  Usage report", orgReport], ["✏️  Rename organisation", () => orgNameDialog(false)], ...(isOwner() ? [["🔁  Renew or add seats", () => planDialog()]] : []), ["🗂  Who can see what", orgPrivacyNote]]);
   document.querySelectorAll(".o-rm").forEach((b) => (b.onclick = () => orgMemberMenu(b.dataset.id)));
+}
+
+// ---- Work: several admins, bulk invite, usage report ----
+async function adminSync() { // keep every admin's console identical
+  const o = S.org; if (!o || o.role !== "admin") return;
+  const to = [o.admin, ...(o.admins || [])].filter((x) => x && x !== S.me.id);
+  const body = { k: "org", op: "adminsync", members: o.members, admins: o.admins || [], policy: o.policy, dir: o.dir, ann: o.ann || null, oname: o.name, ...(isOwner() ? { pass: S.plan.pass } : {}) };
+  await Promise.all(to.map(async (id) => { try { await post(await ensurePeer(id), { ...body, mid: rid() }); } catch {} }));
+}
+async function makeAdmin(id, on) {
+  const o = S.org; if (!isOwner()) return toast("Only the owner can change admins");
+  const m = o.members[id]; if (!m || m.state !== "active") return toast("They need to join first");
+  o.admins = (o.admins || []).filter((x) => x !== id); if (on) o.admins.push(id);
+  persist();
+  try { await post(await ensurePeer(id), on ? { k: "org", op: "admin", mid: rid(), key: o.key, pub: o.pub, pass: S.plan.pass, members: o.members, admins: o.admins, policy: o.policy, dir: o.dir, ann: o.ann || null, oname: o.name } : { k: "org", op: "unadmin", mid: rid() }); } catch {}
+  await orgBroadcast(); await orgSyncAnn(); adminSync(); toast(on ? `${m.name || id} is now an admin` : "Admin removed"); orgDialog();
+}
+function bulkInviteDialog() {
+  const left = seatsTotal() - seatsUsed();
+  modal("Invite several colleagues", `<p class="muted small">One per line: <b>ID, Name</b>. ${left} seat${left === 1 ? "" : "s"} left.</p>
+    <textarea id="bi-t" rows="7" placeholder="ABCD-EFGH-JKLM-NPQR, Priya (Accounts)&#10;WXYZ-2345-6789-ABCD, Rahul"></textarea><p id="bi-e" class="err"></p>`,
+    [["Send invites", async () => {
+      const rows = $("#bi-t").value.split(/\n+/).map((l) => { const m = l.toUpperCase().match(ID_FIND); return m ? { id: m[0].replace(/-/g, "").match(/.{4}/g).join("-"), name: l.slice(l.indexOf(",") + 1).trim().slice(0, 30) || "" } : null; }).filter(Boolean)
+        .filter((r, i, a) => r.id !== S.me.id && !S.org.members[r.id] && a.findIndex((x) => x.id === r.id) === i);
+      if (!rows.length) return err("#bi-e", "No new valid IDs found");
+      if (rows.length > left) return err("#bi-e", `Only ${left} seats left. Remove someone or add seats.`);
+      let ok = 0, bad = [];
+      for (const r of rows) { err("#bi-e", `Inviting ${ok + bad.length + 1} of ${rows.length}…`); try { await orgInvite(r.id, r.name.includes(r.id) ? "" : r.name); ok++; } catch { bad.push(r.id); } }
+      toast(`${ok} invite${ok === 1 ? "" : "s"} sent`); if (bad.length) { err("#bi-e", "Couldn't reach: " + bad.join(", ")); return true; } orgDialog(); return true;
+    }, "primary"], ["Cancel", () => {}]]);
+}
+function orgReport() {
+  const o = S.org, ms = Object.entries(o.members || {}), p = orgPass() || {};
+  const joined = ms.filter(([, m]) => m.state === "active"), invited = ms.filter(([, m]) => m.state !== "active"), wipe = joined.filter(([, m]) => m.wipe).length;
+  const days = p.exp ? Math.ceil((p.exp - Date.now()) / 864e5) : 0;
+  modal("Usage report", `<div class="org-stats"><div><b>${seatsUsed()}/${seatsTotal()}</b><span>seats used</span></div><div><b>${joined.length}</b><span>joined</span></div><div><b>${invited.length}</b><span>invites pending</span></div></div>
+    <div class="org-stats"><div><b>${1 + (o.admins || []).length}</b><span>admins</span></div><div><b>${wipe}</b><span>allow remote erase</span></div><div><b>${days}</b><span>days left</span></div></div>
+    <div class="card-h">Office rules</div><ul class="small plan-list">${orgRulesText(o.policy) || "<li>No rules set</li>"}</ul>
+    <p class="muted small">Raazdar never tracks who is online, who read what, or how much people chat, not even for admins.</p>`,
+    [["Download directory (CSV)", () => {
+      const rows = [["Name", "Raazdar ID", "Role", "Status", "Seat", "Joined", "Remote erase allowed"], [S.me.name || "You", S.me.id, isOwner() ? "owner" : "admin", "joined", "1", "", ""],
+        ...ms.map(([id, m]) => [m.name || "", id, (o.admins || []).includes(id) ? "admin" : id === o.admin ? "owner" : "member", m.state === "active" ? "joined" : "invited", m.seat, m.joined ? new Date(m.joined).toISOString().slice(0, 10) : "", m.wipe ? "yes" : "no"])];
+      const csv = rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
+      saveFileData({ name: `${o.name.replace(/[^\w\- ]+/g, "")} - Raazdar directory.csv`, data: b64(enc.encode(csv)) });
+    }], ["Close", () => {}]]);
 }
 function orgPrivacyNote() {
   modal("Who can see what", `<ul class="small plan-list">
@@ -2622,45 +2688,55 @@ function orgAddDialog() {
 }
 async function orgInvite(id, name) {
   const used = new Set(Object.values(S.org.members).map((m) => m.seat)); let seat = 2; while (used.has(seat)) seat++;
-  const cert = { org: S.org.id, id, seat, cid: rid(12), exp: +S.plan.pass.exp };
+  const cert = { org: S.org.id, id, seat, cid: rid(12), exp: +orgPass().exp };
   const csig = await signSeat(cert);
   if (!S.contacts[id]) S.contacts[id] = { id, ...(await fetchVerifiedKeys(id)), name: "", customName: name || undefined, timer: 0, unread: 0, added: Date.now() };
   S.org.members[id] = { name, seat, cid: cert.cid, state: "invited", at: Date.now() };
   sysMsg(id, `🏢 You invited this person to ${S.org.name}`); persist(); renderList();
-  await post(S.contacts[id], { k: "org", op: "invite", mid: rid(), org: { id: S.org.id, name: S.org.name }, policy: S.org.policy, dir: S.org.dir, pass: S.plan.pass, cert, csig, name: S.me.name }, null, id);
+  await post(S.contacts[id], { k: "org", op: "invite", mid: rid(), org: { id: S.org.id, name: S.org.name, owner: S.org.admin }, admins: S.org.admins || [], policy: S.org.policy, dir: S.org.dir, pass: orgPass(), cert, csig, name: S.me.name }, null, id);
+  adminSync();
 }
 function orgMemberMenu(id) {
-  const m = S.org.members[id]; if (!m) return;
+  const m = S.org.members[id]; if (!m) return; const adm = (S.org.admins || []).includes(id);
   menu(m.name || id, `<p class="muted small mono">${id} · seat ${m.seat}</p>`, [
     ["💬  Open chat", () => openColleague(id)],
+    ...(isOwner() && m.state === "active" ? [[adm ? "👤  Remove as admin" : "🛡️  Make admin", async () => { if (adm || (await confirmBox("Make " + (m.name || id) + " an admin?", "Admins can add and remove colleagues, change office rules and post announcements. Only choose people you trust."))) makeAdmin(id, !adm); }]] : []),
     ["🚫  Remove from organisation", async () => { if (await confirmBox("Remove " + (m.name || id) + "?", "Their seat stops working now and they leave the announcement channel.")) await orgRemove(id); }, "danger"],
     ...(m.wipe ? [["🔥  Erase Raazdar on their phone", async () => { if (await confirmBox("Erase their Raazdar?", "Use this only for a lost or stolen phone. Everything in Raazdar on that phone is erased and can't be recovered.")) { try { await post(await ensurePeer(id), { k: "org", op: "wipe", mid: rid() }); } catch {} await orgRemove(id); toast("Erase command sent"); } }, "danger"]] : []),
   ]);
 }
+async function revokeSeat(cid) {
+  const osig = b64(new Uint8Array(await subtle.sign(SIG, await orgKeyObj(), enc.encode(`rzrevoke1|${S.org.id}|${cid}`))));
+  const r = await wsAsk("revoke", { pass: orgPass(), cid, osig }, "revoked"); if (r.error) throw new Error(r.error);
+}
 async function orgRemove(id) {
   const m = S.org.members[id]; if (!m) return;
-  try { const r = await wsAsk("revoke", { pass: S.plan.pass, cid: m.cid }, "revoked"); if (r.error) throw new Error(r.error); } catch (e) { return toast("Couldn't remove: " + e.message); }
+  try { await revokeSeat(m.cid); } catch (e) { return toast("Couldn't remove: " + e.message); }
+  if ((S.org.admins || []).includes(id)) S.org.admins = S.org.admins.filter((x) => x !== id);
   delete S.org.members[id]; delete S.org.dir[id];
   try { await post(await ensurePeer(id), { k: "org", op: "remove", mid: rid() }); } catch {}
-  sysMsg(id, `🏢 Removed from ${S.org.name}`); persist(); await orgBroadcast(); await orgSyncAnn(); if (current) renderMessages(); renderList();
+  sysMsg(id, `🏢 Removed from ${S.org.name}`); persist(); await orgBroadcast(); await orgSyncAnn(); adminSync(); if (current) renderMessages(); renderList();
   if (!$("#modal").classList.contains("hidden")) orgDialog();
 }
-async function orgBroadcast() { // send directory + rules to everyone who joined
+async function orgBroadcast() { // send directory + rules to everyone who joined (and keep other admins in step)
   if (!S.org || S.org.role !== "admin") return;
-  const body = { k: "org", op: "dir", org: { id: S.org.id, name: S.org.name }, policy: S.org.policy, dir: S.org.dir, ann: S.org.ann || null };
+  adminSync();
+  const body = { k: "org", op: "dir", org: { id: S.org.id, name: S.org.name, owner: S.org.admin }, admins: S.org.admins || [], policy: S.org.policy, dir: S.org.dir, ann: S.org.ann || null };
   await Promise.all(Object.entries(S.org.members).filter(([, m]) => m.state === "active").map(async ([id]) => { try { await post(await ensurePeer(id), { ...body, mid: rid() }); } catch {} }));
 }
 async function orgRenewAll() { // a renewed Work pass: send everyone a fresh seat certificate
   for (const [id, m] of Object.entries(S.org.members)) {
     const cert = { org: S.org.id, id, seat: m.seat, cid: m.cid, exp: +S.plan.pass.exp };
     try { await post(await ensurePeer(id), { k: "org", op: "renew", mid: rid(), pass: S.plan.pass, cert, csig: await signSeat(cert) }); } catch {}
+    m.exp = cert.exp;
   }
 }
 async function orgSyncAnn() { // the announcement channel always holds every colleague who joined
   const o = S.org, g = o && o.ann && (S.groups || {})[o.ann]; if (!g) return;
   const want = [S.me.id, ...Object.entries(o.members).filter(([, m]) => m.state === "active").map(([id]) => id)];
   const gone = g.members.filter((x) => !want.includes(x));
-  if (gone.length || want.some((x) => !g.members.includes(x))) { g.members = want; g.name = "📢 " + o.name; persist(); await pushGroupState(g, gone); }
+  const admins = [o.admin, ...(o.admins || [])].filter((x) => want.includes(x));
+  if (gone.length || want.some((x) => !g.members.includes(x)) || String(g.admins) !== String(admins)) { g.members = want; g.admins = admins; g.name = "📢 " + o.name; persist(); if (g.admin === S.me.id) await pushGroupState(g, gone); }
 }
 async function orgAnnouncements() {
   const o = S.org;
@@ -2669,9 +2745,9 @@ async function orgAnnouncements() {
     if (!ids.length) return toast("No colleague has joined yet");
     for (const id of ids) await ensurePeer(id);
     const gid = "G" + rid(12); S.groups = S.groups || {};
-    S.groups[gid] = { gid, name: "📢 " + o.name, members: [S.me.id, ...ids], admin: S.me.id, timer: 0, v: 0, unread: 0, added: Date.now(), ann: true, org: o.id };
+    S.groups[gid] = { gid, name: "📢 " + o.name, members: [S.me.id, ...ids], admin: S.me.id, admins: [o.admin, ...(o.admins || [])], timer: 0, v: 0, unread: 0, added: Date.now(), ann: true, org: o.id };
     sysMsg(gid, "Announcement channel: only you can post here. Every colleague who joins is added automatically.");
-    o.ann = gid; persist(); await pushGroupState(S.groups[gid]); await orgBroadcast();
+    o.ann = gid; persist(); await pushGroupState(S.groups[gid]); await orgBroadcast(); adminSync();
   }
   setTab("chats"); openChat(o.ann);
 }
@@ -2694,26 +2770,38 @@ async function onOrgMsg(from, c, body) { // incoming {k:"org"} messages
   if (op === "invite" && body.org && body.pass && body.cert && body.cert.id === S.me.id && typeof body.csig === "string") {
     if (o && o.role === "admin") return; // admins can't join another organisation
     S.orgInvites = S.orgInvites || {};
-    S.orgInvites[from] = { org: { id: String(body.org.id).slice(0, 20), name: String(body.org.name || "Organisation").slice(0, 40) }, policy: okOrgPolicy(body.policy), dir: okDir(body.dir), pass: body.pass, cert: body.cert, csig: body.csig, at: Date.now() };
+    S.orgInvites[from] = { org: { id: String(body.org.id).slice(0, 20), name: String(body.org.name || "Organisation").slice(0, 40), owner: ID_RE.test(body.org.owner) ? body.org.owner : from }, admins: Array.isArray(body.admins) ? body.admins.filter((x) => ID_RE.test(x)).slice(0, 20) : [], policy: okOrgPolicy(body.policy), dir: okDir(body.dir), pass: body.pass, cert: body.cert, csig: body.csig, at: Date.now() };
     sysMsg(from, `🏢 ${displayName(c)} invited you to join “${S.orgInvites[from].org.name}” on Raazdar Work. Open the ⋮ menu to answer.`);
     if (!c.request) c.request = false;
     persist(); renderList(); if (current === from) renderMessages(); orgInviteDialog(from); return;
   }
-  if (o && o.role === "member" && from === o.admin) {
-    if (op === "dir") { o.name = String((body.org && body.org.name) || o.name).slice(0, 40); o.policy = okOrgPolicy(body.policy); o.dir = okDir(body.dir); o.ann = typeof body.ann === "string" && GID_RE.test(body.ann) ? body.ann : null; persist(); renderList(); if (current) renderMessages(); return; }
+  if (op === "adminsync" && o && o.role === "admin" && isOrgAdmin(from) && from !== S.me.id) { // another admin changed something
+    Object.assign(o, { members: body.members || o.members, admins: isOwner() ? o.admins : body.admins || o.admins, policy: okOrgPolicy(body.policy), dir: okDir(body.dir), ann: body.ann || o.ann, name: String(body.oname || o.name).slice(0, 40), ...(body.pass && !isOwner() ? { pass: body.pass } : {}) });
+    persist(); renderList(); return;
+  }
+  if (o && o.admin !== S.me.id && isOrgAdmin(from)) {
+    if (op === "dir" && o.role === "member") { o.name = String((body.org && body.org.name) || o.name).slice(0, 40); o.policy = okOrgPolicy(body.policy); o.dir = okDir(body.dir); o.admins = Array.isArray(body.admins) ? body.admins.filter((x) => ID_RE.test(x)).slice(0, 20) : o.admins; o.ann = typeof body.ann === "string" && GID_RE.test(body.ann) ? body.ann : null; persist(); renderList(); if (current) renderMessages(); return; }
+    if (op === "admin" && from === o.admin && body.key && body.pass) { // the owner made me an admin
+      Object.assign(o, { role: "admin", key: body.key, pub: body.pub, pass: body.pass, members: body.members || {}, admins: body.admins || [], policy: okOrgPolicy(body.policy), dir: okDir(body.dir), ann: body.ann || null, name: String(body.oname || o.name).slice(0, 40) });
+      sysMsg(from, `🏢 You're now an admin of ${o.name}`); persist(); renderList(); toast("You're now an admin of " + o.name); return;
+    }
+    if (op === "unadmin" && from === o.admin) { o.role = "member"; delete o.key; delete o.members; sysMsg(from, `🏢 You're no longer an admin of ${o.name}`); persist(); renderList(); return; }
+    if (op === "adminsync" && o.role === "admin") { Object.assign(o, { members: body.members || o.members, admins: body.admins || o.admins, policy: okOrgPolicy(body.policy), dir: okDir(body.dir), ann: body.ann || o.ann, name: String(body.oname || o.name).slice(0, 40), ...(body.pass ? { pass: body.pass } : {}) }); persist(); return; }
     if (op === "renew" && body.cert && body.cert.id === S.me.id) { o.pass = body.pass; o.cert = body.cert; o.csig = body.csig; persist(); sendPass(); return; }
+    if (o.role === "admin" && o.members && o.members[from]) {} // a co-admin also handles replies from colleagues (below)
+    else if (!["remove", "wipe"].includes(op)) return;
     if (op === "remove") return orgLeftLocally("Your organisation removed you");
     if (op === "wipe" && o.wipeOk) { S.settings.burnRemote = false; return panicWipe(); }
     return;
   }
   // ---- to the admin, from a colleague ----
-  if (o && o.role === "admin" && o.members[from]) {
+  if (o && o.role === "admin" && o.members && o.members[from]) {
     const m = o.members[from];
-    if (op === "accept") { m.state = "active"; m.wipe = !!body.wipe; o.dir[from] = m.name || displayName(c); sysMsg(from, `🏢 Joined ${o.name}`); persist(); await orgBroadcast(); await orgSyncAnn(); renderList(); return; }
+    if (op === "accept") { m.state = "active"; m.wipe = !!body.wipe; m.joined = Date.now(); o.dir[from] = m.name || displayName(c); sysMsg(from, `🏢 Joined ${o.name}`); persist(); await orgBroadcast(); await orgSyncAnn(); adminSync(); renderList(); return; }
     if (op === "decline" || op === "leave") {
-      try { await wsAsk("revoke", { pass: S.plan.pass, cid: m.cid }, "revoked"); } catch {}
-      delete o.members[from]; delete o.dir[from]; sysMsg(from, op === "leave" ? `🏢 Left ${o.name}` : `🏢 Declined the invite to ${o.name}`);
-      persist(); await orgBroadcast(); await orgSyncAnn(); renderList(); return;
+      try { await revokeSeat(m.cid); } catch {}
+      delete o.members[from]; delete o.dir[from]; o.admins = (o.admins || []).filter((x) => x !== from); sysMsg(from, op === "leave" ? `🏢 Left ${o.name}` : `🏢 Declined the invite to ${o.name}`);
+      persist(); await orgBroadcast(); await orgSyncAnn(); adminSync(); renderList(); return;
     }
   }
 }
@@ -2727,7 +2815,7 @@ function orgInviteDialog(from) {
     [["Join", async () => {
       if (S.org && S.org.role === "member" && S.org.admin !== from) { try { await post(await ensurePeer(S.org.admin), { k: "org", op: "leave", mid: rid() }); } catch {} }
       const wipe = $("#oi-w").checked;
-      S.org = { id: inv.org.id, name: inv.org.name, role: "member", admin: from, policy: inv.policy, dir: inv.dir, pass: inv.pass, cert: inv.cert, csig: inv.csig, wipeOk: wipe, joined: Date.now() };
+      S.org = { id: inv.org.id, name: inv.org.name, role: "member", admin: inv.org.owner || from, inviter: from, admins: inv.admins || [], policy: inv.policy, dir: inv.dir, pass: inv.pass, cert: inv.cert, csig: inv.csig, wipeOk: wipe, joined: Date.now() };
       delete S.orgInvites[from]; const c = S.contacts[from]; if (c) c.request = false;
       persist(); sendPass();
       try { await post(await ensurePeer(from), { k: "org", op: "accept", mid: rid(), wipe, name: S.me.name }); } catch {}
@@ -2748,6 +2836,304 @@ async function fetchNotice() {
 }
 
 
+
+// ---------------- Scam checker ("Is this safe?") ----------------
+// Runs entirely on this phone: nothing is sent anywhere. Rules are tuned to the scams common in India.
+const OFFICIAL = { sbi: ["sbi.co.in", "onlinesbi.sbi", "sbi"], hdfc: ["hdfcbank.com"], icici: ["icicibank.com"], axis: ["axisbank.com"], kotak: ["kotak.com"], paytm: ["paytm.com"], phonepe: ["phonepe.com"],
+  amazon: ["amazon.in", "amazon.com", "amzn.in"], flipkart: ["flipkart.com"], irctc: ["irctc.co.in"], uidai: ["uidai.gov.in"], aadhaar: ["uidai.gov.in"], incometax: ["incometax.gov.in"], epfo: ["epfindia.gov.in"],
+  indiapost: ["indiapost.gov.in"], bluedart: ["bluedart.com"], delhivery: ["delhivery.com"], dtdc: ["dtdc.in", "dtdc.com"], fedex: ["fedex.com"], npci: ["npci.org.in"], parivahan: ["parivahan.gov.in"], echallan: ["parivahan.gov.in"], whatsapp: ["whatsapp.com"], google: ["google.com"], raazdar: ["raazdar.app"] };
+const SCAM_RULES = [
+  [/\b(kyc|pan|aadhaa?r)\b.{0,40}\b(update|expire|block|suspend|link|verify|band)/i, 3, "Asks you to update KYC / PAN / Aadhaar. Banks never do this by message."],
+  [/(account|a\/c|khata|sim|card).{0,30}(block|suspend|band|deactivat|freeze)/i, 3, "Threatens to block your account, SIM or card to scare you into acting fast."],
+  [/(electricity|bijli|light).{0,40}(disconnect|cut|kat|band).{0,40}(tonight|today|aaj|9\.?30)/i, 4, "The \"electricity will be cut tonight\" scam."],
+  [/(parcel|courier|fedex|package|shipment).{0,60}(drugs|narcotic|customs|seized|held|illegal|mdma|passport)/i, 4, "The \"your parcel had drugs\" scam (leads to a fake police call)."],
+  [/digital\s*arrest|cbi|ncb|narcotics|cyber\s*(cell|police)|ed officer|enforcement directorate|money\s*launder/i, 4, "Mentions police / CBI / \"digital arrest\". Real police never arrest or question you on a video call."],
+  [/(lottery|kbc|kaun banega|lucky draw|you (have )?won|jackpot|prize money|inaam)/i, 4, "Says you won a lottery or prize. You can't win something you never entered."],
+  [/(part[- ]?time|work from home|ghar baithe|daily (earn|income)|earn ₹?\s?\d{3,}.{0,20}(daily|per day|roz))/i, 3, "\"Easy money\" job offer: the classic task / part-time scam."],
+  [/(like|subscribe|rate|review).{0,30}(youtube|videos?|hotel|google map).{0,40}(earn|paid|₹|rs\.?|commission)/i, 4, "\"Get paid to like videos / rate hotels\": a task scam that ends with you paying them."],
+  [/(double|guaranteed|assured).{0,30}(return|profit|money)|(crypto|forex|trading|ipo).{0,40}(profit|return|group|tips)/i, 3, "Promises guaranteed or doubled returns. Real investments never guarantee that."],
+  [/\b(otp|one[- ]time password|pin|cvv)\b.{0,40}(share|send|bhej|bata|tell|forward)|(share|send|bhej|bata).{0,30}\b(otp|pin|cvv)\b/i, 5, "Asks for an OTP, PIN or CVV. Never share these with anyone, not even \"bank staff\"."],
+  [/(to receive|receive (the )?money|paisa lene).{0,40}(enter|daal).{0,20}(pin|upi)/i, 5, "You never enter your UPI PIN to RECEIVE money. Entering it SENDS money."],
+  [/^(?=[\s\S]*(galti se|by mistake|wrongly|mistakenly|accidentally))(?=[\s\S]*(return|wapas|refund|lauta))(?=[\s\S]*(sent|transfer|bhej|paise|money|₹|rs\.?\s?\d))/i, 4, "\"I sent money to you by mistake, please return it\": check your bank app, not their screenshot."],
+  [/(anydesk|teamviewer|quick ?support|rustdesk|airdroid|screen ?share)/i, 4, "Asks you to install a screen-sharing app. Scammers use these to empty bank accounts."],
+  [/\.apk\b|install (this|the) (app|apk)|(invitation|invite|card|challan|pm[- ]?kisan|bill).{0,30}(apk|app download)/i, 5, "Asks you to install an app from a message (fake wedding card, challan, PM-Kisan…). These steal OTPs and money."],
+  [/(gift ?card|amazon (pay )?voucher|google play (card|code)|itunes card)/i, 3, "Asks for gift cards: a common way scammers take money."],
+  [/(urgent|turant|abhi ke abhi|immediately|within \d+ (hours?|minutes?)|last (chance|warning))/i, 1, "Creates urgency so you don't stop to think."],
+  [/(customer care|helpline|toll free).{0,30}\b[6-9]\d{9}\b/i, 2, "Gives a \"customer care\" mobile number. Real helplines are on the company's official website."],
+  [/(army|military|crpf|bsf|jawan).{0,60}(sell|selling|transfer|posting|olx|bike|car|furniture)/i, 4, "The \"army officer selling things cheaply\" scam."],
+  [/(refund|cashback).{0,40}(click|link|scan|qr)/i, 3, "Promises a refund or cashback through a link or QR code."],
+  [/(scan|qr).{0,30}(receive|get|milega|payment aayega)/i, 4, "Asks you to scan a QR code to receive money. Scanning a QR code is always for paying."],
+  [/(nude|video call recording|leak your|viral kar|sextortion|blackmail)/i, 4, "Threatens to leak a video or photos: blackmail. Don't pay; report it at cybercrime.gov.in."],
+];
+function scamCheck(text) {
+  const t = String(text || ""), reasons = []; let score = 0;
+  for (const [re, w, why] of SCAM_RULES) if (re.test(t)) { score += w; reasons.push(why); }
+  const urls = t.match(/\b((https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/[^\s]*)?)/gi) || [];
+  for (const u of urls.slice(0, 5)) {
+    let host = ""; try { host = new URL(/^https?:/i.test(u) ? u : "http://" + u).hostname.toLowerCase(); } catch { continue; }
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) { score += 3; reasons.push(`The link goes to a bare number address (${host}) instead of a website name.`); }
+    if (/xn--/.test(host)) { score += 4; reasons.push(`The link uses look-alike letters (${host}) to imitate a real website.`); }
+    if (/(bit\.ly|tinyurl|cutt\.ly|rb\.gy|is\.gd|t\.co|shorturl|tiny\.cc|ow\.ly)$/.test(host)) { score += 2; reasons.push(`Shortened link (${host}) hides where it really goes.`); }
+    if (/\.(xyz|top|click|link|info|ru|cn|tk|ml|ga|cf|gq|zip|mov|icu|buzz|rest|online|site|live|shop)$/.test(host)) { score += 2; reasons.push(`Unusual website ending (${host}).`); }
+    for (const [brand, ok] of Object.entries(OFFICIAL)) {
+      if (host.replace(/[-.]/g, "").includes(brand) && !ok.some((d) => host === d || host.endsWith("." + d) || host === brand)) { score += 4; reasons.push(`The link pretends to be ${brand.toUpperCase()} but goes to ${host}, which is not their official website.`); break; }
+    }
+    if (/\.apk(\?|$)/i.test(u)) { score += 5; reasons.push("The link downloads an Android app (.apk)."); }
+    if (/(login|verify|kyc|update|secure|account|reward|claim|bonus)/i.test(u) && !Object.values(OFFICIAL).flat().some((d) => host.endsWith(d))) { score += 1; reasons.push("The link asks you to log in, verify or claim something."); }
+  }
+  return { score, level: score >= 4 ? "danger" : score >= 2 ? "warn" : "ok", reasons: [...new Set(reasons)].slice(0, 6) };
+}
+function scamDialog(m) {
+  let r;
+  if (m.kind === "file") { const v = m.verdict || fileVerdict(null, m.name); r = { level: v.level === "ok" ? "ok" : v.level, reasons: v.why ? [v.why] : [] }; }
+  else if (m.kind === "img") r = { level: "ok", reasons: ["Raazdar rebuilt this photo from its pixels, so nothing can be hidden inside it."] };
+  else r = scamCheck(m.text || m.typed || "");
+  const c = peer(m.from || current) || conv(current);
+  if (c && c.request) { r.reasons.push("It's from someone you haven't added."); if (r.level === "ok" && r.reasons.length > 1) r.level = "warn"; }
+  if (S.org && S.org.policy && S.org.policy.external && m.from && !isColleague(m.from) && /(boss|sir|madam|ma'am|ceo|director|md|urgent payment|transfer)/i.test(m.text || "")) { r.reasons.push(`The sender is not in ${S.org.name}, but the message sounds like it's from someone senior. Call them on a known number to check.`); r.level = "danger"; }
+  const head = { danger: ["🛑", "Very likely a scam", "s-danger"], warn: ["⚠️", "Be careful", "s-warn"], ok: ["✅", "No common scam signs found", ""] }[r.level];
+  modal("Is this safe?", `<div class="scam-verdict ${head[2]}"><span>${head[0]}</span><b>${head[1]}</b></div>
+    ${r.reasons.length ? `<ul class="small plan-list">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted small">That doesn't prove it's safe. Scammers change their words all the time.</p>`}
+    ${r.level !== "ok" ? `<p class="small"><b>What to do:</b> don't click links, don't install anything, never share an OTP or PIN, and don't pay. If you lost money, call <b>1930</b> (National Cyber Crime Helpline) at once, or report at <b>cybercrime.gov.in</b>.</p>` : ""}
+    <p class="muted small mt">Checked on your phone. Nothing was sent anywhere.</p>`,
+    [...(r.level !== "ok" && m.from && !(S.blocked || {})[m.from] ? [["⛔ Block sender", () => toggleBlock(m.from), "danger"]] : []), ["OK", () => {}]]);
+}
+function checkTextDialog() {
+  modal("Check a message or link", `<p class="muted small">Paste a suspicious SMS, WhatsApp message, email or link. It's checked on your phone only.</p><textarea id="ck-t" rows="5" placeholder="Paste here"></textarea>`,
+    [["Check", () => { const t = $("#ck-t").value.trim(); if (!t) return true; scamDialog({ typed: t }); return true; }, "primary"], ["Close", () => {}]]);
+}
+
+// ---------------- renewal reminders ----------------
+function renewalBanner() {
+  const p = planLocal(); let b = $("#renew-bar");
+  const left = p.exp ? Math.ceil((p.exp - Date.now()) / 864e5) : 99;
+  const show = p.tier !== "free" && p.role !== "member" && left <= 7 && LS.get("renewSeen") !== new Date().toDateString();
+  if (!show) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "renew-bar"; b.className = "notice-bar"; $("#view-chats .big-title").after(b); }
+  b.innerHTML = `<span>✦ Your ${p.tier === "work" ? "Work" : "Plus"} plan ends ${left <= 0 ? "today" : `in ${left} day${left > 1 ? "s" : ""}`}. <u>Renew</u></span><button class="icon" aria-label="Dismiss">✕</button>`;
+  b.querySelector("span").onclick = () => planDialog();
+  b.querySelector("button").onclick = () => { LS.set("renewSeen", new Date().toDateString()); b.remove(); };
+}
+
+// ---------------- scheduled messages & reminders (Plus) ----------------
+// They live inside your encrypted vault. A web app can't wake itself up, so they go out
+// the next time Raazdar is open at or after the chosen time.
+const toLocalInput = (ts) => { const d = new Date(ts - new Date().getTimezoneOffset() * 60e3); return d.toISOString().slice(0, 16); };
+function scheduleDialog() {
+  const id = current; if (!conv(id)) return;
+  if (!hasPlus()) return upsell("Scheduled messages are part of Raazdar Plus.");
+  const list = (S.sched || []).filter((x) => x.conv === id);
+  modal("Schedule a message", `<textarea id="sc-t" rows="3" maxlength="4000" placeholder="Message">${esc($("#msg-input").value)}</textarea>
+    <label class="field"><span>Send at</span><input id="sc-at" type="datetime-local" value="${toLocalInput(Date.now() + 3600e3)}" /></label>
+    <p class="muted small">Sent the next time Raazdar is open at or after this time.</p><p id="sc-e" class="err"></p>
+    ${list.length ? `<div class="card-h">Scheduled in this chat</div>` + list.map((x) => `<div class="opt"><span class="flex1">${esc(x.text.slice(0, 60))}<br><span class="muted small">${new Date(x.at).toLocaleString()}</span></span><button class="btn ghost small sc-rm" data-id="${x.id}">Cancel</button></div>`).join("") : ""}`,
+    [["Schedule", () => {
+      const t = $("#sc-t").value.trim(), at = new Date($("#sc-at").value).getTime();
+      if (!t) return err("#sc-e", "Type a message"); if (!(at > Date.now() + 30e3)) return err("#sc-e", "Pick a time in the future");
+      S.sched = S.sched || []; S.sched.push({ id: rid(8), conv: id, text: t, at }); persist(); $("#msg-input").value = ""; syncComposer();
+      sysMsg(id, `🕒 Message scheduled for ${new Date(at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`); renderMessages(); toast("Scheduled");
+    }, "primary"], ["Close", () => {}]]);
+  document.querySelectorAll(".sc-rm").forEach((b) => (b.onclick = () => { S.sched = S.sched.filter((x) => x.id !== b.dataset.id); persist(); closeModal(); toast("Cancelled"); }));
+}
+function remindDialog(m) {
+  if (!hasPlus()) return upsell("Message reminders are part of Raazdar Plus.");
+  const d = new Date(), tonight = new Date(d); tonight.setHours(21, 0, 0, 0); const tmr = new Date(d); tmr.setDate(d.getDate() + 1); tmr.setHours(9, 0, 0, 0);
+  const add = (at) => { S.reminders = S.reminders || []; S.reminders.push({ id: rid(8), cid: current, mid: m.mid, text: preview(m).slice(0, 120), at }); persist(); toast("Reminder set for " + new Date(at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })); };
+  menu("Remind me", `<p class="muted small">Shown the next time Raazdar is open at or after this time.</p>`, [
+    ["In 1 hour", () => add(Date.now() + 3600e3)], ...(tonight > d ? [["Tonight, 9 PM", () => add(+tonight)]] : []), ["Tomorrow, 9 AM", () => add(+tmr)],
+    ["Pick a time…", () => modal("Remind me at", `<input id="rm-at" type="datetime-local" value="${toLocalInput(Date.now() + 86400e3)}" />`, [["Set", () => { const at = new Date($("#rm-at").value).getTime(); if (at > Date.now()) add(at); }, "primary"], ["Cancel", () => {}]])]]);
+}
+async function runDue() {
+  if (!S || wiping) return; const now = Date.now();
+  const due = (S.sched || []).filter((x) => x.at <= now);
+  if (due.length && dropReady) { S.sched = S.sched.filter((x) => x.at > now); persist(); for (const x of due) { try { await sendTextTo(x.conv, x.text); } catch {} } renderList(); }
+  const rem = (S.reminders || []).filter((x) => x.at <= now);
+  if (rem.length) {
+    S.reminders = S.reminders.filter((x) => x.at > now); persist();
+    const r = rem[0]; notify("⏰ Reminder");
+    if (!document.querySelector("#modal:not(.hidden)")) modal("⏰ Reminder", `<p>${esc(conv(r.cid) ? displayName(conv(r.cid)) : "Chat")}</p><div class="preview-msg">${esc(r.text)}</div>`, [["Open message", () => { setTab("chats"); if (conv(r.cid)) { openChat(r.cid); jumpTo(r.mid); } }, "primary"], ["OK", () => {}]]);
+  }
+}
+
+// ---------------- chat folders (Plus) ----------------
+const inFolder = (fid, key) => { const f = (S.folders || []).find((x) => x.id === fid); return !!(f && f.ids.includes(key)); };
+function renderFolderChips() {
+  const box = $("#chips"); if (!box) return;
+  box.querySelectorAll(".chip.fold").forEach((x) => x.remove());
+  for (const f of S.folders || []) { const b = document.createElement("button"); b.className = "chip fold" + (listFilter === "f:" + f.id ? " on" : ""); b.dataset.f = "f:" + f.id; b.textContent = f.name; box.appendChild(b); }
+  const add = document.createElement("button"); add.className = "chip fold add"; add.dataset.f = "+"; add.textContent = "＋"; add.setAttribute("aria-label", "New folder"); box.appendChild(add);
+}
+function folderDialog(edit) {
+  if (!hasPlus()) return upsell("Chat folders (Work, Family, Clients…) are part of Raazdar Plus.");
+  const f = edit || { id: rid(6), name: "", ids: [] };
+  const all = [...Object.values(S.contacts).filter((c) => !c.request), ...Object.values(S.groups || {}).filter((g) => !g.removed)];
+  modal(edit ? "Edit folder" : "New folder", `<label class="field"><span>Name</span><input id="fd-n" maxlength="20" value="${esc(f.name)}" placeholder="e.g. Clients" /></label>
+    ${all.map((c) => `<label class="opt"><input type="checkbox" class="fd" value="${esc(chatKey(c))}" ${f.ids.includes(chatKey(c)) ? "checked" : ""}/> ${esc(displayName(c))}</label>`).join("")}<p id="fd-e" class="err"></p>`,
+    [["Save", () => {
+      const n = $("#fd-n").value.trim(); if (!n) return err("#fd-e", "Give it a name");
+      f.name = n; f.ids = [...document.querySelectorAll(".fd:checked")].map((x) => x.value);
+      S.folders = S.folders || []; if (!edit) S.folders.push(f); listFilter = "f:" + f.id; persist(); renderList();
+    }, "primary"], ...(edit ? [["Delete folder", () => { S.folders = S.folders.filter((x) => x.id !== f.id); listFilter = "all"; persist(); renderList(); }, "danger"]] : []), ["Cancel", () => {}]]);
+}
+function pickFolder(key) {
+  if (!hasPlus()) return upsell("Chat folders are part of Raazdar Plus.");
+  const fs = S.folders || [];
+  menu("Add to folder", "", [...fs.map((f) => [`${f.ids.includes(key) ? "✓ " : ""}${f.name}`, () => { if (f.ids.includes(key)) f.ids = f.ids.filter((x) => x !== key); else f.ids.push(key); persist(); renderList(); }]), ["＋  New folder", () => folderDialog()]]);
+}
+
+
+// ---------------- guest links (for clients) ----------------
+// A one-tap account for someone who just needs to talk to you (a client, a patient). The guest's
+// passcode is generated and kept on their device, so there's no lock screen; it erases itself after
+// 30 days without use, and they can turn it into a full account any time by setting a passcode.
+function guestLinkDialog() {
+  if (!hasPlus()) return upsell("Guest links for clients are part of Raazdar Plus and Work.");
+  const url = `${BASE().replace(/^http:\/\/(localhost|127\.0\.0\.1)/, "https://raazdar.app")}/app?add=${S.me.id}&guest=1`;
+  modal("Guest link for clients", `<p class="muted small">Send this to a client. They tap it, type their name and can message you at once: no passcode, no phone number. They'll appear in your chats with a <span class="tag">GUEST</span> label.</p>
+    <div class="idbox small">${esc(url)}</div>
+    <ul class="small plan-list"><li>Chats are end-to-end encrypted like any other</li><li>The guest account erases itself after 30 days without use</li><li>Guests aren't protected by a passcode on their phone, so tell clients not to share their device</li></ul>`,
+    [["Share link", async () => { if (navigator.share) { try { await navigator.share({ title: "Chat with me on Raazdar", url }); return true; } catch {} } copy(url, "Link copied"); return true; }, "primary"], ["Copy", () => { copy(url, "Link copied"); return true; }], ["Close", () => {}]]);
+}
+function guestOnboard() {
+  const host = new URLSearchParams(location.search).get("add") || "";
+  const box = document.createElement("div"); box.className = "guest-box";
+  box.innerHTML = `<h2>Start a private chat</h2><p class="muted">Someone invited you to message them on Raazdar. Just type your name. No phone number, no email, no passcode.</p>
+    <label class="field"><span>Your name</span><input id="g-name" maxlength="30" placeholder="e.g. Rakesh Kumar" /></label><p id="g-err" class="err"></p>
+    <button class="btn primary full" id="g-go">Start chat</button>
+    <p class="muted small mt">This is a guest account on this device only. It erases itself after 30 days without use. <a href="#" id="g-full">Create a full account instead</a></p>`;
+  $(".ob-wrap").prepend(box); $(".ob-wrap").classList.add("guesting");
+  $("#g-full").onclick = (e) => { e.preventDefault(); $(".ob-wrap").classList.remove("guesting"); box.remove(); };
+  $("#g-go").onclick = async () => {
+    const name = $("#g-name").value.trim(); if (!name) return err("#g-err", "Type your name");
+    const b = $("#g-go"); b.disabled = true; b.textContent = "Setting up…";
+    try {
+      const gpass = b64(rand(24));
+      const pre = PRE && (await PRE.catch(() => null));
+      if (pre) { S = pre.st; K = pre.keys; S.me.name = name.slice(0, 30); } else S = await newIdentity(name.slice(0, 30));
+      const cr = consentRec(); if (cr) S.me.consent = { v: cr.v, ts: cr.ts };
+      S.settings.other = "dummy"; S.guest = { host: ID_RE.test(host) ? host : "", at: Date.now() };
+      slot = Math.random() < 0.5 ? "a" : "b"; vaultKdf = await localKdf();
+      vaultSalt = rand(16); vaultKey = await deriveVaultKey(gpass, vaultSalt, vaultKdf.iter, vaultKdf.h);
+      await register(); await flush(); LS.set("gpass", gpass); LS.set("autoerase", "30"); LS.set("fails", "0"); LS.set("seen", String(Date.now()));
+      await start();
+      if (S.guest.host) setTimeout(async () => { try { if (!S.contacts[S.guest.host]) await addContact(S.guest.host); openChat(S.guest.host); await sendText(`👋 Hi, this is ${S.me.name}`); } catch (e) { toast(e.message); } }, 600);
+    } catch (e) { S = null; err("#g-err", e.message || "Something went wrong"); b.disabled = false; b.textContent = "Start chat"; }
+  };
+}
+
+// ---------------- group calls ----------------
+// Small-group calls as a "mesh": every pair of people has its own end-to-end encrypted connection, all
+// forced through our relay so nobody learns anyone's IP address. Setup messages travel inside normal
+// end-to-end encrypted messages ({k:"gcall"}). Mesh works well for small groups, so we cap the size.
+const GCALL_MAX = { voice: 8, video: 4 };
+let gcall = null; // {gid, id, video, stream, peers: Map(uid -> {pc}), joined:Set, t0, out}
+const gSig = async (uid, body) => { try { await post(await ensurePeer(uid), { k: "gcall", mid: rid(), ...body }); } catch {} };
+async function startGroupCall(video) {
+  const g = conv(current); if (!g || !g.gid || call || gcall) return;
+  if (!CALL_OK()) return toast(IS_ONION ? "Calls need the normal address, not Tor" : "Calls aren't supported in this browser");
+  if (!hasPlus()) return upsell("Group calls are part of Raazdar Plus and Work.");
+  const max = video ? GCALL_MAX.video : GCALL_MAX.voice;
+  if (g.members.length > max) return toast(`Group ${video ? "video" : "voice"} calls work with up to ${max} people. This group has ${g.members.length}.`);
+  const cfg = await getTurn(); if (cfg.error || !relayOk(cfg)) return toast("Calls aren't available right now");
+  let stream; try { stream = await getMedia(video); } catch { return toast("Microphone or camera access was blocked"); }
+  gcall = { gid: g.gid, id: rid(12), video, stream, cfg, peers: new Map(), joined: new Set([S.me.id]), out: true, t0: 0 };
+  showGroupCall("Ringing…");
+  for (const uid of others(g)) gSig(uid, { t: "ring", gid: g.gid, id: gcall.id, video, name: S.me.name, ts: Date.now() });
+  gcall.timeout = setTimeout(() => { if (gcall && gcall.joined.size < 2) leaveGroupCall("No one answered"); }, 45000);
+}
+async function acceptGroupCall() {
+  if (!gcall || gcall.stream) return; ringStop();
+  const cfg = await getTurn(); if (cfg.error || !relayOk(cfg)) return leaveGroupCall("Couldn't connect");
+  try { gcall.stream = await getMedia(gcall.video); } catch { return leaveGroupCall("Microphone or camera access was blocked"); }
+  gcall.cfg = cfg; gcall.joined.add(S.me.id); showGroupCall("Connecting…");
+  const g = conv(gcall.gid); for (const uid of others(g)) gSig(uid, { t: "join", gid: gcall.gid, id: gcall.id });
+}
+async function gPeer(uid) { // one encrypted connection per other person
+  let p = gcall.peers.get(uid); if (p) return p;
+  const pc = new RTCPeerConnection({ iceServers: gcall.cfg.iceServers || [], iceTransportPolicy: gcall.cfg.relay === true ? "relay" : "all" });
+  p = { pc, stream: null }; gcall.peers.set(uid, p);
+  gcall.stream.getTracks().forEach((t) => pc.addTrack(t, gcall.stream));
+  pc.ontrack = (e) => { p.stream = e.streams[0]; renderGroupTiles(); };
+  pc.onconnectionstatechange = () => {
+    if (!gcall) return;
+    if (pc.connectionState === "connected") { if (!gcall.t0) { gcall.t0 = Date.now(); clearTimeout(gcall.timeout); gcall.tick = setInterval(() => { const st = $("#gc-status"); if (st && gcall) st.textContent = `${gcall.joined.size} in call · ${fmtDur((Date.now() - gcall.t0) / 1000)}`; }, 1000); ringBackStop(); } renderGroupTiles(); }
+    if (pc.connectionState === "failed" || pc.connectionState === "closed") { gcall.peers.delete(uid); gcall.joined.delete(uid); renderGroupTiles(); }
+  };
+  return p;
+}
+async function gOffer(uid) {
+  const p = await gPeer(uid); await p.pc.setLocalDescription(await p.pc.createOffer()); await iceDone(p.pc);
+  if (gcall) gSig(uid, { t: "offer", gid: gcall.gid, id: gcall.id, sdp: p.pc.localDescription.sdp });
+}
+async function onGroupCallSignal(from, b) {
+  const g = (S.groups || {})[b.gid]; if (!g || !g.members.includes(from) || !g.members.includes(S.me.id) || typeof b.id !== "string") return;
+  if (b.t === "ring") {
+    if (Date.now() - (+b.ts || 0) > 60000) return;
+    if (gcall || call || !CALL_OK()) { sysMsg(g.gid, `📞 Missed group ${b.video ? "video" : "voice"} call from ${memberName(from)}`); persist(); renderList(); if (current === g.gid) renderMessages(); return; }
+    gcall = { gid: g.gid, id: b.id, video: !!b.video, stream: null, peers: new Map(), joined: new Set([from]), out: false, t0: 0, from };
+    showGroupCall(`${memberName(from)} is calling the group`, true); ringStart(); notify("Incoming group call");
+    gcall.timeout = setTimeout(() => { if (gcall && !gcall.stream) { sysMsg(g.gid, `📞 Missed group call from ${memberName(from)}`); leaveGroupCall(); } }, 45000);
+    return;
+  }
+  if (!gcall || gcall.id !== b.id) return;
+  if (b.t === "join" || b.t === "here") {
+    gcall.joined.add(from); renderGroupTiles();
+    if (!gcall.stream) return; // still ringing here
+    if (b.t === "join") gSig(from, { t: "here", gid: gcall.gid, id: gcall.id });
+    if (S.me.id < from && !gcall.peers.has(from)) await gOffer(from); // the smaller ID makes the offer, so each pair connects once
+    return;
+  }
+  if (b.t === "offer" && gcall.stream && typeof b.sdp === "string") {
+    gcall.joined.add(from); const p = await gPeer(from);
+    await p.pc.setRemoteDescription({ type: "offer", sdp: b.sdp.slice(0, 20000) });
+    await p.pc.setLocalDescription(await p.pc.createAnswer()); await iceDone(p.pc);
+    gSig(from, { t: "answer", gid: gcall.gid, id: gcall.id, sdp: p.pc.localDescription.sdp }); return;
+  }
+  if (b.t === "answer" && typeof b.sdp === "string") { const p = gcall.peers.get(from); if (p && p.pc.signalingState === "have-local-offer") await p.pc.setRemoteDescription({ type: "answer", sdp: b.sdp.slice(0, 20000) }); return; }
+  if (b.t === "leave") { const p = gcall.peers.get(from); if (p) try { p.pc.close(); } catch {} gcall.peers.delete(from); gcall.joined.delete(from); renderGroupTiles(); if (!gcall.stream && from === gcall.from) leaveGroupCall(); else if (gcall.stream && gcall.joined.size < 2 && gcall.t0) leaveGroupCall("Everyone left"); }
+}
+function leaveGroupCall(text) {
+  const k = gcall; if (!k) return; gcall = null; ringStop(); ringBackStop(); clearTimeout(k.timeout); clearInterval(k.tick);
+  const g = conv(k.gid);
+  if (k.stream && g) for (const uid of others(g)) gSig(uid, { t: "leave", gid: k.gid, id: k.id });
+  for (const p of k.peers.values()) try { p.pc.close(); } catch {}
+  try { k.stream && k.stream.getTracks().forEach((t) => t.stop()); } catch {}
+  if (g && (k.t0 || k.out)) { sysMsg(k.gid, `${k.video ? "🎥" : "📞"} Group ${k.video ? "video" : "voice"} call${k.t0 ? " · " + fmtDur((Date.now() - k.t0) / 1000) : " · " + (text || "ended")}`); persist(); renderList(); if (current === k.gid) renderMessages(); }
+  const el = $("#gcall"); if (el) el.remove(); if (text) toast(text);
+}
+function showGroupCall(status, incoming) {
+  let el = $("#gcall");
+  if (!el) { el = document.createElement("div"); el.id = "gcall"; el.className = "call gcall"; document.body.appendChild(el); }
+  const g = conv(gcall.gid);
+  el.innerHTML = `<div class="call-head"><span></span><div class="call-title"><div class="call-name">${esc(displayName(g))}</div><div class="call-status" id="gc-status">${esc(status)}</div></div><span></span></div>
+    <div class="gc-grid" id="gc-grid"></div>
+    <div class="call-e2e">🔒 Group call · end-to-end encrypted · relayed, IPs hidden</div>
+    ${incoming ? `<div class="call-btns"><label class="cbl"><button class="cb decline" id="gc-no">${IC_CALLP}</button><span>Decline</span></label><label class="cbl"><button class="cb accept" id="gc-yes">${gcall.video ? IC_CALLV : IC_CALLP}</button><span>Join</span></label></div>`
+      : `<div class="call-panel gc-panel"><label class="cbl"><button class="cb" id="gc-mute"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button><span>Mute</span></label>
+        ${gcall.video ? `<label class="cbl"><button class="cb" id="gc-cam">${IC_CALLV}</button><span>Camera</span></label>` : ""}
+        <label class="cbl"><button class="cb decline" id="gc-end">${IC_CALLP}</button><span>Leave</span></label></div>`}`;
+  el.classList.toggle("cvid", gcall.video);
+  if (incoming) { $("#gc-no").onclick = () => leaveGroupCall(); $("#gc-yes").onclick = () => acceptGroupCall(); }
+  else {
+    $("#gc-mute").onclick = (e) => { const t = gcall.stream.getAudioTracks(); const on = t.some((x) => x.enabled); t.forEach((x) => (x.enabled = !on)); e.currentTarget.classList.toggle("off", on); };
+    const cam = $("#gc-cam"); if (cam) cam.onclick = (e) => { const t = gcall.stream.getVideoTracks(); const on = t.some((x) => x.enabled); t.forEach((x) => (x.enabled = !on)); e.currentTarget.classList.toggle("off", on); };
+    $("#gc-end").onclick = () => leaveGroupCall();
+    if (gcall.out) ringBackStart();
+  }
+  renderGroupTiles();
+}
+function renderGroupTiles() {
+  const grid = $("#gc-grid"); if (!grid || !gcall) return;
+  const people = gcall.stream ? [S.me.id, ...[...gcall.joined].filter((x) => x !== S.me.id)] : [gcall.from]; // ringing: just the caller
+  grid.className = "gc-grid n" + Math.min(people.length, 8);
+  const sig = people.join(",") + "|" + people.map((u) => ((gcall.peers.get(u) || {}).stream ? 1 : 0)).join("");
+  if (grid.dataset.sig === sig) return; grid.dataset.sig = sig; // only rebuild when someone joins, leaves or connects
+  grid.innerHTML = people.map((uid) => `<div class="gc-tile" data-u="${uid}">${gcall.video ? `<video autoplay playsinline ${uid === S.me.id ? "muted" : ""}></video>` : `<audio autoplay></audio>`}<div class="gc-av">${identicon(uid)}</div><span class="gc-name">${esc(uid === S.me.id ? "You" : memberName(uid))}${uid !== S.me.id && !(gcall.peers.get(uid) || {}).stream ? " · connecting" : ""}</span></div>`).join("");
+  for (const t of grid.querySelectorAll(".gc-tile")) {
+    const uid = t.dataset.u, st = uid === S.me.id ? gcall.stream : (gcall.peers.get(uid) || {}).stream, m = t.querySelector("video,audio");
+    if (st && m) { m.srcObject = st; m.play && m.play().catch(() => {}); if (gcall.video && st.getVideoTracks().length) t.classList.add("has-video"); }
+  }
+}
 // ---------------- Calls tab ----------------
 function allCalls() {
   const out = [];
@@ -2850,7 +3236,7 @@ function helpDialog() {
 }
 // ---------------- wiring ----------------
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
-$("#chips").onclick = (e) => { const c = e.target.closest(".chip"); if (!c) return; listFilter = c.dataset.f; document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); renderList(); };
+$("#chips").onclick = (e) => { const c = e.target.closest(".chip"); if (!c) return; if (c.dataset.f === "+") return folderDialog(); listFilter = c.dataset.f; document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); renderList(); };
 $("#btn-chat-menu").onclick = chatMenu; $("#chat-head").onclick = chatMenu; $("#btn-lock").onclick = lockNow;
 holdToWipe($("#btn-lock")); holdToWipe($("#lock-logo")); holdToWipe($("#calc-clear"));
 $("#fab").onclick = () => newChatSheet();
@@ -2870,6 +3256,7 @@ $("#file-doc").onchange = (e) => { const f = e.target.files[0]; e.target.value =
 $("#search").oninput = renderList;
 $("#chat-list").onclick = (e) => { if (longFired) return; const it = e.target.closest(".chat-item"); if (it) openChat(it.dataset.id); };
 onLongPress($("#chat-list"), ".chat-item", (el) => chatItemMenu(el.dataset.id));
+onLongPress($("#chips"), ".chip.fold:not(.add)", (el) => { const f = (S.folders || []).find((x) => "f:" + x.id === el.dataset.f); if (f) folderDialog(f); });
 onLongPress($("#messages"), ".msg", (el) => msgMenu(el.dataset.m));
 $("#messages").addEventListener("dblclick", (e) => { const el = e.target.closest(".msg"); if (el) { const m = msgs(current).find((x) => x.mid === el.dataset.m); if (m && !m.deleted) react(current, m, "❤️"); } });
 $("#btn-find").onclick = openFind;
@@ -2894,7 +3281,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.4 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.5 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions
@@ -2914,9 +3301,11 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
     if (consentRec()) $("#ob-consent-wrap").classList.add("hidden");
     $("#ob-privacy").href = BASE() + "/privacy"; $("#ob-terms").href = BASE() + "/terms";
     prepIdentity(); show("onboard");
+    if (new URLSearchParams(location.search).get("guest")) guestOnboard();
     if (location.hash.startsWith("#move=")) { const link = location.href; history.replaceState(null, "", location.pathname + location.search); powStop = true; restoreDialog(); $("#rk").value = link; }
     return;
   }
   if (location.hash.startsWith("#move=")) { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => toast("This device already has an account. Erase it first to move another one here"), 800); }
   show(LS.get("disguise") ? "calc" : "lock");
+  if (LS.get("gpass") && !LS.get("disguise")) { $("#unlock-pass").value = LS.get("gpass"); $("#unlock-form").requestSubmit(); } // guest: no passcode screen
 })();

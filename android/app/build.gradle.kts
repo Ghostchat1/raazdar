@@ -12,8 +12,11 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "62").toInt() + 100
-        versionName = "7.4"
+        versionName = "7.5"
+        // Play Store build (the .aab): hides the "Buy" link, because store rules require their own billing
+        buildConfigField("boolean", "STORE", (project.findProperty("storeBuild") ?: "false").toString())
     }
+    buildFeatures { buildConfig = true }
 
     // Sign with your own key if provided (needed so future updates install over this one).
     // Without it, the release APK is signed with a throwaway debug key: fine for testing.

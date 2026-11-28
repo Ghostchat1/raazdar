@@ -280,6 +280,31 @@ const limitsOf = (tier) => (tier === "plus" || tier === "work" ? LIMITS.plus : L
 // stats for the owner's admin panel: counts only
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
+
+// ---------- automatic payments (Razorpay Payment Links) ----------
+// Switched on only when RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are set. The buyer pays on Razorpay's own
+// page (no payment scripts on our site), comes back to /paid, and gets a voucher code on screen. We keep
+// "payment reference -> code" for 7 days only, so a refresh shows the same code; it is never linked to an ID.
+const RZP = { id: process.env.RAZORPAY_KEY_ID || "", secret: process.env.RAZORPAY_KEY_SECRET || "" };
+const PRICE = { "plus-1": +process.env.PRICE_PLUS_1 || 79, "plus-12": +process.env.PRICE_PLUS_12 || 699, "work-1": +process.env.PRICE_WORK_1 || 249, "work-12": +process.env.PRICE_WORK_12 || 2399 };
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const payRefs = new Map(); // ref -> {plan, seats, t}
+function rzp(method, pathName, body) {
+  return new Promise((resolve, reject) => {
+    const data = body ? JSON.stringify(body) : "";
+    const req = https.request({ host: "api.razorpay.com", path: "/v1" + pathName, method, timeout: 15000, auth: RZP.id + ":" + RZP.secret,
+      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) } }, (res) => {
+      let out = ""; res.on("data", (c) => { out += c; if (out.length > 1e6) req.destroy(); });
+      res.on("end", () => { try { const j = JSON.parse(out); res.statusCode < 300 ? resolve(j) : reject(new Error((j.error && j.error.description) || "payment error")); } catch (e) { reject(e); } });
+    });
+    req.on("error", reject); req.on("timeout", () => req.destroy(new Error("timeout"))); req.end(data);
+  });
+}
+function payPage(res, title, bodyHtml, code = 200) {
+  res.writeHead(code, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} | Raazdar</title><link rel="stylesheet" href="/admin/style.css"></head><body><main><header><b>Raazdar</b> <span>${title}</span></header><section class="card">${bodyHtml}</section></main></body></html>`);
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of payRefs) if (now - v.t > 86400e3) payRefs.delete(k); if (plans && plans.orders) { for (const [k, v] of Object.entries(plans.orders)) if (now - v.t > 7 * 864e5) delete plans.orders[k]; } }, 3600e3);
 // ---------- HTTP ----------
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json" };
 function headers(res, host) {
@@ -395,7 +420,7 @@ const server = http.createServer(async (req, res) => {
           version: VERSION, uptime: Math.round(process.uptime()), users: Object.keys(db.users).length, online: online.size, sockets,
           onlinePlus: plus, onlineWork: work, queueMB: +(queueBytes / 1048576).toFixed(1), filesMB: +(blobBytes / 1048576).toFixed(1), files: blobs.size,
           ramMB: Math.round(process.memoryUsage().rss / 1048576), ramTotalMB: Math.round(os.totalmem() / 1048576), load: os.loadavg()[0].toFixed(2),
-          issued: plans.issued, redeemed: plans.redeemed, used: plans.spentSet.size, revoked: plans.revokedSet.size, notice: plans.notice || "",
+          issued: plans.issued, redeemed: plans.redeemed, paid: plans.paid || {}, payments: !!(RZP.id && RZP.secret), used: plans.spentSet.size, revoked: plans.revokedSet.size, notice: plans.notice || "",
           limits: LIMITS, calls: !!(process.env.TURN_SECRET && process.env.TURN_HOST),
           caps: { users: MAX_USERS, sockets: MAX_CONNS, queueMB: Math.round(GLOBAL_QUEUE_BYTES / 1048576), filesMB: Math.round(BLOB_TOTAL / 1048576) }, freeMB: Math.round(memAvailable() / 1048576), tight: memTight(),
         });
@@ -419,6 +444,43 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: "unknown" });
     }
     if (req.method === "GET" && url.pathname === "/api/notice") { await plansReady; return sendJson(res, 200, { notice: plans.notice || "" }); }
+    if (req.method === "GET" && url.pathname === "/buy") { // start a payment, or fall back to the configured link
+      const plan = String(url.searchParams.get("plan") || ""), seats = Math.max(1, Math.min(500, Math.floor(+url.searchParams.get("seats") || 1)));
+      if (!PRICE[plan]) return sendJson(res, 400, { error: "bad plan" });
+      if (!RZP.id || !RZP.secret) { const to = String(siteConfig().PAY_URL || "/contact"); res.writeHead(302, { Location: /^(https:|mailto:|upi:|\/)/.test(to) ? to : "/contact" }); return res.end(); }
+      await plansReady;
+      const ref = "rz" + crypto.randomBytes(9).toString("hex"), work = plan.startsWith("work"), amount = PRICE[plan] * (work ? seats : 1) * 100;
+      const host = /^[a-z0-9.-]+$/i.test(req.headers.host || "") ? req.headers.host : "raazdar.app";
+      try {
+        const link = await rzp("POST", "/payment_links", { amount, currency: "INR", reference_id: ref, description: work ? `Raazdar Work · ${seats} seat${seats > 1 ? "s" : ""} · ${plan.endsWith("12") ? "12" : "1"} month${plan.endsWith("12") ? "s" : ""}` : `Raazdar Plus · ${plan.endsWith("12") ? "12 months" : "1 month"}`,
+          notes: { plan, seats: String(seats) }, callback_url: `https://${host}/paid`, callback_method: "get", reminder_enable: false });
+        payRefs.set(ref, { plan, seats, t: Date.now() });
+        res.writeHead(302, { Location: link.short_url }); return res.end();
+      } catch (e) { return payPage(res, "Payment", `<p>Couldn't start the payment right now. Please try again in a minute.</p><p><a href="/plus">Back</a></p>`, 502); }
+    }
+    if (req.method === "GET" && url.pathname === "/paid") { // Razorpay sends the buyer back here
+      await plansReady;
+      const q = (k) => String(url.searchParams.get(k) || "");
+      const pid = q("razorpay_payment_id"), lid = q("razorpay_payment_link_id"), ref = q("razorpay_payment_link_reference_id"), st = q("razorpay_payment_link_status"), sig = q("razorpay_signature");
+      const want = RZP.secret && crypto.createHmac("sha256", RZP.secret).update(`${lid}|${ref}|${st}|${pid}`).digest("hex");
+      if (!want || !sig || want.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(want), Buffer.from(sig)) || st !== "paid")
+        return payPage(res, "Payment", `<p>We couldn't confirm this payment. If money left your account, write to us with the payment ID <code>${esc(pid.slice(0, 40))}</code> and we'll send your code.</p>`, 400);
+      plans.orders = plans.orders || {};
+      let o = plans.orders[ref];
+      if (!o) {
+        let info = payRefs.get(ref);
+        if (!info) { try { const l = await rzp("GET", "/payment_links/" + encodeURIComponent(lid)); info = { plan: l.notes.plan, seats: +l.notes.seats || 1 }; } catch {} }
+        if (!info || !PRICE[info.plan]) return payPage(res, "Payment", `<p>Payment received, but we couldn't match it. Write to us with payment ID <code>${esc(pid.slice(0, 40))}</code>.</p>`, 500);
+        const [tier, m] = info.plan.split("-");
+        o = plans.orders[ref] = { code: makeVoucher(tier, +m, tier === "work" ? info.seats : 0), plan: info.plan, seats: info.seats, t: Date.now() };
+        plans.issued[`${tier}-${m}m`] = (plans.issued[`${tier}-${m}m`] || 0) + 1; bump(plans.paid = plans.paid || {}, info.plan); savePlans();
+      }
+      const work = o.plan.startsWith("work");
+      return payPage(res, "Thank you", `<h1>Payment received ✓</h1><p>Your Raazdar ${work ? `Work code (${o.seats} seat${o.seats > 1 ? "s" : ""})` : "Plus code"}:</p>
+        <p class="paycode">${o.code}</p>
+        <p><b>Save it now</b> (screenshot or copy). Then open Raazdar → <b>You → Raazdar Plus</b>, paste the code and tap <b>Redeem</b>.</p>
+        <p class="muted">This code isn't linked to your Raazdar ID. Keep it private: anyone with the code can use it once.</p><p><a href="/app">Open Raazdar</a></p>`);
+    }
     if (req.method === "GET" && url.pathname === "/healthz") { // uptime check: says only "ok", nothing about users
       const okMem = !memTight();
       return sendJson(res, okMem ? 200 : 503, { ok: okMem });
@@ -601,8 +663,10 @@ wss.on("connection", (ws) => {
     if (m.t === "revoke") { // Work admin removes a colleague's seat (stored only as org + random certificate number)
       await plansReady;
       const p = m.pass;
-      if (!(await passOk(p)) || p.id !== ws.uid || p.tier !== "work" || !p.org || typeof m.cid !== "string" || !/^[A-Za-z0-9_-]{8,32}$/.test(m.cid)) return ws.send(JSON.stringify({ t: "revoked", error: "bad request" }));
-      const org = orgIdOf(p.org); plans.revokedSet.add(org + ":" + m.cid);
+      if (!(await passOk(p)) || p.tier !== "work" || !p.org || typeof m.cid !== "string" || !/^[A-Za-z0-9_-]{8,32}$/.test(m.cid)) return ws.send(JSON.stringify({ t: "revoked", error: "bad request" }));
+      const org = orgIdOf(p.org);
+      // the owner (pass holder) may revoke directly; co-admins prove they hold the organisation key
+      if (p.id !== ws.uid && !(await verify(unb64(p.org), m.osig, new TextEncoder().encode(`rzrevoke1|${org}|${m.cid}`)))) return ws.send(JSON.stringify({ t: "revoked", error: "not an admin" })); plans.revokedSet.add(org + ":" + m.cid);
       for (const [k, v] of seatsInUse) if (k.startsWith(org + ":") && v.cid === m.cid) seatsInUse.delete(k);
       savePlans(); return ws.send(JSON.stringify({ t: "revoked", cid: m.cid }));
     }

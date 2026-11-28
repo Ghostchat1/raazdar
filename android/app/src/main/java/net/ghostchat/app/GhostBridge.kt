@@ -52,6 +52,9 @@ class GhostBridge(private val a: MainActivity) {
     fun callAudio(mode: String) { a.runOnUiThread { a.setCallAudio(mode) } }
 
     @JavascriptInterface
+    fun store(): Boolean = BuildConfig.STORE
+
+    @JavascriptInterface
     fun ring(on: Boolean) { a.runOnUiThread { a.ring(on) } }
 
     /** Scam-protection check: remote-control apps, apps that can read the screen, screen recording. */
