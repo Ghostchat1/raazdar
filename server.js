@@ -350,9 +350,12 @@ const server = http.createServer(async (req, res) => {
   headers(res, req.headers.host);
   if (!["GET", "HEAD", "POST", "OPTIONS"].includes(req.method)) { res.writeHead(405, { Allow: "GET, POST" }); return res.end(); }
   const url = new URL(req.url, "http://x");
-  // The Android app runs its bundled code from this origin and calls the API cross-origin.
-  if (url.pathname.startsWith("/api/") && req.headers.origin === "https://appassets.androidplatform.net") {
-    res.setHeader("Access-Control-Allow-Origin", "https://appassets.androidplatform.net");
+  // The Android app runs its bundled code from its own origin and calls the API cross-origin.
+  // The iPhone app does the same from capacitor://localhost.
+  const APP_ORIGINS = ["https://appassets.androidplatform.net", "capacitor://localhost"];
+  if (url.pathname.startsWith("/api/") && APP_ORIGINS.includes(req.headers.origin)) {
+    res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+    res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Upload-Token");
     res.setHeader("Access-Control-Max-Age", "600");

@@ -20,30 +20,48 @@ in the Android release on GitHub. That is the file you upload to Play.
 - **Contact email:** privacy@raazdar.app · **Website:** https://raazdar.app
 - **Privacy policy URL:** https://raazdar.app/privacy
 
-**Full description**
+**Full description** (3,000 of 4,000 characters allowed)
 ```
-Raazdar is a private messenger that never asks for your phone number, email or contacts.
+Raazdar is a private messenger for people and offices that handle sensitive conversations: lawyers,
+chartered accountants, doctors, business owners, and families. It never asks for your phone number,
+email or contacts.
 
+PRIVATE BY DESIGN
 • No phone number. Your phone creates a random ID; share it as a QR code or link.
-• End-to-end encrypted messages, voice notes, photos, videos and files, using modern
-  post-quantum encryption. Our server only ever holds sealed envelopes it can't open.
-• Encrypted voice and video calls, relayed so neither person learns the other's IP address.
+• End-to-end encrypted chats, voice notes, photos, videos and files, using post-quantum encryption.
+  Our server only relays sealed envelopes it cannot open, and deletes them once delivered.
 • Sealed sender: the server can't see who is writing to whom.
-• Disappearing messages, view-once photos and photos cleaned of location data.
-• Panic wipe: hold the lock button to erase everything instantly.
-• Screenshot blocking, passcode lock, and an encrypted backup only you can open.
-• Block and report anyone, at any time.
-• No ads, no trackers, no analytics.
+• Safety numbers and call codes let you prove no one is listening in the middle.
 
-Raazdar is made by Hyperviz Labs, Ludhiana, India. Our code is public:
-github.com/Ghostchat1/raazdar
+CALLS
+• Encrypted voice and video calls, relayed so neither person learns the other's IP address.
+• Group voice and video calls with Raazdar Plus.
+
+SAFETY FROM SCAMS
+• "Is this safe?": long-press any message to check it for common Indian scams (fake KYC, parcel,
+  digital-arrest, lottery and job scams). The check runs on your phone; nothing is sent anywhere.
+• Safe Media blocks APK files disguised as photos, PDFs or wedding cards.
+
+CONTROL
+• Disappearing messages and view-once photos. Photos are cleaned of location data.
+• Passcode lock, screenshot blocking, calculator disguise and a decoy account.
+• Panic wipe: erase everything on this phone in one action.
+• Block and report anyone, at any time. Delete your account from inside the app.
+
+FOR OFFICES: RAAZDAR WORK
+• A colleague directory, office rules (no forwarding, no saving, timers), an "External" label that
+  warns about fake-boss messages, and erasing the office's chats from a lost phone.
+
+No ads. No trackers. No selling of data. Built for India's Digital Personal Data Protection Act, 2023.
+Made by Hyperviz Labs, Ludhiana, India. Our code is public: github.com/Ghostchat1/raazdar
 ```
-- **Graphics:** icon 512×512 (`public/icon-512.png`), feature graphic 1024×500, 2–8 phone screenshots
-  (use the ones on raazdar.app/press, or take fresh ones on the phone).
+- **Graphics (ready in `docs/store/play/`):** `play-feature-graphic.png` (1024×500) and
+  `play-screenshot-1.png` to `-5.png` (1080×1920). Icon: `public/icon-512.png`.
+- **Tags:** Communication · Messaging · Privacy · Security
 
 ## Content rating (IARC questionnaire)
 - Category: *Communication / social*. Users can interact and exchange messages, photos and calls: **Yes**.
-- Shares user location: **No**. Digital purchases: **No**. Unrestricted internet: **No** (it only talks to our server).
+- Shares user location: **No**. Digital purchases: **No** (in the store build). Unrestricted internet: **No** (it only talks to our server).
 - Expected result: rated for teens/12+ with "Users Interact".
 
 ## Target audience
@@ -69,10 +87,16 @@ Answer from what the app actually does (this is what's in our privacy notice):
 - Privacy policy reachable in the app and on the website.
 - Permissions are explained when requested (microphone, camera, Bluetooth).
 
-## One change before the first Play upload
-Play restricts the "delete other apps" permission (`REQUEST_DELETE_PACKAGES`) that our panic
-"uninstall Raazdar" option uses. Before the first upload, a Play-only build should leave that permission
-out (the in-app wipe still works). Ask Claude for the "Play build without self-uninstall" when your account is ready.
+## Play build differences (done)
+- The store build (`Raazdar-playstore.aab`) leaves out the "delete apps" permission Play restricts. Its panic
+  button erases all Raazdar data but doesn't open Android's uninstall prompt.
+- It hides the "Buy" links. People can still redeem a Raazdar code they bought on the website.
+- It targets Android 16 (API 36), which Play requires for new apps from 31 August 2026.
+
+## Payments: check before submitting
+Play's payments policy covers features unlocked inside apps. The store build never links to outside
+payment and only accepts codes. Before the first submission, re-read Play's current "Payments" policy for
+India; if the reviewer objects, the fix is adding Google Play Billing for Plus (Work stays sold to offices).
 
 ## App access (for the reviewer)
 "No login needed. Open the app, choose a passcode, tap Create. To test chatting, open

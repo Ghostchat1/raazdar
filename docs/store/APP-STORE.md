@@ -1,8 +1,18 @@
 # Apple App Store: the plan
 
-Apple will not accept the website wrapped in an app ("minimum functionality", guideline 4.2), and it
-needs a Mac to build. We already solved both on Android: the app code is bundled inside the app. iOS
-will do the same with Capacitor, built on GitHub's Mac machines, so you never need a Mac.
+**The iPhone app is built.** `ios/` holds a native iPhone app (Capacitor) with Raazdar's code bundled
+inside, so the code is never downloaded from the server. GitHub builds it on Apple's Mac machines on every
+change (workflow "Build iPhone app"), so you never need a Mac.
+
+What the iPhone app does today: everything the web app does (chats, files, voice and video calls, groups,
+scam checker, Plus and Work codes), plus: the app's code is fixed inside the app, the screen is covered in the
+app switcher, panic wipe erases everything on the phone, and there are no outside "Buy" links.
+
+Still to add before the App Store release (needs the Apple account):
+1. **Notifications when the app is closed** (Apple Push Notification service, plus a small change on our server).
+2. **Ringing for calls when the app is closed** (Apple's CallKit and PushKit).
+3. **Buying Plus inside the app with Apple In-App Purchase.** Apple only lets an app accept codes bought
+   elsewhere if the same thing can also be bought in the app. Work stays sold directly to offices.
 
 ## What you need to do first
 1. **Apple Developer Program, as an organisation** (Hyperviz Labs): https://developer.apple.com/programs/
@@ -10,10 +20,10 @@ will do the same with Capacitor, built on GitHub's Mac machines, so you never ne
    (raazdar.app/about has it).
 2. In App Store Connect create the app: bundle ID `app.raazdar`, name "Raazdar – Private Messenger".
 3. Create an **App Store Connect API key** (Users and Access → Integrations → Keys, role *App Manager*)
-   and add three repository secrets on GitHub: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the file's text).
-   With those, the build can create its own certificates and upload to TestFlight.
+   and add four repository secrets on GitHub: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the file's text)
+   and `APPLE_TEAM_ID` (Membership page). With those, every build signs itself and uploads to TestFlight.
 
-Then tell Claude "Apple account ready" and the iOS build (Capacitor project + GitHub workflow) gets added.
+Then tell Claude "Apple account ready" to add notifications, call ringing and In-App Purchase.
 
 ## Review risks to avoid
 - **Wording.** Apple rejects apps for "anonymous or prank" messaging (guideline 1.2 area). Describe
@@ -25,8 +35,10 @@ Then tell Claude "Apple account ready" and the iOS build (Capacitor project + Gi
 - **Encryption export question:** answer *Yes, it uses encryption*, and that it uses standard algorithms
   (AES, ECDH, ML-KEM) published by recognised standards bodies. Apple may ask for an export
   self-classification; Apple's help page walks through it.
-- **Panic "uninstall" and Bluetooth mesh:** iOS doesn't allow an app to uninstall itself; the iOS build
-  will only offer the in-app wipe. Bluetooth mesh would be a later addition.
+- **Panic "uninstall" and Bluetooth mesh:** iOS doesn't allow an app to uninstall itself; the iPhone app
+  only offers the in-app wipe. The Bluetooth mesh menu is hidden on iPhone.
+- **Encryption:** the app declares that it uses encryption (`ITSAppUsesNonExemptEncryption`), so App Store
+  Connect asks the export questions for each build. Raazdar uses standard algorithms only.
 
 ## Store text
 Reuse the Play listing (PLAY-STORE.md) with these changes: subtitle (30 chars) "No phone number. Encrypted.",

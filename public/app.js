@@ -924,7 +924,7 @@ function renderYou() {
       ${rowItem("bell", "Broadcast", "One message to many, sent privately", 'data-act="broadcast"')}
       ${rowItem("save", "Storage and data", "Space used, clear downloaded files", 'data-act="storage"')}
       ${rowItem("bell", "Notifications", S.settings.push ? "On · never show names or text" : "Off · never show names or text", 'data-act="notif"')}
-      ${NATIVE ? rowItem("bt", "Offline Bluetooth mesh", "", 'data-act="mesh"') : ""}
+      ${NATIVE && NATIVE.meshStatus ? rowItem("bt", "Offline Bluetooth mesh", "", 'data-act="mesh"') : ""}
     </div>
     <div class="card-h">About</div>
     <div class="card">

@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "net.ghostchat.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.raazdar"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "62").toInt() + 100
-        versionName = "7.5"
+        versionName = "7.5.1"
         // Play Store build (the .aab): hides the "Buy" link, because store rules require their own billing
         buildConfigField("boolean", "STORE", (project.findProperty("storeBuild") ?: "false").toString())
     }
@@ -29,6 +29,9 @@ android {
             keyPassword = System.getenv("GC_KEY_PASS")
         }
     }
+    // Play Store build: leave out the "delete apps" permission (Play restricts it); see src/store/
+    if ((project.findProperty("storeBuild") ?: "false").toString() == "true")
+        sourceSets.getByName("release").manifest.srcFile("src/store/AndroidManifest.xml")
     buildTypes {
         release {
             isMinifyEnabled = false

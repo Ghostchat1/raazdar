@@ -61,7 +61,21 @@ class MainActivity : Activity() {
 
         web = SecureWebView(this)
         web.filterTouchesWhenObscured = true // ignore taps while another app draws over us (tapjacking, VAPT fix A3)
-        setContentView(web)
+        // Android 15+ draws apps edge to edge (behind the status bar, navigation bar and keyboard).
+        // Pad a frame by those areas so the chat never hides under them; the keyboard inset also
+        // replaces the old "adjustResize" behaviour.
+        val frame = android.widget.FrameLayout(this)
+        frame.setBackgroundColor(0xFF121114.toInt())
+        frame.addView(web, android.widget.FrameLayout.LayoutParams(-1, -1))
+        frame.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val t = android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime() or android.view.WindowInsets.Type.displayCutout()
+                val i = insets.getInsets(t)
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+                android.view.WindowInsets.CONSUMED
+            } else insets
+        }
+        setContentView(frame)
         web.settings.apply {
             mediaPlaybackRequiresUserGesture = false  // lets the other person's call audio play without an extra tap
             javaScriptEnabled = true
@@ -251,7 +265,8 @@ class MainActivity : Activity() {
             CookieManager.getInstance().removeAllCookies(null)
         } catch (e: Exception) { }
         // 1) Android's own "Uninstall Raazdar?" prompt. One tap. (Android never allows any app to uninstall itself silently.)
-        try {
+        // (Play Store build: Play doesn't allow the "delete apps" permission, so the store build only erases.)
+        if (!BuildConfig.STORE) try {
             startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) { }
         // 2) Erase every byte of app data (IndexedDB, WebView storage, settings) and stop the app.

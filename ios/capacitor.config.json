@@ -1,0 +1,12 @@
+{
+  "appId": "app.raazdar",
+  "appName": "Raazdar",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#121114",
+    "scheme": "Raazdar",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "server": { "iosScheme": "capacitor", "hostname": "localhost" }
+}
