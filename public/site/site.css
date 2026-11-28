@@ -264,3 +264,11 @@ html[lang="hi"] .hero h1, html[lang="hi"] .s-head h2, html[lang="hi"] .final h2,
 .buy-form { display: grid; gap: 8px; } .buy-form label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .buy-form input, .buy-form select { background: #0f0f11; color: var(--text); border: 1px solid var(--line2); border-radius: 10px; padding: 8px 10px; font: inherit; width: 100px; }
 .buy-form select { width: 100%; }
+
+/* landing pages & SEO additions */
+.uses .card { display: block; text-decoration: none; color: inherit; transition: border-color .2s, transform .2s; }
+.uses .card:hover { border-color: var(--gold3); transform: translateY(-2px); }
+.uses .card h3 { margin-top: 10px; }
+.mt-g { margin-top: 18px; }
+.tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 14px 0; }
+.tbl-scroll table { min-width: 640px; }

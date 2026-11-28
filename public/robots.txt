@@ -1,0 +1,40 @@
+# Raazdar: search engines and AI assistants are welcome to read the public website.
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /api/
+Disallow: /admin
+Disallow: /wipe
+Disallow: /buy
+Disallow: /paid
+Disallow: /ws
+
+# AI search and answer engines (allowed, so they can answer questions about Raazdar accurately)
+User-agent: GPTBot
+Allow: /
+Disallow: /app
+Disallow: /api/
+Disallow: /admin
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /app
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://raazdar.app/sitemap.xml

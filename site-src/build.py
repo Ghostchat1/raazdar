@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 """Builds the static Raazdar website into public/site/. {{TOKENS}} are filled by the server from site/config.json."""
-import os, html
+import os, html, json, re, datetime
+SITE = "https://raazdar.app"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/public"
+PAGES = []  # (path, priority, changefreq) for the sitemap
+ORG = {"@type": "Organization", "@id": SITE + "/#org", "name": "Hyperviz Labs", "brand": {"@type": "Brand", "name": "Raazdar"}, "url": SITE, "logo": SITE + "/icon-192.png",
+       "address": {"@type": "PostalAddress", "addressLocality": "Ludhiana", "addressRegion": "Punjab", "addressCountry": "IN"}, "founder": {"@type": "Person", "name": "Mohit Sharma"},
+       "sameAs": ["https://github.com/Ghostchat1/raazdar", "https://www.instagram.com/raazdarapp/"]}
+def strip(h): return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", h)).replace("&nbsp;", " ").replace("&amp;", "&").strip()
+def faq_ld(items, lang="en"): return {"@type": "FAQPage", "inLanguage": lang, "mainEntity": [{"@type": "Question", "name": strip(q), "acceptedAnswer": {"@type": "Answer", "text": strip(a)}} for q, a in items]}
+def crumbs(path, name): return {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Raazdar", "item": SITE + "/"}, {"@type": "ListItem", "position": 2, "name": name, "item": SITE + path}]}
 OUT = "/home/claude/ghostchat/public/site"
 
 I = {  # line icons
@@ -41,24 +50,47 @@ NAV = [("/features", "Features"), ("/security", "Security"), ("/plus", "Pricing"
 
 HI_MAP = {"/": "/hi", "/faq": "/hi/faq", "/privacy": "/hi/privacy"}
 EN_MAP = {v: k for k, v in HI_MAP.items()}
-def page(path, title, desc, body, active="", lang="en"):
+def page(path, title, desc, body, active="", lang="en", ld=None, crumb=None, prio=0.6, freq="monthly", index=True):
     nav = "".join(f'<a href="{h}"{" class=\"on\"" if h == active else ""}>{t}</a>' for h, t in NAV)
     if lang == "hi": nav = "".join(f'<a href="{h}">{t}</a>' for h, t in [("/features", "विशेषताएँ"), ("/security", "सुरक्षा"), ("/download", "डाउनलोड"), ("/hi/faq", "सवाल-जवाब")])
     alt = (EN_MAP.get(path, "/") if lang == "hi" else HI_MAP.get(path, "/hi"))
     langlink = f'<a class="lang-link" href="{alt}" hreflang="{"en" if lang == "hi" else "hi"}">{"English" if lang == "hi" else "हिन्दी"}</a>'
     mnav = "".join(f'<a href="{h}">{t}</a>' for h, t in NAV) + '<a href="/about">About</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a>' + langlink
+    url = SITE + path
+    if index and path != "/404": PAGES.append((path, prio, freq))
+    alts = ""
+    pair = HI_MAP.get(path) if lang == "en" else EN_MAP.get(path)
+    if pair:
+        en, hi = (path, pair) if lang == "en" else (pair, path)
+        alts = f'<link rel="alternate" hreflang="en-IN" href="{SITE}{en}" />\n<link rel="alternate" hreflang="hi-IN" href="{SITE}{hi}" />\n<link rel="alternate" hreflang="x-default" href="{SITE}{en}" />\n'
+    graph = [ORG] + ([crumbs(path, crumb)] if crumb else []) + (ld or [])
+    ldjson = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False).replace("</", "<\\/")
     return f'''<!doctype html>
-<html lang="{lang}">
+<html lang="{"hi-IN" if lang == "hi" else "en-IN"}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}" />
-<meta name="theme-color" content="#09090a" />
-<meta name="referrer" content="no-referrer" />
+<meta name="robots" content="{"index, follow, max-image-preview:large, max-snippet:-1" if index else "noindex, follow"}" />
+<link rel="canonical" href="{url}" />
+{alts}<meta name="theme-color" content="#09090a" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Raazdar" />
+<meta property="og:locale" content="{"hi_IN" if lang == "hi" else "en_IN"}" />
+<meta property="og:url" content="{url}" />
 <meta property="og:title" content="{html.escape(title)}" />
 <meta property="og:description" content="{html.escape(desc)}" />
-<meta property="og:image" content="/site/img/og.png" />
+<meta property="og:image" content="{SITE}/site/img/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Raazdar: private messaging with no phone number" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="{html.escape(title)}" />
+<meta name="twitter:description" content="{html.escape(desc)}" />
+<meta name="twitter:image" content="{SITE}/site/img/og.png" />
+<script type="application/ld+json">{ldjson}</script>
 <link rel="icon" href="/icon.svg" />
 <link rel="apple-touch-icon" href="/icon-180.png" />
 <link rel="stylesheet" href="/site/site.css" />
@@ -81,7 +113,8 @@ def page(path, title, desc, body, active="", lang="en"):
   <div class="wrap">
     <div class="cols">
       <div><a class="brand" href="/"><img src="/icon.svg" alt="" />Raazdar</a><p>Private messaging with no phone number, no email and no name. Built in India for the Digital Personal Data Protection Act, 2023.</p></div>
-      <div><h5>Product</h5><a href="/features">Features</a><a href="/security">Security</a><a href="/download">Download</a><a href="/changelog">What's new</a><a href="/signin">Open Raazdar</a></div>
+      <div><h5>Product</h5><a href="/features">Features</a><a href="/security">Security</a><a href="/plus">Pricing</a><a href="/download">Download</a><a href="/changelog">What's new</a></div>
+      <div><h5>Use cases</h5><a href="/whatsapp-alternative">WhatsApp alternative</a><a href="/scam-check">Scam message checker</a><a href="/for-business">For law &amp; CA firms</a><a href="/hi">हिन्दी में Raazdar</a></div>
       <div><h5>Company</h5><a href="/about">About &amp; our promises</a><a href="/transparency">Transparency report</a><a href="/press">Press kit</a><a href="/faq">FAQ</a><a href="/contact">Contact &amp; grievances</a></div>
       <div><h5>Legal</h5><a href="/privacy">Privacy notice</a><a href="/hi/privacy">गोपनीयता सूचना (हिन्दी)</a><a href="/terms">Terms of use</a><a href="/contact#grievance">Grievance officer</a></div>
     </div>
@@ -95,6 +128,12 @@ def page(path, title, desc, body, active="", lang="en"):
 def write(name, content):
     with open(os.path.join(OUT, name), "w") as f: f.write(content)
 
+APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": "Raazdar private messenger", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
+  "description": "Private messenger with no phone number, email or name. End-to-end and post-quantum encrypted chats, calls and files, sealed sender, scam checker and panic wipe.", "url": SITE, "downloadUrl": SITE + "/download", "inLanguage": ["en-IN", "hi-IN"],
+  "publisher": {"@id": SITE + "/#org"}, "isAccessibleForFree": True,
+  "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 month)", "price": "79", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 year)", "price": "699", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Work (per colleague, 1 month)", "price": "249", "priceCurrency": "INR"}],
+  "featureList": ["No phone number or email", "End-to-end encryption", "Post-quantum encryption (ML-KEM-768 + P-384)", "Sealed sender", "Voice, video and group calls", "Disappearing messages", "Scam message checker", "Panic wipe and duress passcode", "Calculator disguise and decoy account", "Works over Tor"]}
+WEBSITE = {"@type": "WebSite", "@id": SITE + "/#site", "name": "Raazdar", "url": SITE, "inLanguage": "en-IN", "publisher": {"@id": SITE + "/#org"}}
 # ------------------------------------------------------------------ HOME
 FEATS = [
  ("id", "No phone, no email", "Sign up with nothing. You get a random 16-character ID that isn't linked to you in any way."),
@@ -104,8 +143,8 @@ FEATS = [
  ("timer", "Disappearing & view-once", "Messages that erase themselves on both phones, and photos that vanish after one look."),
  ("siren", "Panic button", "Hold the lock for two seconds, or type a duress passcode, and every trace is gone. Your contacts' copies too."),
  ("ghost", "Disguise & decoy", "Make it look like a working calculator, or open a harmless decoy account under pressure."),
- ("mic", "Calls, voice, photos & files", "Encrypted voice and video calls, voice notes, files up to 25&nbsp;MB, groups, replies and reactions. Photos are stripped of location data."),
- ("shield", "Safe Media shield", "Fake invitation apps and disguised files are caught and blocked. Photos are rebuilt so nothing can hide inside them."),
+ ("mic", "Calls, voice, photos & files", "Encrypted voice and video calls, group calls, voice notes, files up to 25&nbsp;MB (64&nbsp;MB with Plus), groups, replies and reactions. Photos are stripped of location data."),
+ ("shield", "Scam shield", "Fake invitation apps and disguised files are blocked, and “Is this safe?” spots India's common scam messages and links. It all runs on your phone."),
 ]
 def feat_cards(items, cls="g4"):
     return f'<div class="grid {cls}">' + "".join(f'<div class="card rv"><div class="ico">{ic(i)}</div><h3>{t}</h3><p>{d}</p></div>' for i, t, d in items) + "</div>"
@@ -117,6 +156,7 @@ CMP = [
  ("Panic wipe & duress passcode", True, False),
  ("Calculator disguise & decoy account", True, False),
  ("Works over Tor (.onion)", True, False),
+ ("Built-in scam message checker", True, False),
  ("Ads, trackers or analytics", False, None),
 ]
 def cell(v, desired, us=False):
@@ -131,28 +171,33 @@ def cmp_table():
     return f'<div class="tbl-wrap rv"><table class="cmp"><thead><tr><th></th><th class="us">Raazdar</th><th>Typical messengers</th></tr></thead><tbody>{rows}</tbody></table></div>'
 
 FAQ = [
+ ("What is Raazdar?", "<p>Raazdar is a free, private messenger from India that works <b>without a phone number, email or name</b>. Messages, files and calls are end-to-end encrypted with post-quantum cryptography, and the server can't see who sent a message (sealed sender). It runs on iPhone, Android, Windows, Mac and Linux, and is built for India's DPDP Act, 2023. <i>Raazdar</i> means “keeper of secrets”.</p>"),
+ ("Is Raazdar a good WhatsApp alternative?", "<p>Yes, if privacy matters to you. Like WhatsApp it has chats, groups, voice notes, files and voice and video calls. Unlike WhatsApp it needs no phone number, has no ads or Meta AI, and can't see who talks to whom. <a href=\"/whatsapp-alternative\">See the full comparison</a>.</p>"),
  ("Is Raazdar free?", "Yes. Messaging, calls, encryption and every safety feature are free, forever. <a href=\"/plus\">Raazdar Plus</a> adds bigger files and groups and a few extras; <b>Raazdar Work</b> adds an admin console for offices."),
  ("Does paying link my identity to my account?", "No. You buy a code, then type it into the app. Our server only remembers that the code was used, never who paid or which ID used it. Your plan is a signed pass stored inside your encrypted app."),
  ("Do I really not need a phone number?", "<p>Yes. Raazdar never asks for a phone number, email, name or contacts. When you sign up, your phone creates a random ID and a set of encryption keys. That ID is all anyone, including us, ever sees.</p>"),
  ("Can Raazdar read my messages?", "<p>No. Messages are encrypted on your phone and can only be decrypted on the recipient's phone. Our server only ever holds sealed envelopes it cannot open, and it deletes them once they're delivered (or after 7 days).</p>"),
  ("What happens if I forget my passcode?", "<p>Nobody can recover it, not even us. That's the price of real privacy. Keep an <b>encrypted backup</b> (You → Encrypted backup) somewhere safe; you can restore it with your passcode on any device.</p>"),
- ("Is it free?", "<p>Yes. Raazdar has no ads and does not sell or share data. There's nothing to sell.</p>"),
  ("How is this different from other private messengers?", "<p>Most messengers still tie your account to a phone number, and some now offer number-free sign-up only as a paid or beta option. Raazdar has never needed one, and it's free. It also hides the sender from the server (sealed sender), uses post-quantum encryption, works over Tor, and adds protection for people at risk: a panic wipe, duress passcode, auto-erase, calculator disguise and a decoy account.</p>"),
  ("Does it work on iPhone and Android?", "<p>Yes. On iPhone, open Raazdar in Safari and add it to your Home Screen. On Android, install the app or use the browser. It also works on any computer. See <a href=\"/download\">Download</a>.</p>"),
  ("What does the panic button do?", "<p>Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from the device instantly, and can tell your contacts' apps to erase your conversations too. It cannot be undone.</p>"),
  ("Who can see that I use Raazdar?", "<p>On the normal web address, your internet provider can see you connect to raazdar.app (not what you send). For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. See <a href=\"/security\">Security</a>.</p>"),
  ("Is Raazdar legal to use in India?", "<p>Yes. Private, encrypted communication is lawful. Using Raazdar for anything illegal is not, and is prohibited by our <a href=\"/terms\">Terms</a>. We follow the Digital Personal Data Protection Act, 2023 and the IT Act, 2000.</p>"),
- ("How do you make money without selling data?", "<p>From organisations, not from you. Companies, law firms and newsrooms pay for private Raazdar servers and our anonymous whistleblower channel. The personal app stays free, with no ads, ever. See <a href=\"/about#money\">how we make money</a>.</p>"),
+ ("How do you make money without selling data?", "<p>From optional paid plans, never from your data. <b>Raazdar Plus</b> (₹79 a month or ₹699 a year) adds bigger files, group calls, scheduled messages, folders and more. <b>Raazdar Work</b> (₹249 per colleague a month) gives offices an admin console. Firms can also license a self-hosted server. The free app has no ads, ever. <a href=\"/plus\">See pricing</a>.</p>"),
  ("How do I move Raazdar to a new phone?", "<p>Open You → <b>Move to a new device</b>. Scan the QR code (or open the link) on the new phone and enter your passcode. The link works once and expires in 10 minutes. Then erase the old phone.</p>"),
  ("Will I get notifications when the app is closed?", "<p>Yes, if you turn them on (You → Notifications). They only ever say “New activity”, never a name or message. On iPhone, add Raazdar to your Home Screen first.</p>"),
- ("Are calls encrypted? Can the other person see my IP address?", "<p>Calls are end-to-end encrypted. The call is set up inside your encrypted chat, so nobody can slip into the middle, and the audio and video are encrypted between the two phones. Every call goes through our relay, so neither of you learns the other's IP address. The relay can't hear or see the call and keeps no logs. Calls are switched off on the Tor address, because a call can't travel over Tor without revealing your IP.</p>"),
+ ("Are calls encrypted? Can the other person see my IP address?", "<p>Calls are end-to-end encrypted. The call is set up inside your encrypted chat, so nobody can slip into the middle, and the audio and video are encrypted between the two phones. Every call goes through our relay, so neither of you learns the other's IP address. The relay can't hear or see the call and keeps no logs. Calls are switched off on the Tor address, because a call can't travel over Tor without revealing your IP. With Plus or Work you can also make group calls: voice with up to 8 people, video with up to 4.</p>"),
  ("Can someone hack my phone by sending me a photo, video or invitation?", "<p>Photos and videos can't run programs by themselves. Scams like fake wedding invitations work by sending an <b>app</b> (an .apk file) dressed up as a card or PDF, or a link. Raazdar's Safe Media shield checks what every file really is, not what its name says. Disguised apps are blocked, other apps get a clear warning, and every photo is rebuilt from its pixels so nothing can hide inside it. From people you haven't added, photos stay hidden, files stay locked and links are flagged until you accept the chat. All of this happens on your phone; our server never sees your files.</p>"),
  ("What is a safety number, and how does it protect my chats and calls?", "<p>Every Raazdar ID is made from its owner's secret key, so our server can't quietly swap in a fake. The safety number protects against the other risk: being given the wrong ID in the first place. Open a chat, tap ⋮ → Verify safety number, and compare the 60 digits with your contact in person or on a video call. If they match, tap Mark as verified and a ✓ appears by their name. During every call, both phones also show a 4-picture <b>call code</b> made from that call's encryption keys. Read the pictures to each other: if they're the same, no one is in the middle of the call.</p>"),
  ("Can Raazdar tell if a scammer is watching my screen?", "<p>On Android 15 and newer, the Raazdar app warns you the moment your screen is being recorded or shared, and it blacks out its own screen anyway. The Security tab also warns about remote-control apps (like AnyDesk or TeamViewer) and apps that can read and tap your screen, which scammers and banking malware use. This check happens only on your phone.</p>"),
- ("How big a file can I send?", "<p>Up to 25&nbsp;MB, including videos. Files over 1&nbsp;MB are encrypted on your phone and parked on our server, which can't open them, until your contact downloads them. They are deleted after 7 days.</p>"),
+ ("How big a file can I send?", "<p>Up to 25&nbsp;MB on the free plan and 64&nbsp;MB with Plus, including videos. Files over 1&nbsp;MB are encrypted on your phone and parked on our server, which can't open them, until your contact downloads them. They are deleted after 7 days.</p>"),
  ("Is there a desktop app?", "<p>Yes, for Windows, Mac and Linux. It blocks screenshots of its window and only ever opens Raazdar. You can also simply use Raazdar in any modern browser.</p>"),
  ("Has Raazdar been independently audited?", "<p>Not yet. Our code is public and goes through regular internal security testing (OWASP and VAPT), and we publish the results. An independent audit by an outside firm is planned, and we will publish its report in full.</p>"),
  ("How do I delete my account?", "<p>Open Raazdar → You → Privacy &amp; your data → <b>Withdraw consent &amp; erase account</b>. Your keys and chats are wiped from the device, your ID is removed from our server, and your contacts' copies can be erased as well.</p>"),
+ ("How does the scam checker work?", "<p>Long-press any message and tap <b>Is this safe?</b>, or paste a suspicious SMS or link in You → Check a message or link. Raazdar looks for the signs of common Indian scams (fake KYC updates, electricity-cut threats, “digital arrest”, parcel and lottery scams, task jobs, OTP and UPI-PIN tricks, fake bank links and disguised APK files) and explains what it found. Obvious scams are flagged automatically. The check runs on your phone; nothing is sent anywhere. <a href=\"/scam-check\">Learn more</a>.</p>"),
+ ("What is Raazdar Work?", "<p>Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats. <a href=\"/for-business\">See Raazdar Work</a>.</p>"),
+ ("Can clients message me without setting up an account?", "<p>Yes. With Plus or Work, share your <b>guest link</b>. Your client taps it, types their name and can message you straight away, with no passcode or phone number. Guest accounts erase themselves after 30 days without use.</p>"),
+ ("Who makes Raazdar?", "<p>Raazdar is made by Hyperviz Labs in Ludhiana, Punjab, India. The code is public under the AGPL-3.0 licence at <a href=\"https://github.com/Ghostchat1/raazdar\" rel=\"noopener\">github.com/Ghostchat1/raazdar</a>.</p>"),
 ]
 def faq_html(items): return '<div class="faq">' + "".join(f"<details class=\"rv\"><summary>{q}</summary>{a}</details>" for q, a in items) + "</div>"
 
@@ -162,7 +207,7 @@ home = f'''
     <div>
       <span class="eyebrow"><i></i>Post-quantum · Sealed sender · No phone number</span>
       <h1>Your secrets<br><span class="gold-text">stay yours.</span></h1>
-      <p class="lead">Raazdar is a private messenger that needs no phone number, no email and no name. Every message is end-to-end encrypted, and even our own server can't see who sent it.</p>
+      <p class="lead">Raazdar is a private messenger made in India that needs no phone number, no email and no name. Every message and call is end-to-end encrypted, and even our own server can't see who sent it.</p>
       <div class="cta-row"><a class="btn gold" href="/signin" data-open>Get started, it's free {ic("arrow")}</a><a class="btn ghost" href="#how">How it works</a></div>
       <div class="trust"><span>{ic("check")}No phone or email</span><span>{ic("check")}No ads or trackers</span><span>{ic("check")}iPhone, Android &amp; desktop</span></div>
     </div>
@@ -233,6 +278,16 @@ home = f'''
 
 <section class="s alt">
   <div class="wrap">
+    <div class="grid g3 uses">
+      <a class="card rv" href="/whatsapp-alternative"><div class="ico">{ic("chat")}</div><h3>A WhatsApp alternative without a phone number</h3><p>How Raazdar compares with WhatsApp, Signal and Telegram, honestly.</p></a>
+      <a class="card rv" href="/scam-check"><div class="ico">{ic("shield")}</div><h3>Check a message for scams</h3><p>The scams Indians get every day, and how Raazdar flags them on your phone.</p></a>
+      <a class="card rv" href="/for-business"><div class="ico">{ic("users")}</div><h3>For law firms, CAs &amp; offices</h3><p>Raazdar Work: a private messenger your firm controls and nobody can read.</p></a>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
     <div class="s-head rv"><span class="eyebrow">Questions</span><h2>Good questions, honest answers</h2></div>
     {faq_html(FAQ[:5])}
     <p class="center"><a class="btn ghost" href="/faq">All questions {ic("arrow")}</a></p>
@@ -249,7 +304,7 @@ home = f'''
 </section>
 '''
 home = home.replace(' style=""', "")
-write("index.html", page("/", "Raazdar: private messaging with no phone number", "Anonymous, end-to-end encrypted messaging. No phone number, no email, no name. Post-quantum encryption, sealed sender, panic wipe.", home))
+write("index.html", page("/", "Raazdar: Private Messenger Without a Phone Number (India)", "Free private messenger with no phone number, email or name. End-to-end encrypted chats, calls and files, a scam checker and panic wipe. Made in India.", home, ld=[WEBSITE, APP, faq_ld(FAQ[:5])], prio=1.0, freq="weekly"))
 
 # ------------------------------------------------------------------ FEATURES
 def split(eyebrow, title, text, bullets, img, alt, rev=False):
@@ -260,16 +315,16 @@ features = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">Features</span><h1>A complete messenger.<br><span class="gold-text">Built to forget.</span></h1><p>Everything you use every day, rebuilt so that nothing about you is collected, kept or exposed.</p></div></section>
 <section class="s"><div class="wrap">
 {split("Messaging", "Everything you'd expect. Nothing you'd regret.", "Rich, fast messaging, with every message, photo, file and voice note end-to-end encrypted before it leaves your phone.",
- ["Replies, reactions and starred messages", "Encrypted voice and video calls that hide your IP address", "Voice messages, videos and documents up to 25&nbsp;MB", "Photos cleaned of location, camera and time data", "Groups where the server can't even tell a group exists", "Search, pin and filter chats"], "shot-chat.webp", "A Raazdar conversation")}
+ ["Replies, reactions and starred messages", "Encrypted voice and video calls that hide your IP address", "Voice messages, videos and documents up to 25&nbsp;MB", "Photos cleaned of location, camera and time data", "Groups where the server can't even tell a group exists", "Group voice calls (up to 8) and video calls (up to 4) with Plus", "Edit, pin, forward and select several messages; call history and a Calls tab", "Scheduled messages, reminders and chat folders with Plus", "Search, pin and filter chats"], "shot-chat.webp", "A Raazdar conversation")}
 {split("Identity", "Your identity is a random ID. Nothing more.", "No phone number, no email, no contact upload. Share your QR code or invite link only with people you choose.",
  ["16-character random ID made on your device", "A unique pattern avatar instead of a photo", "Safety numbers to verify a contact in person", "Nickname optional, seen only inside encrypted messages"], "shot-you.webp", "Raazdar profile page with an anonymous ID", True)}
 {split("Protection", "Built for the moment things go wrong.", "Designed with journalists, lawyers and anyone under pressure in mind.",
- ["Panic: hold the lock two seconds to erase everything", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase of your chats from contacts' phones", "Calculator disguise and a believable decoy account", "Disappearing messages and view-once photos"], "shot-security.webp", "Raazdar security centre")}
+ ["Panic: hold the lock two seconds to erase everything", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase of your chats from contacts' phones", "Calculator disguise and a believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
 </div></section>
 <section class="s alt"><div class="wrap">
 <div class="s-head rv"><span class="eyebrow">And more</span><h2>The details that matter</h2></div>
 {feat_cards([
- ("save", "Encrypted backup", "Move to a new phone with one backup and your passcode. The backup is useless to anyone else."),
+ ("save", "Move phones safely", "Move to a new phone with a one-time QR link (works once, expires in 10 minutes), or restore an encrypted backup with your passcode."),
  ("onion", "Tor hidden service", "Use our .onion address to hide your IP address from everyone, including us."),
  ("lock", "Locked vault", "Everything on your device is encrypted with your passcode. Ten wrong tries and it erases itself."),
  ("noads", "No ads, no analytics", "No trackers, no cookies, no third-party code. The website and app contain none."),
@@ -277,11 +332,13 @@ features = f'''
  ("qr", "QR invites", "Add someone by scanning their code. No directory, no search, no way to be found by strangers."),
  ("phone", "Works everywhere", "iPhone, Android and any computer browser. Install it on your home screen like an app."),
  ("india", "Built for India's DPDP Act", "Clear notice, real consent, your rights honoured, and a named grievance officer."),
+ ("users", "Raazdar Work for offices", "Admins, office rules, “External” labels against fake-boss scams and remote erase of lost phones. <a href=\"/for-business\">For firms</a>."),
+ ("chat", "Guest links for clients", "Clients message you with one tap: no passcode, no phone number. Guest accounts erase themselves after 30 days."),
 ])}
 </div></section>
 <section class="final"><div class="wrap"><h2>Try it in under a minute.</h2><p>No sign-up form. No phone number. Free.</p><a class="btn gold" href="/signin" data-open>Open Raazdar {ic("arrow")}</a></div></section>
 '''
-write("features.html", page("/features", "Features | Raazdar", "Voice, files, groups, disappearing messages, panic wipe, duress passcode, decoy account and more, with no phone number.", features, "/features"))
+write("features.html", page("/features", "Raazdar Features: Encrypted Chats, Calls & Scam Shield", "Encrypted chats, voice and video calls, group calls, files, disappearing messages, scam checker, panic wipe, decoy account and more, with no phone number.", features, "/features", ld=[APP], crumb="Features", prio=0.9))
 
 # ------------------------------------------------------------------ SECURITY
 security = f'''
@@ -292,7 +349,7 @@ security = f'''
  ("key", "Double ratchet", "Like Signal, keys move forward with every message and old keys are destroyed, giving forward secrecy and recovery after compromise."),
  ("seal", "Sealed sender", "The outer envelope is encrypted to the recipient with a fresh one-time key. The server sees only the destination, never the sender."),
  ("lock", "AES-256-GCM everywhere", "Messages, files, voice notes and your on-device vault are encrypted with authenticated AES-256."),
- ("server", "Memory-only server", "Our relay keeps nothing on disk. Undelivered envelopes are deleted after 7 days; delivered ones immediately."),
+ ("server", "Memory-only server", "Our relay keeps no messages, IDs or keys on disk. Undelivered envelopes are deleted after 7 days; delivered ones immediately."),
  ("eye", "Traffic padding & cover noise", "Messages are padded to fixed sizes and your app sends random dummy traffic, so activity is hard to infer."),
  ("shield", "Signed, rotating prekeys", "Prekeys are signed by your identity key and rotate daily, so a server can't swap in its own keys unnoticed. Compare safety numbers to be sure."),
  ("onion", "Tor onion service", "Connect through Tor and no one, not your ISP and not us, learns your IP address."),
@@ -323,7 +380,7 @@ security = f'''
 </div></section>
 <section class="final"><div class="wrap"><h2>Privacy you can verify.</h2><p>Compare safety numbers with a contact and see it for yourself.</p><a class="btn gold" href="/signin" data-open>Open Raazdar {ic("arrow")}</a></div></section>
 '''.replace(' style="padding-bottom:0"', "")
-write("security.html", page("/security", "Security | Raazdar", "Post-quantum encryption, double ratchet, sealed sender, memory-only server and Tor. How Raazdar protects you, and its honest limits.", security, "/security"))
+write("security.html", page("/security", "How Raazdar Encryption Works: Post-Quantum, Sealed Sender", "Post-quantum ML-KEM-768 encryption, double ratchet, sealed sender, a memory-only server and Tor. How Raazdar protects you, and its honest limits.", security, "/security", crumb="Security", prio=0.8))
 
 # ------------------------------------------------------------------ DOWNLOAD
 download = f'''
@@ -352,7 +409,7 @@ download = f'''
 <p class="small muted">The source code is public at <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">github.com/Ghostchat1/raazdar</a> under the AGPL-3.0 licence. Releases are built automatically from that code by GitHub, not on anyone's laptop.</p></div>
 </div></section>
 '''
-write("download.html", page("/download", "Download | Raazdar", "Install Raazdar on iPhone, Android or your computer, or use it over Tor.", download, "/download"))
+write("download.html", page("/download", "Download Raazdar for iPhone, Android, Windows, Mac & Linux", "Install the Raazdar private messenger on iPhone, Android, Windows, Mac or Linux, or use it in your browser or over Tor. No app store account needed.", download, "/download", ld=[APP], crumb="Download", prio=0.9))
 
 
 # ------------------------------------------------------------------ PRICING (Plus & Work)
@@ -382,14 +439,14 @@ pricing = f"""
 <p><b>GST invoice?</b> Yes, for Work and self-hosted. Prices above are before GST.</p></div>
 </div></section>
 """
-write("plus.html", page("/plus", "Pricing: Plus & Work | Raazdar", "Raazdar is free with full encryption. Plus adds bigger files and groups; Work adds an admin console for offices. Pay anonymously with a code.", pricing, "/plus"))
+write("plus.html", page("/plus", "Raazdar Pricing: Free, Plus ₹79/month, Work for Offices", "Raazdar is free with full encryption. Plus (₹79/month) adds group calls, bigger files and more; Work adds an admin console for offices. Pay anonymously.", pricing, "/plus", ld=[APP], crumb="Pricing", prio=0.8))
 
 # ------------------------------------------------------------------ FAQ
 faq = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">FAQ</span><h1>Questions &amp; answers</h1><p>Can't find what you need? <a href="/contact">Contact us</a>.</p></div></section>
 <section class="s"><div class="wrap">{faq_html(FAQ)}</div></section>
 '''
-write("faq.html", page("/faq", "FAQ | Raazdar", "Answers about Raazdar: no phone number, encryption, backups, panic wipe, iPhone and Android, DPDP rights.", faq, "/faq"))
+write("faq.html", page("/faq", "Raazdar FAQ: Private Messaging Without a Phone Number", "Answers about Raazdar: no phone number, encryption, calls, scam checker, Plus and Work, backups, panic wipe, iPhone and Android, DPDP rights.", faq, "/faq", ld=[faq_ld(FAQ)], crumb="FAQ", prio=0.8))
 
 # ------------------------------------------------------------------ PRIVACY (DPDP)
 DATA_ROWS = [
@@ -406,6 +463,8 @@ DATA_ROWS = [
  ("Used voucher numbers", "To stop a code being used twice", "Our server, on disk. <b>Not linked to any ID or payment</b>", "For as long as codes of that series are valid"),
  ("Payment details (only if you buy a code)", "To take payment and, for businesses, issue a GST invoice", "Our payment provider (e.g. Razorpay/UPI) and our accounts. <b>Never linked to your Raazdar ID</b>", "As required by tax law (usually 8 years)"),
  ("Organisation membership (Work only)", "To run your organisation: directory of colleagues' names and IDs, office rules, seat certificates", "Your organisation admin's and colleagues' devices, end-to-end encrypted. Our server checks seat certificates in memory only and stores removed seats as random numbers", "Until you leave or are removed"),
+ ("Guest account (only if you join from a guest link)", "To let you message the person who invited you without choosing a passcode", "<b>Only your device</b>. Its passcode is generated and kept on your device", "Erased after 30 days without use, or when you erase it"),
+ ("Payment reference and code (only if you pay online)", "To show you your code again if you reload the page", "Our server, on disk. <b>Not linked to any ID</b>", "7 days"),
  ("Emails you send us", "To answer you or resolve a grievance", "Our email provider", "Up to 12 months after resolution, unless law requires longer"),
 ]
 rows = "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td><td>{d}</td></tr>" for a, b, c, d in DATA_ROWS)
@@ -477,7 +536,7 @@ privacy = f'''
 <p class="note">The DPDP Act and DPDP Rules, 2025 are being brought into force in phases, with most obligations applying from May 2027. Raazdar already follows them.</p>
 </div>
 '''
-write("privacy.html", page("/privacy", "Privacy notice | Raazdar", "Raazdar privacy notice under India's Digital Personal Data Protection Act, 2023: what we process, why, your rights and our grievance officer.", privacy))
+write("privacy.html", page("/privacy", "Privacy Notice (DPDP Act, 2023) | Raazdar", "Raazdar privacy notice under India's Digital Personal Data Protection Act, 2023: what we process, why, your rights and our grievance officer.", privacy, crumb="Privacy notice", prio=0.4, freq="yearly"))
 
 # ------------------------------------------------------------------ TERMS
 terms = f'''
@@ -490,16 +549,17 @@ terms = f'''
 <h2>4. Acceptable use</h2><p>You must not use Raazdar to host, share or transmit anything that is unlawful under Indian law, including content that:</p>
 <ul><li>sexually exploits or abuses children, or is obscene or pornographic;</li><li>threatens the unity, integrity, defence, security or sovereignty of India, or incites violence or terrorism;</li><li>harasses, defames, threatens, impersonates or invades the privacy of another person;</li><li>promotes fraud, scams, money laundering, illegal gambling or trade in prohibited goods;</li><li>contains malware or is used to attack, spam or overload our service or anyone else's;</li><li>infringes another person's intellectual property.</li></ul>
 <p>We cannot read messages, but we may suspend access for any ID that we reasonably believe violates these rules, for example based on a report with evidence or a lawful order.</p>
-<h2>5. Reporting abuse</h2><p>If someone sends you unlawful content, you can delete the chat and block the ID by deleting the contact. To report it, email <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a> with the sender's ID and screenshots. We will act as required by the Information Technology Act, 2000 and the IT Rules, 2021.</p>
-<h2>6. Our service</h2><p>Raazdar is provided free of charge, “as is” and “as available”. We work hard to keep it secure and available but can't guarantee it will be uninterrupted or error-free. We may change, suspend or discontinue features, with notice where reasonable.</p>
-<h2>7. Limitation of liability</h2><p>To the extent permitted by law, we are not liable for indirect or consequential losses, or for loss of data, messages or accounts, including loss caused by a forgotten passcode or a deliberate erase. Nothing in these Terms limits liability that cannot be limited under Indian law.</p>
-<h2>8. Intellectual property</h2><p>The Raazdar name, logo and design belong to {{{{COMPANY}}}}. Your messages belong to you.</p>
-<h2>9. Governing law</h2><p>These Terms are governed by the laws of India. Courts at {{{{JURISDICTION}}}} have exclusive jurisdiction, subject to any mandatory consumer protection rights you have.</p>
-<h2>10. Grievance Officer</h2><p>In accordance with the Information Technology Act, 2000, the IT Rules, 2021 and the DPDP Act, 2023, our Grievance Officer is <b>{{{{GRIEVANCE_NAME}}}}</b>, reachable at <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>. See <a href="/contact">Contact</a>.</p>
-<h2>11. Changes</h2><p>We may update these Terms. Material changes will be announced in the app and on this page before they take effect.</p>
+<h2>5. Reporting abuse</h2><p>If someone sends you unlawful content, you can block the sender (open the chat → ⋮ → Block) and report them (⋮ → Report). To report it, email <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a> with the sender's ID and screenshots. We will act as required by the Information Technology Act, 2000 and the IT Rules, 2021.</p>
+<h2>6. Our service</h2><p>Raazdar is free to use. Optional paid plans are described in section 7. The service is provided “as is” and “as available”. We work hard to keep it secure and available but can't guarantee it will be uninterrupted or error-free. We may change, suspend or discontinue features, with notice where reasonable.</p>
+<h2>7. Paid plans (Plus and Work)</h2><ul><li>Plus and Work are bought as <b>voucher codes</b> for a fixed period (1 or 12 months). They don't renew automatically.</li><li>Prices are in Indian rupees and shown on our <a href="/plus">pricing page</a>; prices for businesses are before GST, and a GST invoice is provided.</li><li>An <b>unused</b> code can be refunded in full within 7 days of purchase. Write to us with the payment reference.</li><li>Keep your code private: anyone who has it can redeem it once. A redeemed plan is tied to the anonymous ID that redeemed it.</li><li>When a plan ends, your account returns to the free plan. Nothing is deleted.</li><li>For Work, the organisation's admin is responsible for whom they invite and for the office rules they set.</li></ul>
+<h2>8. Limitation of liability</h2><p>To the extent permitted by law, we are not liable for indirect or consequential losses, or for loss of data, messages or accounts, including loss caused by a forgotten passcode or a deliberate erase. Nothing in these Terms limits liability that cannot be limited under Indian law.</p>
+<h2>9. Intellectual property</h2><p>The Raazdar name, logo and design belong to {{{{COMPANY}}}}. Your messages belong to you.</p>
+<h2>10. Governing law</h2><p>These Terms are governed by the laws of India. Courts at {{{{JURISDICTION}}}} have exclusive jurisdiction, subject to any mandatory consumer protection rights you have.</p>
+<h2>11. Grievance Officer</h2><p>In accordance with the Information Technology Act, 2000, the IT Rules, 2021 and the DPDP Act, 2023, our Grievance Officer is <b>{{{{GRIEVANCE_NAME}}}}</b>, reachable at <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>. See <a href="/contact">Contact</a>.</p>
+<h2>12. Changes</h2><p>We may update these Terms. Material changes will be announced in the app and on this page before they take effect.</p>
 </div>
 '''
-write("terms.html", page("/terms", "Terms of use | Raazdar", "The terms for using Raazdar: eligibility, acceptable use, your account and our grievance officer.", terms))
+write("terms.html", page("/terms", "Terms of Use | Raazdar", "The terms for using Raazdar: eligibility, acceptable use, your account, paid plans and refunds, and our grievance officer.", terms, crumb="Terms", prio=0.3, freq="yearly"))
 
 # ------------------------------------------------------------------ CONTACT
 contact = f'''
@@ -510,6 +570,10 @@ contact = f'''
   <div class="card rv"><div class="ico">{ic("mail")}</div><h3>Privacy &amp; data requests</h3><p>Access, correction, erasure or nomination under the DPDP Act. Include your anonymous ID.</p></div>
   <div class="card rv"><div class="ico">{ic("shield")}</div><h3>Security reports</h3><p>Found a vulnerability? Tell us privately and we'll work with you to fix it.</p></div>
   <div class="card rv"><div class="ico">{ic("siren")}</div><h3>Report abuse</h3><p>Send the sender's ID and screenshots. We act under the IT Act, 2000 and IT Rules, 2021.</p></div>
+</div>
+<div class="grid g2 mt-g">
+  <div class="card rv"><div class="ico">{ic("users")}</div><h3>Raazdar Work &amp; self-hosting</h3><p>For law firms, CA firms, clinics and offices: a free pilot, pricing for your team size, GST invoices. See <a href="/for-business">Raazdar Work</a>.</p></div>
+  <div class="card rv"><div class="ico">{ic("key")}</div><h3>Plus codes &amp; refunds</h3><p>Lost a code, or want a refund for an unused one within 7 days? Send the payment reference.</p></div>
 </div>
 <h2 class="center" id="grievance">Grievance Officer &amp; Data Protection contact</h2>
 <div class="kv rv">
@@ -524,7 +588,7 @@ contact = f'''
 <p class="center small muted">Writing to us by email means we will see your email address. If you prefer to stay anonymous, use a new email address created just for this.</p>
 </div></div>
 '''
-write("contact.html", page("/contact", "Contact & grievances | Raazdar", "Contact Raazdar: privacy requests, security reports, abuse reports and our Grievance Officer under the DPDP Act and IT Rules.", contact))
+write("contact.html", page("/contact", "Contact Raazdar: Support, Sales & Grievance Officer", "Contact Raazdar: privacy requests, security reports, abuse reports and our Grievance Officer under the DPDP Act and IT Rules.", contact, crumb="Contact", prio=0.5))
 
 # ------------------------------------------------------------------ SIGN IN (DPDP consent)
 notice_en = f'''<div data-lang="en">
@@ -578,7 +642,7 @@ signin = f'''
   </div>
 </div>
 '''
-write("signin.html", page("/signin", "Sign in | Raazdar", "Create an anonymous Raazdar ID or unlock your account. No phone number or email needed.", signin))
+write("signin.html", page("/signin", "Sign In or Create Your Anonymous ID | Raazdar", "Create an anonymous Raazdar ID or unlock your account. No phone number or email needed.", signin, crumb="Sign in", prio=0.6))
 
 
 # ------------------------------------------------------------------ ABOUT
@@ -600,17 +664,17 @@ about = f'''
 <h2 id="money">How we make money</h2>
 <p>We earn from <b>paid extras and organisations</b>, never from your data. Paid plans use the same encryption as the free app, and none of them gives us access to anyone's messages. See <a href="/plus">pricing</a>.</p>
 <table><thead><tr><th>Offer</th><th>For</th><th>What it is</th></tr></thead><tbody>
-<tr><td><b>Raazdar Plus</b></td><td>Individuals</td><td>Bigger files and groups, chat export, announcement channels, app colours. Paid with a voucher code that is never linked to your Raazdar ID.</td></tr>
+<tr><td><b>Raazdar Plus</b></td><td>Individuals</td><td>Bigger files and groups, group calls, scheduled messages, reminders, chat folders, guest links, chat export, announcement channels and app colours. Paid with a voucher code that is never linked to your Raazdar ID.</td></tr>
 <tr><td><b>Raazdar Work</b></td><td>Law firms, clinics, offices, newsrooms</td><td>An organisation layer: add and remove colleagues, office rules, “External” labels, remote erase of lost phones (with the colleague's consent), and an announcement channel.</td></tr>
 <tr><td><b>Self-hosted</b></td><td>Banks, hospitals, government</td><td>Raazdar on your own server in India, under a commercial licence, with setup and support.</td></tr>
-<tr><td><b>Whistleblower channel</b></td><td>Companies needing a vigil mechanism or POSH reporting</td><td>An anonymous reporting page where employees can raise concerns without revealing who they are.</td></tr>
+<tr><td><b>Whistleblower channel</b> (in development)</td><td>Companies needing a vigil mechanism or POSH reporting</td><td>An anonymous reporting page where employees can raise concerns without revealing who they are.</td></tr>
 </tbody></table>
 <p>Interested in Work, self-hosting or the whistleblower channel? Write to <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>.</p>
 <h2>Who we are</h2>
 <p>{{{{COMPANY}}}}, {{{{ADDRESS}}}}. Grievance Officer: {{{{GRIEVANCE_NAME}}}}. See <a href="/contact">contact</a>.</p>
 </div>
 '''
-write("about.html", page("/about", "About & our promises | Raazdar", "Who builds Raazdar, the promises we make, and how we make money without ads or selling data.", about))
+write("about.html", page("/about", "About Raazdar: Made in India, No Ads, No Data Selling", "Who builds Raazdar (Hyperviz Labs, Ludhiana), the promises we make, and how we make money without ads or selling data.", about, crumb="About", prio=0.5))
 
 # ------------------------------------------------------------------ TRANSPARENCY
 transparency = f'''
@@ -626,8 +690,9 @@ transparency = f'''
 <tr><td>Sealed envelopes still waiting for delivery (unreadable to us; deleted within 7 days)</td><td>Who sent any message (sealed sender)</td></tr>
 <tr><td>Encrypted large files waiting to be downloaded (unreadable to us; deleted within 7 days)</td><td>Call audio or video, or who called whom</td></tr>
 <tr><td>An anonymous push address, only if notifications are switched on</td><td>Contact lists, groups, IP address logs, location</td></tr>
+<tr><td>While the ID is connected: whether it shows a valid Plus or Work pass (memory only)</td><td>Which ID bought a plan, or how anyone paid</td></tr>
 </tbody></table>
-<p>All of this lives in memory only and disappears when the server reboots.</p>
+<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk the serial numbers of voucher codes already used, random numbers of removed Work seats, and, for 7 days, the code shown after an online payment. None of these is linked to an ID.</p>
 <h2>How we handle requests</h2>
 <ol>
 <li>We check that the request is valid under Indian law and issued by a competent authority.</li>
@@ -647,7 +712,7 @@ transparency = f'''
 <p class="note">Legal requests should be sent to our Grievance Officer at <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>, {{{{ADDRESS}}}}.</p>
 </div>
 '''
-write("transparency.html", page("/transparency", "Transparency report | Raazdar", "Every legal request for Raazdar user data and exactly what we could provide: almost nothing.", transparency))
+write("transparency.html", page("/transparency", "Transparency Report | Raazdar", "Every legal request for Raazdar user data and exactly what we could provide: almost nothing. Plus our security assessments.", transparency, crumb="Transparency", prio=0.4))
 
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
@@ -673,14 +738,14 @@ changelog = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">Changelog</span><h1>What's new</h1><p>Every Raazdar release, in plain words.</p></div></section>
 <div class="prose">{"".join(f'<h2>Version {v} <span class="muted small">· {d}</span></h2><ul>' + "".join(f"<li>{x}</li>" for x in items) + "</ul>" for v, d, items in CHANGES)}</div>
 '''
-write("changelog.html", page("/changelog", "What's new | Raazdar", "Raazdar release notes.", changelog))
+write("changelog.html", page("/changelog", "What's New in Raazdar: Release Notes", "Every Raazdar release in plain words: new features, security fixes and improvements.", changelog, crumb="What's new", prio=0.5, freq="weekly"))
 
 # ------------------------------------------------------------------ PRESS
 press = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">Press</span><h1>Press kit</h1><p>Logos, colours and a short description you're free to use when writing about Raazdar.</p></div></section>
 <div class="prose">
 <h2>About Raazdar (boilerplate)</h2>
-<p>Raazdar is a private messenger from {{{{COMPANY}}}}, Ludhiana, that requires no phone number, email or name. Messages are end-to-end encrypted with hybrid post-quantum cryptography and sealed sender, so even Raazdar's own server cannot read them or see who sent them. It adds protections for people at risk, including a panic wipe, duress passcode, calculator disguise and decoy account, and is built to comply with India's Digital Personal Data Protection Act, 2023.</p>
+<p>Raazdar is a private messenger from {{{{COMPANY}}}}, Ludhiana, that requires no phone number, email or name. Messages are end-to-end encrypted with hybrid post-quantum cryptography and sealed sender, so even Raazdar's own server cannot read them or see who sent them. It includes encrypted voice, video and group calls, an on-device scam checker for India's common message scams, and protections for people at risk, including a panic wipe, duress passcode, calculator disguise and decoy account, and is built to comply with India's Digital Personal Data Protection Act, 2023.</p>
 <h2>Logos</h2>
 <ul><li><a href="/icon.svg" download>App icon (SVG, vector)</a></li><li><a href="/icon-512.png" download>App icon (PNG, 512 × 512)</a></li><li><a href="/site/img/og.png" download>Social preview image (PNG, 1200 × 630)</a></li></ul>
 <h2>Colours</h2>
@@ -689,11 +754,11 @@ press = f'''
 <h2>Media contact</h2><p><a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a></p>
 </div>
 '''
-write("press.html", page("/press", "Press kit | Raazdar", "Raazdar logos, colours and boilerplate for journalists.", press))
+write("press.html", page("/press", "Press Kit | Raazdar", "Raazdar logos, colours and a short description for journalists writing about the private messenger.", press, crumb="Press kit", prio=0.3))
 
 # ------------------------------------------------------------------ 404
 nf = f'''<section class="final"><div class="wrap"><img src="/icon.svg" alt="" /><h2>This page vanished.</h2><p>Like a good disappearing message.</p><a class="btn gold" href="/">Back to home {ic("arrow")}</a></div></section>'''
-write("404.html", page("/404", "Not found | Raazdar", "Page not found.", nf))
+write("404.html", page("/404", "Not found | Raazdar", "Page not found.", nf, index=False))
 print("built", sorted(os.listdir(OUT)))
 
 # ================================================================== HINDI (हिन्दी)
@@ -705,13 +770,16 @@ FEATS_HI = [
  ("timer", "गायब होने वाले संदेश", "ऐसे संदेश जो दोनों फ़ोन से अपने आप मिट जाते हैं, और फ़ोटो जो एक बार देखने के बाद गायब हो जाती हैं।"),
  ("siren", "पैनिक बटन", "लॉक बटन को दो सेकंड दबाएँ या ड्यूरेस पासकोड डालें, और हर निशान मिट जाता है।"),
  ("ghost", "भेस और नकली अकाउंट", "ऐप को कैलकुलेटर जैसा दिखाएँ, या दबाव में एक नकली अकाउंट खोलें।"),
- ("mic", "वॉइस, फ़ोटो और फ़ाइलें", "वॉइस नोट, दस्तावेज़, ग्रुप, जवाब और रिएक्शन, सब एंड-टू-एंड एन्क्रिप्टेड।"),
+ ("mic", "कॉल, वॉइस, फ़ोटो और फ़ाइलें", "एन्क्रिप्टेड वॉइस और वीडियो कॉल, ग्रुप कॉल, वॉइस नोट, 25 MB तक की फ़ाइलें, ग्रुप, जवाब और रिएक्शन, सब एंड-टू-एंड एन्क्रिप्टेड।"),
+ ("shield", "स्कैम से बचाव", "नकली शादी के कार्ड वाले ऐप और छिपी हुई फ़ाइलें रोकी जाती हैं, और “Is this safe?” भारत के आम स्कैम संदेश और लिंक पहचानता है। सब आपके फ़ोन पर।"),
 ]
 FAQ_HI = [
  ("क्या सच में फ़ोन नंबर की ज़रूरत नहीं है?", "<p>हाँ। Raazdar कभी फ़ोन नंबर, ईमेल, नाम या संपर्क नहीं माँगता। साइन अप करते समय आपका फ़ोन एक रैंडम ID और एन्क्रिप्शन कुंजियाँ बनाता है। कोई भी, हम भी, केवल वही ID देख सकते हैं।</p>"),
  ("क्या Raazdar मेरे संदेश पढ़ सकता है?", "<p>नहीं। संदेश आपके फ़ोन पर एन्क्रिप्ट होते हैं और केवल पाने वाले के फ़ोन पर खुलते हैं। हमारा सर्वर केवल सीलबंद लिफ़ाफ़े रखता है जिन्हें वह खोल नहीं सकता, और डिलीवरी के बाद (या 7 दिन बाद) उन्हें मिटा देता है।</p>"),
  ("अगर मैं अपना पासकोड भूल जाऊँ तो?", "<p>कोई भी उसे वापस नहीं ला सकता, हम भी नहीं। इसलिए एक <b>एन्क्रिप्टेड बैकअप</b> (You → Encrypted backup) सुरक्षित जगह रखें।</p>"),
- ("क्या यह मुफ़्त है?", "<p>हाँ। कोई विज्ञापन नहीं, और हम कोई डेटा नहीं बेचते। हम संस्थाओं को निजी सर्वर और व्हिसलब्लोअर चैनल देकर कमाते हैं, आपसे नहीं।</p>"),
+ ("क्या यह मुफ़्त है?", "<p>हाँ। संदेश, कॉल, एन्क्रिप्शन और हर सुरक्षा सुविधा हमेशा मुफ़्त है। कोई विज्ञापन नहीं, और हम कोई डेटा नहीं बेचते। <b>Raazdar Plus</b> (₹79 महीना) बड़ी फ़ाइलें, ग्रुप कॉल और कुछ अतिरिक्त सुविधाएँ देता है, और <b>Raazdar Work</b> दफ़्तरों के लिए है। <a href=\"/plus\">कीमतें देखें</a>।</p>"),
+ ("स्कैम चेकर कैसे काम करता है?", "<p>किसी भी संदेश को दबाकर रखें और <b>Is this safe?</b> चुनें, या You → Check a message or link में कोई संदिग्ध SMS या लिंक पेस्ट करें। Raazdar KYC अपडेट, बिजली कटने की धमकी, “डिजिटल अरेस्ट”, पार्सल और लॉटरी स्कैम, OTP/UPI-PIN की माँग, नकली बैंक लिंक और APK फ़ाइलों जैसे संकेत पहचानता है। जाँच आपके फ़ोन पर होती है, कुछ भी कहीं नहीं भेजा जाता। पैसे गए हों तो तुरंत <b>1930</b> पर कॉल करें।</p>"),
+ ("क्या कॉल एन्क्रिप्टेड हैं?", "<p>हाँ। वॉइस और वीडियो कॉल एंड-टू-एंड एन्क्रिप्टेड हैं और हमारे रिले से होकर जाती हैं, ताकि कोई किसी का IP पता न जान सके। Plus या Work के साथ ग्रुप कॉल भी कर सकते हैं: वॉइस में 8 और वीडियो में 4 लोग तक।</p>"),
  ("नए फ़ोन पर Raazdar कैसे ले जाएँ?", "<p>You → <b>Move to a new device</b> खोलें। नए फ़ोन पर QR कोड स्कैन करें और पासकोड डालें। लिंक केवल एक बार और 10 मिनट तक काम करता है। फिर पुराने फ़ोन से मिटा दें।</p>"),
  ("पैनिक बटन क्या करता है?", "<p>लॉक बटन को दो सेकंड दबाने (या ड्यूरेस पासकोड डालने) से आपकी कुंजियाँ, चैट और सेटिंग्स तुरंत मिट जाती हैं, और आपके संपर्कों के फ़ोन से भी आपकी बातचीत मिटाई जा सकती है। इसे वापस नहीं लाया जा सकता।</p>"),
  ("क्या भारत में इसका उपयोग कानूनी है?", "<p>हाँ। निजी, एन्क्रिप्टेड बातचीत कानूनी है। किसी गैरकानूनी काम के लिए इसका उपयोग हमारी <a href=\"/terms\">शर्तों</a> के ख़िलाफ़ है। हम डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 और IT अधिनियम, 2000 का पालन करते हैं।</p>"),
@@ -746,8 +814,8 @@ home_hi = f'''
 </div></section>
 <section class="final"><div class="wrap"><img src="/icon.svg" alt="" /><h2>आपकी बातचीत आपकी है।<br><span class="gold-text">इसे ऐसा ही रखें।</span></h2><p>मुफ़्त। बिना फ़ोन नंबर। एक मिनट में तैयार।</p><div class="cta-row"><a class="btn gold" href="/signin" data-open>Raazdar खोलें {ic("arrow")}</a></div></div></section>
 '''
-write("hi-index.html", page("/hi", "Raazdar: बिना फ़ोन नंबर का निजी मैसेंजर", "गुमनाम, एंड-टू-एंड एन्क्रिप्टेड मैसेजिंग। न फ़ोन नंबर, न ईमेल, न नाम।", home_hi, lang="hi"))
-write("hi-faq.html", page("/hi/faq", "सवाल-जवाब | Raazdar", "Raazdar के बारे में सवाल और जवाब।", f'''<section class="phead"><div class="wrap"><span class="eyebrow">सवाल-जवाब</span><h1>सवाल और जवाब</h1><p>जवाब नहीं मिला? <a href="/contact">हमसे संपर्क करें</a>।</p></div></section><section class="s"><div class="wrap">{faq_html(FAQ_HI)}</div></section>''', lang="hi"))
+write("hi-index.html", page("/hi", "Raazdar: बिना फ़ोन नंबर का निजी मैसेंजर (भारत)", "मुफ़्त निजी मैसेंजर: न फ़ोन नंबर, न ईमेल, न नाम। एंड-टू-एंड एन्क्रिप्टेड चैट, कॉल और फ़ाइलें, स्कैम चेकर और पैनिक वाइप। भारत में बना।", home_hi, lang="hi", ld=[faq_ld(FAQ_HI[:4], "hi")], prio=0.8))
+write("hi-faq.html", page("/hi/faq", "Raazdar सवाल-जवाब: बिना फ़ोन नंबर का निजी मैसेंजर", "Raazdar के बारे में सवाल और जवाब: बिना नंबर साइन अप, एन्क्रिप्शन, कॉल, स्कैम चेकर, पैनिक बटन और आपके अधिकार।", f'''<section class="phead"><div class="wrap"><span class="eyebrow">सवाल-जवाब</span><h1>सवाल और जवाब</h1><p>जवाब नहीं मिला? <a href="/contact">हमसे संपर्क करें</a>।</p></div></section><section class="s"><div class="wrap">{faq_html(FAQ_HI)}</div></section>''', lang="hi", ld=[faq_ld(FAQ_HI, "hi")], prio=0.6))
 
 rows_hi = [
  ("गुमनाम ID और सार्वजनिक एन्क्रिप्शन कुंजियाँ", "आप तक संदेश पहुँचाने और संपर्कों को आपकी पुष्टि करने देने के लिए", "हमारा सर्वर (केवल मेमोरी में)", "जब तक आपका अकाउंट है"),
@@ -796,5 +864,201 @@ privacy_hi = f'''
 <p>इस सूचना में बड़े बदलाव होने पर हम संस्करण बदलेंगे और ऐप में फिर से सहमति माँगेंगे। यह सूचना अंग्रेज़ी और हिन्दी में उपलब्ध है; संविधान की आठवीं अनुसूची की किसी अन्य भाषा में चाहिए तो हमें ईमेल करें। किसी अंतर की स्थिति में <a href="/privacy">अंग्रेज़ी संस्करण</a> मान्य होगा।</p>
 </div>
 '''
-write("hi-privacy.html", page("/hi/privacy", "गोपनीयता सूचना | Raazdar", "DPDP अधिनियम, 2023 के अंतर्गत Raazdar की गोपनीयता सूचना।", privacy_hi, lang="hi"))
+write("hi-privacy.html", page("/hi/privacy", "गोपनीयता सूचना | Raazdar", "Raazdar की गोपनीयता सूचना, डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 के अंतर्गत: हम कौन-सा डेटा क्यों संसाधित करते हैं, आपके अधिकार और शिकायत अधिकारी।", privacy_hi, lang="hi", prio=0.3, freq="yearly"))
 print("hindi built")
+
+# ------------------------------------------------------------------ LANDING PAGES (search intent)
+def qa(items): return faq_html(items)
+CMP_ROWS = [
+ ("Phone number needed to sign up", "<b>No</b>. A random ID made on your phone", "Yes. Usernames hide it from others, but you still register with a number", "Yes for most people. Number-free sign-up exists only as a paid beta on Android", "Yes, or a paid anonymous number bought with cryptocurrency"),
+ ("End-to-end encrypted by default", "<b>Yes</b>, every chat, group, file and call", "Yes", "Yes", "Only in one-to-one “secret chats”"),
+ ("Server can see who messages whom", "<b>No</b> (sealed sender)", "Yes, it keeps metadata", "No (sealed sender)", "Yes"),
+ ("Panic wipe, duress passcode, decoy account", "<b>Yes</b>", "No", "No", "No"),
+ ("Built-in scam message checker", "<b>Yes</b>, on your phone", "No", "No", "No"),
+ ("Works over Tor (.onion)", "<b>Yes</b>", "No", "No", "No"),
+ ("Ads or AI assistant in chats", "<b>No</b>", "Meta AI built in", "No", "Ads in public channels"),
+ ("Made in", "<b>India</b> (Hyperviz Labs, Ludhiana)", "USA (Meta)", "USA (Signal Foundation)", "UAE (Telegram)"),
+]
+alt_faq = [
+ ("Can I use a WhatsApp-style app without a phone number?", "<p>Yes. Raazdar needs no phone number, email or name: your phone creates a random ID, and you share it as a QR code or link only with people you choose. Chats, groups, voice notes, files and voice and video calls work like you're used to.</p>"),
+ ("Is Raazdar safer than WhatsApp?", "<p>Both encrypt messages end to end. Raazdar also hides who is talking to whom from its own server (sealed sender), uses post-quantum encryption, never needs your phone number, and adds a panic wipe, duress passcode and scam checker. WhatsApp's advantage is that almost everyone already uses it.</p>"),
+ ("Can I move my WhatsApp chats to Raazdar?", "<p>No. Raazdar can't import WhatsApp chats. Start fresh, and keep WhatsApp for people who won't switch.</p>"),
+ ("Is Raazdar free like WhatsApp?", "<p>Yes. Messaging, calls and every security feature are free. Optional Plus (₹79 a month) adds group calls, bigger files and more.</p>"),
+]
+walt = f'''
+<section class="phead"><div class="wrap"><span class="eyebrow">Compare</span><h1>A WhatsApp alternative<br><span class="gold-text">without a phone number</span></h1><p>Raazdar gives you chats, groups, files and calls like WhatsApp, with no phone number, no ads and a server that can't see who you talk to.</p></div></section>
+<div class="prose">
+<p><b>Short answer:</b> if you want WhatsApp-style messaging without handing over your phone number, Raazdar is built for that. Here is how it compares with WhatsApp, Signal and Telegram as of November 2026.</p>
+<div class="tbl-scroll"><table><thead><tr><th></th><th>Raazdar</th><th>WhatsApp</th><th>Signal</th><th>Telegram</th></tr></thead><tbody>
+{"".join(f"<tr><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td>{r[4]}</td></tr>" for r in CMP_ROWS)}
+</tbody></table></div>
+<h2>Why the phone number matters in India</h2>
+<p>Your mobile number is tied to your Aadhaar-linked KYC, your bank, your UPI ID and your name in thousands of contact lists. Anyone who has it can find you, add you to groups, or target you with scams. A messenger that never asks for it can't leak it.</p>
+<h2>When WhatsApp or Signal is the better choice</h2>
+<ul><li><b>WhatsApp</b>, if you just need to reach everyone you know: almost everyone in India already has it.</li><li><b>Signal</b>, if you want the most widely reviewed encryption and don't mind sharing a phone number with Signal.</li><li><b>Raazdar</b>, if you don't want your number, name or contact list in any messenger, or you need protections like a panic wipe, decoy account, Tor access or a scam checker.</li></ul>
+<h2>Questions</h2>
+{qa(alt_faq)}
+<p class="small muted">Sources (checked November 2026): <a href="https://www.whatsapp.com/usernames-faq/" rel="noopener">WhatsApp usernames FAQ</a> · <a href="https://signal.org/blog/phone-number-privacy-usernames/" rel="noopener">Signal: usernames</a> · <a href="https://www.privacyguides.org/news/2026/09/16/signal-enables-phone-number-less-registration-in-beta/" rel="noopener">Privacy Guides: Signal number-free sign-up beta</a> · <a href="https://www.androidauthority.com/telegram-register-without-sim-card-3246256/" rel="noopener">Android Authority: Telegram anonymous numbers</a>. Features of other apps change; tell us if something here is out of date.</p>
+<p class="center"><a class="btn gold" href="/signin" data-open>Try Raazdar free {ic("arrow")}</a></p>
+</div>
+'''
+write("whatsapp-alternative.html", page("/whatsapp-alternative", "WhatsApp Alternative Without a Phone Number: Raazdar vs Signal", "Looking for a private WhatsApp alternative with no phone number? Compare Raazdar with WhatsApp, Signal and Telegram: encryption, privacy, calls and scams.", walt, ld=[faq_ld(alt_faq), {"@type": "WebPage", "name": "WhatsApp alternative without a phone number", "about": {"@id": SITE + "/#app"}, "dateModified": "2026-11-29"}], crumb="WhatsApp alternative", prio=0.9))
+
+SCAMS = [
+ ("Fake KYC / PAN / Aadhaar update", "“Your SBI account will be blocked today, update KYC at this link.” Banks never ask you to update KYC through a link in a message."),
+ ("Electricity disconnection", "“Your power will be cut at 9:30 tonight, call this officer.” The number leads to a fake officer who asks you to install an app or pay."),
+ ("Parcel with drugs / “digital arrest”", "A “courier” says your parcel had drugs, then a fake police or CBI officer keeps you on a video call and demands money. Real police never arrest anyone on a video call."),
+ ("Fake wedding card or challan APK", "A file named like an invitation, traffic challan or PM-Kisan form is really an Android app that steals OTPs and empties accounts."),
+ ("Task jobs and part-time work", "“Earn ₹5,000 a day liking YouTube videos or rating hotels.” Small payouts first, then they make you “invest” and keep the money."),
+ ("OTP, PIN or UPI collect tricks", "“Share the OTP to get your refund” or “enter your UPI PIN to receive money.” A PIN is only ever used to send money."),
+ ("“Sent by mistake, please return”", "Someone shows a fake payment screenshot and asks you to send the money back. Check your bank app, not their screenshot."),
+ ("Lottery, KBC and prize messages", "You can't win a draw you never entered. Any “processing fee” is the scam."),
+ ("Fake customer care and remote apps", "A “helpline” number from a search ad asks you to install AnyDesk or TeamViewer, then watches your screen while you open your bank."),
+ ("Fake boss or relative", "A new number with your boss's or son's photo asks for an urgent transfer or gift cards. Call them on the number you already know."),
+]
+scam_faq = [
+ ("How do I check if a message is a scam?", "<p>In Raazdar, long-press the message and tap <b>Is this safe?</b>, or paste any SMS, WhatsApp message or link into You → Check a message or link. It explains which warning signs it found. Outside Raazdar: never click links in unexpected messages, and call the company on the number from its official website.</p>"),
+ ("Does the scam checker send my messages anywhere?", "<p>No. The check runs entirely on your phone. Nothing is uploaded to Raazdar or anyone else.</p>"),
+ ("What should I do if I've lost money to a scam?", "<p>Call the National Cyber Crime Helpline <b>1930</b> immediately, and report at <b>cybercrime.gov.in</b>. Then call your bank to block cards and UPI. The faster you report, the better the chance of freezing the money.</p>"),
+ ("Can a photo or PDF hack my phone?", "<p>A real photo can't run a program. The danger is an app (.apk) disguised as a photo, card or PDF. Raazdar checks what every file really is and blocks disguised apps, and rebuilds every photo from its pixels.</p>"),
+]
+scamp = f'''
+<section class="phead"><div class="wrap"><span class="eyebrow">Scam check</span><h1>Is this message a scam?<br><span class="gold-text">Check it on your phone.</span></h1><p>Raazdar spots the warning signs of India's most common message scams, and blocks fake “invitation” apps, without sending your messages anywhere.</p></div></section>
+<div class="prose">
+<p><b>How to use it:</b> long-press any message in Raazdar and tap <b>Is this safe?</b>, or paste a suspicious SMS, WhatsApp forward or link into <b>You → Check a message or link</b>. You get a clear verdict: very likely a scam, be careful, or no common scam signs, with the reasons.</p>
+<h2>10 scams it watches for</h2>
+<div class="tbl-scroll"><table><thead><tr><th>Scam</th><th>What it looks like</th></tr></thead><tbody>
+{"".join(f"<tr><td><b>{a}</b></td><td>{b}</td></tr>" for a, b in SCAMS)}
+</tbody></table></div>
+<p>It also checks links: look-alike bank and courier websites, shortened links, bare number addresses, unusual website endings and links that download apps.</p>
+<h2>If you've already been scammed</h2>
+<ol><li>Call <b>1930</b> (National Cyber Crime Helpline) at once.</li><li>Report at <b>cybercrime.gov.in</b>.</li><li>Call your bank to block cards, net banking and UPI.</li><li>Don't pay anyone who promises to “recover” your money.</li></ol>
+<h2>Questions</h2>
+{qa(scam_faq)}
+<p class="center"><a class="btn gold" href="/signin" data-open>Get Raazdar free {ic("arrow")}</a></p>
+</div>
+'''
+write("scam-check.html", page("/scam-check", "Scam Message Checker for India: Spot Fake SMS, Links & APKs", "Check if a message is a scam: fake KYC, electricity cut, digital arrest, task jobs, OTP tricks and fake wedding card APKs. Raazdar checks it on your phone.", scamp, ld=[faq_ld(scam_faq)], crumb="Scam message checker", prio=0.9))
+
+biz_faq = [
+ ("Can the firm's admin read employees' chats?", "<p>No. Admins manage people (add, remove, office rules, remote erase with consent), never content. Messages are end-to-end encrypted between colleagues.</p>"),
+ ("Do staff need to give their phone numbers?", "<p>No. Everyone joins with a random Raazdar ID, so client conversations aren't tied to a personal SIM or a Google or iCloud backup.</p>"),
+ ("What happens when someone leaves the firm?", "<p>Remove them in the admin console. Their seat stops working at once, they leave the announcement channel, and if they agreed when joining you can erase Raazdar on their phone.</p>"),
+ ("Is there a free trial?", "<p>Yes: a free 1-month Work code for up to 10 colleagues. No card, no contract. Write to us from the contact page.</p>"),
+ ("Is it compliant with India's DPDP Act?", "<p>Raazdar is built for the Digital Personal Data Protection Act, 2023: minimal data, clear notice and consent, a named grievance officer, and no data selling. Your firm remains responsible for how it uses client data.</p>"),
+]
+bizp = f'''
+<section class="phead"><div class="wrap"><span class="eyebrow">Raazdar Work</span><h1>Secure messaging for<br><span class="gold-text">law firms, CA firms &amp; offices</span></h1><p>One private messenger for partners, staff and clients, controlled by your firm and readable by nobody else. ₹249 per colleague a month, with a free 1-month pilot.</p>
+<div class="cta-row"><a class="btn gold" href="/plus">See pricing {ic("arrow")}</a><a class="btn ghost" href="/contact">Ask for a free pilot</a></div></div></section>
+<div class="prose">
+<h2>The problem with running a firm on WhatsApp</h2>
+<ul><li><b>Client secrets sit on personal phones</b> and in personal Google or iCloud backups.</li><li><b>Staff leave, the chats don't.</b> A departing associate keeps every client conversation.</li><li><b>Fake-boss scams work.</b> “Sir here, transfer ₹2 lakh urgently” messages from new numbers fool accounts teams.</li><li><b>Scam files spread:</b> fake “court notice”, “GST notice” or invitation files that are really apps.</li></ul>
+<h2>What Raazdar Work gives your firm</h2>
+<div class="tbl-scroll"><table><thead><tr><th>You need</th><th>Raazdar Work does</th></tr></thead><tbody>
+<tr><td>Control over who's in</td><td>Add colleagues one at a time or many at once; remove them and their seat stops at once</td></tr>
+<tr><td>Lost or stolen phones</td><td>Erase Raazdar on that phone remotely (if the colleague agreed when joining)</td></tr>
+<tr><td>Office rules</td><td>Work chats disappear after 24 hours or 7 days; no forwarding out; no saving files</td></tr>
+<tr><td>Protection from fake bosses</td><td>Anyone outside the firm is labelled <b>External</b>, with a warning</td></tr>
+<tr><td>Protection from scam files</td><td>Disguised apps are blocked; “Is this safe?” checks any message</td></tr>
+<tr><td>Reaching everyone</td><td>An announcement channel only admins can post in</td></tr>
+<tr><td>Talking to clients</td><td>Guest links: a client taps a link, types their name and messages you</td></tr>
+<tr><td>Meetings</td><td>Encrypted group voice (up to 8) and video (up to 4) calls</td></tr>
+<tr><td>More than one manager</td><td>Several admins; usage report and staff directory export</td></tr>
+</tbody></table></div>
+<h2>Pricing</h2>
+<p>₹249 per colleague a month, or ₹2,399 a year (before GST, with a GST invoice). Self-hosting on your own server in India starts at ₹1.5 lakh a year plus setup. <a href="/plus">Full pricing</a>.</p>
+<h2>Start in 10 minutes</h2>
+<ol><li>Open raazdar.app and create an ID (no phone number or email).</li><li>Go to You → Raazdar Plus, enter your Work code and name your firm.</li><li>Ask colleagues to install Raazdar and send you their IDs.</li><li>Tap Add colleague (or Invite several at once); each one taps Join.</li><li>Set office rules and post a welcome in the announcement channel.</li></ol>
+<h2>Questions</h2>
+{qa(biz_faq)}
+</div>
+'''
+write("for-business.html", page("/for-business", "Secure Messaging for Law Firms & CA Firms in India | Raazdar Work", "Private, encrypted messaging for law firms, CA firms and offices: admin console, office rules, remote erase, anti-scam labels. ₹249/colleague, free pilot.", bizp, ld=[faq_ld(biz_faq), {"@type": "Service", "name": "Raazdar Work", "provider": {"@id": SITE + "/#org"}, "areaServed": "IN", "audience": {"@type": "BusinessAudience", "name": "Law firms, CA firms, clinics and offices"}, "offers": {"@type": "Offer", "price": "249", "priceCurrency": "INR", "description": "Per colleague per month, before GST"}}], crumb="Raazdar Work", prio=0.9))
+
+# ------------------------------------------------------------------ robots.txt, sitemap.xml, llms.txt
+today = datetime.date.today().isoformat()
+with open(os.path.join(ROOT, "robots.txt"), "w") as f:
+    f.write("""# Raazdar: search engines and AI assistants are welcome to read the public website.
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /api/
+Disallow: /admin
+Disallow: /wipe
+Disallow: /buy
+Disallow: /paid
+Disallow: /ws
+
+# AI search and answer engines (allowed, so they can answer questions about Raazdar accurately)
+User-agent: GPTBot
+Allow: /
+Disallow: /app
+Disallow: /api/
+Disallow: /admin
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /app
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://raazdar.app/sitemap.xml
+""")
+HREF = {**HI_MAP, **EN_MAP}
+urls = []
+for path, prio, freq in PAGES:
+    alt = ""
+    if path in HREF:
+        en = path if path in HI_MAP else EN_MAP[path]; hi = HI_MAP[en]
+        alt = f'\n    <xhtml:link rel="alternate" hreflang="en-IN" href="{SITE}{en}"/>\n    <xhtml:link rel="alternate" hreflang="hi-IN" href="{SITE}{hi}"/>\n    <xhtml:link rel="alternate" hreflang="x-default" href="{SITE}{en}"/>'
+    urls.append(f"  <url>\n    <loc>{SITE}{path}</loc>\n    <lastmod>{today}</lastmod>\n    <changefreq>{freq}</changefreq>\n    <priority>{prio:.1f}</priority>{alt}\n  </url>")
+with open(os.path.join(ROOT, "sitemap.xml"), "w") as f:
+    f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(urls) + "\n</urlset>\n")
+def faq_md(items): return "\n".join(f"### {strip(q)}\n{strip(a)}\n" for q, a in items)
+with open(os.path.join(ROOT, "llms.txt"), "w") as f:
+    f.write(f"""# Raazdar
+
+> Raazdar is a free, private messenger from India that works without a phone number, email or name. Messages, files and voice/video calls are end-to-end encrypted with hybrid post-quantum cryptography (ML-KEM-768 + P-384), and the server cannot see who sent a message (sealed sender). Made by Hyperviz Labs, Ludhiana, Punjab, India. Website: https://raazdar.app
+
+Key facts:
+- Sign-up: no phone number, email or name. Each user gets a random 16-character ID made on their device.
+- Platforms: iPhone (Safari home-screen app), Android (APK), Windows, macOS, Linux, any browser, and a Tor .onion address.
+- Encryption: end-to-end by default for all chats, groups, files and calls; double ratchet; sealed sender; padded messages; memory-only server that deletes messages after delivery (max 7 days).
+- Calls: encrypted voice and video calls relayed so neither person learns the other's IP; group calls with Plus (voice up to 8, video up to 4).
+- Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; calculator disguise; decoy account; disappearing and view-once messages.
+- Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
+- Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
+- Source code: https://github.com/Ghostchat1/raazdar (AGPL-3.0). Internal security assessment published November 2026; no independent audit yet.
+- "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu.
+
+## Pages
+- [Home]({SITE}/): what Raazdar is
+- [Features]({SITE}/features): every feature
+- [Security]({SITE}/security): how the encryption works, and honest limits
+- [Pricing]({SITE}/plus): Free, Plus and Work
+- [WhatsApp alternative]({SITE}/whatsapp-alternative): comparison with WhatsApp, Signal and Telegram
+- [Scam message checker]({SITE}/scam-check): common Indian scams and how Raazdar flags them
+- [Raazdar Work]({SITE}/for-business): for law firms, CA firms and offices
+- [Download]({SITE}/download): install on any device
+- [FAQ]({SITE}/faq): answers to common questions
+- [Privacy notice]({SITE}/privacy) · [Terms]({SITE}/terms) · [Transparency report]({SITE}/transparency) · [Hindi]({SITE}/hi)
+
+## FAQ
+{faq_md(FAQ)}
+""")
+print("seo files:", len(PAGES), "pages in sitemap")

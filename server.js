@@ -306,7 +306,7 @@ function payPage(res, title, bodyHtml, code = 200) {
 }
 setInterval(() => { const now = Date.now(); for (const [k, v] of payRefs) if (now - v.t > 86400e3) payRefs.delete(k); if (plans && plans.orders) { for (const [k, v] of Object.entries(plans.orders)) if (now - v.t > 7 * 864e5) delete plans.orders[k]; } }, 3600e3);
 // ---------- HTTP ----------
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8" };
 function headers(res, host) {
   const h = /^[a-z0-9.-]+(:\d+)?$/i.test(host || "") ? host : "";
   res.setHeader("Referrer-Policy", "no-referrer");
@@ -322,7 +322,8 @@ function headers(res, host) {
 const SITE_PAGES = { "/": "index.html", "/features": "features.html", "/security": "security.html", "/download": "download.html", "/faq": "faq.html",
   "/privacy": "privacy.html", "/terms": "terms.html", "/contact": "contact.html", "/signin": "signin.html",
   "/about": "about.html", "/transparency": "transparency.html", "/changelog": "changelog.html", "/press": "press.html",
-  "/hi": "hi-index.html", "/hi/faq": "hi-faq.html", "/hi/privacy": "hi-privacy.html", "/plus": "plus.html", "/pricing": "plus.html", "/work": "plus.html" };
+  "/hi": "hi-index.html", "/hi/faq": "hi-faq.html", "/hi/privacy": "hi-privacy.html", "/plus": "plus.html", "/pricing": "plus.html", "/work": "for-business.html",
+  "/whatsapp-alternative": "whatsapp-alternative.html", "/scam-check": "scam-check.html", "/for-business": "for-business.html" };
 // Operator details (company, grievance officer…) live in public/site/config.json and fill {{TOKENS}} in the pages.
 function siteConfig() { try { return JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, "site", "config.json"), "utf8")); } catch { return {}; } }
 function sendFile(res, file, code = 200) {
