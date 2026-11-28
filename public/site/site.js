@@ -23,6 +23,16 @@ document.addEventListener("DOMContentLoaded", function () {
     els.forEach(function (e) { io.observe(e); });
   } else els.forEach(function (e) { e.classList.add("in"); });
 
+  // pricing: monthly / yearly switch
+  var pr = document.getElementById("prices");
+  if (pr) document.querySelectorAll(".bill button").forEach(function (t) {
+    t.onclick = function () {
+      var v = t.dataset.bill; pr.dataset.bill = v;
+      document.querySelectorAll(".bill button").forEach(function (x) { var on = x === t; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
+      var wp = document.getElementById("work-plan"); if (wp) wp.value = v === "y" ? "work-12" : "work-1";
+    };
+  });
+
   // "Open app" buttons: straight to the app once consent was given on this device
   document.querySelectorAll("[data-open]").forEach(function (a) { if (consent()) a.setAttribute("href", "/app"); });
 

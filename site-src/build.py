@@ -413,33 +413,46 @@ write("download.html", page("/download", "Download Raazdar for iPhone, Android, 
 
 
 # ------------------------------------------------------------------ PRICING (Plus & Work)
-def tier_card(name, price, per, who, items, cta, href, hot=False, extra=""):
+def tier_card(name, price, per, who, items, cta, href, hot=False, extra="", badge=""):
     li = "".join(f"<li>{ic('check','i ok')}{x}</li>" for x in items)
     btn = extra or f'<a class="btn {"gold" if hot else "ghost"} sm" href="{href}" rel="noopener">{cta}</a>'
-    return f'<div class="card rv price{" hot" if hot else ""}"><h3>{name}</h3><p class="pr"><b>{price}</b> <span>{per}</span></p><p class="muted small">{who}</p><ul class="ticks">{li}</ul>{btn}</div>'
+    return f'<div class="card rv price{" hot" if hot else ""}">{badge}<h3>{name}</h3><div class="pr">{price}</div><p class="muted small">{who}</p><ul class="ticks">{li}</ul>{btn}</div>'
+def dual(m_price, m_per, y_price, y_per, y_note=""):
+    return (f'<p class="bm"><b>{m_price}</b> <span>{m_per}</span></p>'
+            f'<p class="by"><b>{y_price}</b> <span>{y_per}</span></p>' + (f'<p class="by save-note">{y_note}</p>' if y_note else ""))
+PRICE_FAQ = [
+    ("What's the difference between monthly and yearly?", "<p>Same features. Yearly costs less: Plus is ₹699 a year instead of ₹948 (12 × ₹79), and Work is ₹2,399 per colleague a year instead of ₹2,988. Neither renews automatically.</p>"),
+    ("Will I be charged again automatically?", "<p>No. Raazdar never auto-renews. You buy a code for 1 month or 1 year; when it ends you go back to Free unless you buy another code.</p>"),
+    ("Do you see my messages if I pay?", "<p>No. Plus and Work use exactly the same encryption as Free. Even a Work admin can't read colleagues' chats.</p>"),
+    ("Is paying linked to my Raazdar account?", "<p>No. You get a code like <code>RZD-XXXX-…</code> and type it into the app. Our server only remembers that the code was used, never by which ID.</p>"),
+    ("What happens when my plan ends?", "<p>You go back to Free. Nothing is deleted; Plus-only actions simply ask you to renew.</p>"),
+    ("Can my company see who I talk to on Work?", "<p>No. A Work admin sees the colleague directory (names and IDs), who joined, and the office rules. Never chats, outside contacts or call history.</p>"),
+    ("Can I add more colleagues later?", "<p>Yes. Buy a Work code for the extra colleagues, or write to us and we'll add them to your plan. Removing a colleague frees their seat at once.</p>"),
+    ("How do I pay?", "<p>UPI, debit or credit card, or net banking. Businesses get a GST invoice on request.</p>"),
+    ("Do you give refunds?", "<p>Yes. Unused codes are refunded in full within 7 days. Write to <a href=\"mailto:{{EMAIL}}\">{{EMAIL}}</a>.</p>"),
+    ("Is GST included?", "<p>Prices shown are before GST. Work and self-hosted plans get a GST invoice.</p>"),
+]
 pricing = f"""
 <section class="phead"><div class="wrap"><span class="eyebrow">Pricing</span><h1>Safety is free.<br><span class="gold-text">Extras are not.</span></h1><p>Encryption, panic wipe, Safe Media, calls and disappearing messages are free for everyone, forever. Plus and Work pay for the servers, with no ads and no data selling.</p></div></section>
 <section class="s"><div class="wrap">
-<div class="grid g4 prices">
-{tier_card("Free", "₹0", "forever", "For everyone", ["Post-quantum end-to-end encryption", "Voice &amp; video calls", "Files up to 25 MB", "Groups up to 32 people", "Panic wipe, decoy, disguise", "Safe Media scam shield"], "Open Raazdar", "/signin")}
-{tier_card("✦ Plus", "₹79", "/ month · ₹699 / year", "For people who want more", ["Everything in Free", "Files up to 64 MB, 1 GB a day", "Groups up to 256 people", "Unlimited pinned chats", "Export a chat as text", "Announcement channels", "5 app colours"], "Buy Plus", "", True, '<a class="btn gold sm" href="/buy?plan=plus-12" rel="nofollow">Buy Plus · 1 year</a><a class="small muted buy-alt" href="/buy?plan=plus-1" rel="nofollow">or ₹79 for 1 month</a>')}
-{tier_card("🏢 Work", "₹249", "per colleague / month · ₹2,399 / year", "For law firms, clinics, offices, newsrooms", ["Everything in Plus, for every colleague", "Add &amp; remove colleagues; seats stop at once", "Erase Raazdar on a lost phone (with consent)", "Office rules: timers, no forwarding, no saving", "“External” label against fake-boss scams", "Announcement channel for everyone"], "Buy Work", "", False, '<form class="buy-form" action="/buy" method="get"><label class="small muted">Colleagues <input name="seats" type="number" min="1" max="500" value="5" required></label><select name="plan"><option value="work-12">1 year</option><option value="work-1">1 month</option></select><button class="btn ghost sm" type="submit">Buy Work</button></form>')}
-{tier_card("Self-hosted", "Talk to us", "yearly licence + setup", "Banks, hospitals, government", ["Raazdar on your own server, in India", "Your own domain and Tor address", "Commercial licence (no AGPL obligations)", "Setup, updates and priority support"], "Write to us", "mailto:{{EMAIL}}?subject=Raazdar%20self-hosted")}
+<div class="bill-wrap"><div class="bill" role="group" aria-label="Billing period"><button type="button" data-bill="m" aria-pressed="false">Monthly</button><button type="button" data-bill="y" class="on" aria-pressed="true">Yearly <em>Save up to 26%</em></button></div></div>
+<div class="grid g4 prices" id="prices" data-bill="y">
+{tier_card("Free", '<p><b>₹0</b> <span>forever</span></p>', "", "For everyone", ["Post-quantum end-to-end encryption", "Voice &amp; video calls", "Files up to 25 MB", "Groups up to 32 people", "Panic wipe, decoy, disguise", "Safe Media scam shield"], "Open Raazdar", "/signin")}
+{tier_card("✦ Plus", dual("₹79", "/ month", "₹699", "/ year", "Just ₹58 a month · save ₹249"), "", "For people who want more", ["Everything in Free", "Group voice &amp; video calls", "Files up to 64 MB, 1 GB a day", "Groups up to 256 people", "Scheduled messages &amp; reminders", "Chat folders &amp; unlimited pins", "Announcement channels, 5 app colours"], "Buy Plus", "", True, '<a class="btn gold sm by" href="/buy?plan=plus-12" rel="nofollow">Buy Plus · 1 year</a><a class="btn gold sm bm" href="/buy?plan=plus-1" rel="nofollow">Buy Plus · 1 month</a>', '<span class="tag-pop">Most popular</span>')}
+{tier_card("🏢 Work", dual("₹249", "/ colleague / month", "₹2,399", "/ colleague / year", "Just ₹200 a month · save ₹589"), "", "For law firms, CA firms, clinics, offices", ["Everything in Plus, for every colleague", "Add &amp; remove colleagues; seats stop at once", "Erase Raazdar on a lost phone (with consent)", "Office rules: timers, no forwarding, no saving", "“External” label against fake-boss scams", "Announcement channel for everyone"], "Buy Work", "", False, '<form class="buy-form" action="/buy" method="get"><label class="small muted">Colleagues <input name="seats" type="number" min="1" max="500" value="5" required></label><input type="hidden" name="plan" value="work-12" id="work-plan"><button class="btn ghost sm" type="submit">Buy Work</button></form>')}
+{tier_card("Self-hosted", '<p><b>Talk to us</b> <span>yearly licence + setup</span></p>', "", "Banks, hospitals, government", ["Raazdar on your own server, in India", "Your own domain and Tor address", "Commercial licence (no AGPL obligations)", "Setup, updates and priority support"], "Write to us", "mailto:{{EMAIL}}?subject=Raazdar%20self-hosted")}
 </div>
+<p class="center muted small">Prices before GST · no auto-renewal · 7-day refund on unused codes</p>
 <div class="grid g3 how">
-  <div class="card rv"><div class="ico">{ic("mail")}</div><h3>1 · Pay</h3><p>Pay by UPI or card. You get a code like <code>RZD-XXXX-…</code>. For Work, tell us how many colleagues.</p></div>
+  <div class="card rv"><div class="ico">{ic("mail")}</div><h3>1 · Pay</h3><p>Pay by UPI or card. You get a code like <code>RZD-XXXX-…</code>. For Work, choose how many colleagues.</p></div>
   <div class="card rv"><div class="ico">{ic("key")}</div><h3>2 · Redeem</h3><p>In Raazdar open <b>You → Raazdar Plus</b>, type the code and tap <b>Redeem</b>. That's it.</p></div>
   <div class="card rv"><div class="ico">{ic("shield")}</div><h3>3 · Stay anonymous</h3><p>The code isn't linked to your payment inside Raazdar. Our server only remembers that the code was used, never by whom.</p></div>
 </div>
-<div class="prose"><h2>Questions</h2>
-<p><b>Do you see my messages if I pay?</b> No. Plus and Work use exactly the same encryption. Work admins can't read colleagues' chats either.</p>
-<p><b>What happens when my plan ends?</b> You go back to Free. Nothing is deleted; Plus-only actions just ask you to renew.</p>
-<p><b>Can my company see who I talk to?</b> No. A Work admin sees the colleague directory (names and IDs), who joined, and the office rules. Never chats, contacts outside work or call history.</p>
-<p><b>Refunds?</b> Unused codes are refunded in full within 7 days. Write to <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>.</p>
-<p><b>GST invoice?</b> Yes, for Work and self-hosted. Prices above are before GST.</p></div>
+<div class="s-head rv"><span class="eyebrow">FAQ</span><h2>Pricing questions</h2></div>
+{faq_html(PRICE_FAQ)}
 </div></section>
 """
-write("plus.html", page("/plus", "Raazdar Pricing: Free, Plus ₹79/month, Work for Offices", "Raazdar is free with full encryption. Plus (₹79/month) adds group calls, bigger files and more; Work adds an admin console for offices. Pay anonymously.", pricing, "/plus", ld=[APP], crumb="Pricing", prio=0.8))
+write("plus.html", page("/plus", "Raazdar Pricing: Free, Plus ₹79/month, Work for Offices", "Raazdar is free with full encryption. Plus (₹79/month) adds group calls, bigger files and more; Work adds an admin console for offices. Pay anonymously.", pricing, "/plus", ld=[APP, faq_ld(PRICE_FAQ)], crumb="Pricing", prio=0.8))
 
 # ------------------------------------------------------------------ FAQ
 faq = f'''

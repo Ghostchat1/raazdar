@@ -272,3 +272,17 @@ html[lang="hi"] .hero h1, html[lang="hi"] .s-head h2, html[lang="hi"] .final h2,
 .mt-g { margin-top: 18px; }
 .tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 14px 0; }
 .tbl-scroll table { min-width: 640px; }
+
+/* pricing: monthly / yearly switch */
+.bill-wrap { display: flex; justify-content: center; margin: 0 0 30px; }
+.bill { display: inline-flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 5px; gap: 4px; }
+.bill button { border: 0; background: none; color: var(--muted); font: 650 15px/1 inherit; font-family: inherit; padding: 12px 22px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.bill button.on { background: var(--gold); color: #17130c; }
+.bill em { font-style: normal; font-size: 11.5px; font-weight: 750; padding: 4px 8px; border-radius: 999px; background: rgba(214, 179, 106, .18); color: var(--gold2); }
+.bill button.on em { background: rgba(0, 0, 0, .18); color: #17130c; }
+.prices[data-bill="y"] .bm, .prices[data-bill="m"] .by { display: none !important; }
+.price .pr p { margin: 4px 0 2px; } .price .pr b { font-size: 30px; color: var(--gold2); } .price .pr span { color: var(--muted); font-size: 13.5px; }
+.price .save-note { color: #7fd3a0; font-size: 13px; font-weight: 600; margin: 2px 0 0; }
+.price { position: relative; }
+.tag-pop { position: absolute; top: -12px; right: 18px; background: var(--gold); color: #17130c; font-size: 12px; font-weight: 750; padding: 5px 11px; border-radius: 999px; }
+.center { text-align: center; }
