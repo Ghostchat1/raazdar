@@ -2161,7 +2161,7 @@ function reportDialog(id) {
       const lines = [`Reported Raazdar ID: ${id}`, `Reason: ${$("#rp-why").value.trim() || "(not given)"}`];
       if ($("#rp-inc") && $("#rp-inc").checked) lines.push("", "Their messages (forwarded by me):", ...theirs.map((m) => `[${new Date(m.ts).toISOString()}] ${m.text}`));
       if ($("#rp-block").checked) { S.blocked = S.blocked || {}; S.blocked[id] = Date.now(); persist(); renderList(); }
-      const a = document.createElement("a"); a.href = "mailto:privacy@quietline.chat?subject=" + encodeURIComponent("Abuse report: " + id) + "&body=" + encodeURIComponent(lines.join("\n").slice(0, 1800));
+      const a = document.createElement("a"); a.href = "mailto:privacy@raazdar.app?subject=" + encodeURIComponent("Abuse report: " + id) + "&body=" + encodeURIComponent(lines.join("\n").slice(0, 1800));
       a.click(); toast("Opening your email app…");
     }, "primary"], ["Cancel", () => {}]]);
 }

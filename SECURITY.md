@@ -1,7 +1,7 @@
 # Security policy
 
 ## Reporting a vulnerability
-Email **privacy@quietline.chat** with the subject "Security". Please include steps to reproduce.
+Email **privacy@raazdar.app** with the subject "Security". Please include steps to reproduce.
 - We acknowledge within 72 hours and aim to fix critical issues within 14 days.
 - Please give us 90 days before publishing, or less once a fix has shipped.
 - Good-faith research that respects users' privacy (no access to other people's data, no denial of

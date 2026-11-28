@@ -10,6 +10,7 @@ Key facts:
 - Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; calculator disguise; decoy account; disappearing and view-once messages.
 - Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
+- Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/Ghostchat1/raazdar (AGPL-3.0). Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu.
 

@@ -17,7 +17,7 @@ in the Android release on GitHub. That is the file you upload to Play.
 - **App name:** Raazdar – Private Messenger
 - **Short description (80):** Private messenger with no phone number. End-to-end encrypted chats and calls.
 - **Category:** Communication
-- **Contact email:** privacy@quietline.chat · **Website:** https://raazdar.app
+- **Contact email:** privacy@raazdar.app · **Website:** https://raazdar.app
 - **Privacy policy URL:** https://raazdar.app/privacy
 
 **Full description**

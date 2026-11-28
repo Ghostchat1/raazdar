@@ -142,7 +142,7 @@ function sendPush(id) {
   const now = Date.now(); if (now - (lastPush.get(id) || 0) < 20000) return; lastPush.set(id, now);
   try {
     const url = new URL(u.push), enc64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-    const unsigned = enc64({ typ: "JWT", alg: "ES256" }) + "." + enc64({ aud: url.origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: "mailto:privacy@quietline.chat" });
+    const unsigned = enc64({ typ: "JWT", alg: "ES256" }) + "." + enc64({ aud: url.origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: "mailto:privacy@raazdar.app" });
     const jwt = unsigned + "." + crypto.sign("sha256", Buffer.from(unsigned), { key: vapid.key, dsaEncoding: "ieee-p1363" }).toString("base64url");
     const req = https.request(url, { method: "POST", timeout: 10000, headers: { TTL: "86400", Urgency: "high", "Content-Length": 0, Authorization: `vapid t=${jwt}, k=${vapid.pub}` } }, (res) => {
       res.resume(); if (res.statusCode === 404 || res.statusCode === 410) { if (db.users[id]) delete db.users[id].push; }
@@ -489,7 +489,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/vapid") return sendJson(res, 200, { key: vapid.pub });
     if (req.method === "GET" && url.pathname === "/.well-known/security.txt") { // RFC 9116: how to report a vulnerability
       res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "max-age=86400" });
-      return res.end("Contact: mailto:privacy@quietline.chat\nExpires: 2027-11-30T00:00:00.000Z\nPreferred-Languages: en, hi\nPolicy: https://github.com/Ghostchat1/raazdar/blob/main/SECURITY.md\nCanonical: https://raazdar.app/.well-known/security.txt\n");
+      return res.end("Contact: mailto:privacy@raazdar.app\nExpires: 2027-11-30T00:00:00.000Z\nPreferred-Languages: en, hi\nPolicy: https://github.com/Ghostchat1/raazdar/blob/main/SECURITY.md\nCanonical: https://raazdar.app/.well-known/security.txt\n");
     }
     if (req.method === "POST" && url.pathname === "/api/move") {
       const tok = takeToken(req, "move"); if (!tok) return sendJson(res, 401, { error: "upload token required" });

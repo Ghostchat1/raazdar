@@ -5,7 +5,7 @@ SITE = "https://raazdar.app"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/public"
 PAGES = []  # (path, priority, changefreq) for the sitemap
 ORG = {"@type": "Organization", "@id": SITE + "/#org", "name": "Hyperviz Labs", "brand": {"@type": "Brand", "name": "Raazdar"}, "url": SITE, "logo": SITE + "/icon-192.png",
-       "address": {"@type": "PostalAddress", "addressLocality": "Ludhiana", "addressRegion": "Punjab", "addressCountry": "IN"}, "founder": {"@type": "Person", "name": "Mohit Sharma"},
+       "address": {"@type": "PostalAddress", "addressLocality": "Ludhiana", "addressRegion": "Punjab", "addressCountry": "IN"}, "email": "privacy@raazdar.app", "contactPoint": {"@type": "ContactPoint", "email": "privacy@raazdar.app", "contactType": "customer support", "areaServed": "IN", "availableLanguage": ["en", "hi"]}, "founder": {"@type": "Person", "name": "Mohit Sharma"},
        "sameAs": ["https://github.com/Ghostchat1/raazdar", "https://www.instagram.com/raazdarapp/"]}
 def strip(h): return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", h)).replace("&nbsp;", " ").replace("&amp;", "&").strip()
 def faq_ld(items, lang="en"): return {"@type": "FAQPage", "inLanguage": lang, "mainEntity": [{"@type": "Question", "name": strip(q), "acceptedAnswer": {"@type": "Answer", "text": strip(a)}} for q, a in items]}
@@ -1043,6 +1043,7 @@ Key facts:
 - Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; calculator disguise; decoy account; disappearing and view-once messages.
 - Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
+- Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/Ghostchat1/raazdar (AGPL-3.0). Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu.
 

@@ -3,7 +3,7 @@
   "productName": "Raazdar",
   "version": "7.5.0",
   "description": "Raazdar desktop: anonymous end-to-end encrypted messenger",
-  "author": "Hyperviz Labs <privacy@quietline.chat>",
+  "author": "Hyperviz Labs <privacy@raazdar.app>",
   "license": "AGPL-3.0-or-later",
   "main": "main.js",
   "scripts": {
@@ -73,7 +73,7 @@
         "deb"
       ],
       "category": "Network;InstantMessaging",
-      "maintainer": "Hyperviz Labs <privacy@quietline.chat>"
+      "maintainer": "Hyperviz Labs <privacy@raazdar.app>"
     },
     "publish": []
   },

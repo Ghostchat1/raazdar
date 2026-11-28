@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Turns on encrypted voice & video calls: installs a TURN relay (coturn) so callers never see each
 # other's IP address. Audio/video stay end-to-end encrypted (DTLS-SRTP); the relay only forwards
-# scrambled packets and keeps NO logs.  Usage:  bash setup-calls.sh quietline.chat
+# scrambled packets and keeps NO logs.  Usage:  bash setup-calls.sh raazdar.app
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 DOMAIN="${1:-}"; [ -n "$DOMAIN" ] || { echo "Usage: bash setup-calls.sh your-domain"; exit 1; }

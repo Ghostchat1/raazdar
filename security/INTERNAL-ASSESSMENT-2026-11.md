@@ -121,7 +121,7 @@ A compromised third-party GitHub Action could change our builds. **Plan:** pin e
 - Two test-tool corrections were made during the assessment: the client XSS check counted the app's own icons as injected elements (fixed to count only injected handlers), and the blocked-contact test initially skipped the confirmation dialog. Neither was an app defect.
 - Next internal assessment: after the next major release. Independent audit: planned.
 
-*Hyperviz Labs, 2nd Floor, BXX-3369, Ferozepur Road, Ludhiana, Punjab 141001 · privacy@quietline.chat*
+*Hyperviz Labs, 2nd Floor, BXX-3369, Ferozepur Road, Ludhiana, Punjab 141001 · privacy@raazdar.app*
 
 ## Engineering checklist review (added 27 November 2026)
 We also checked Raazdar against a widely shared list of about 110 engineering and security practices.

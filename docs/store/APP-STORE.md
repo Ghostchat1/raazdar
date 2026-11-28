@@ -20,7 +20,7 @@ Then tell Claude "Apple account ready" and the iOS build (Capacitor project + Gi
   Raazdar as a *private messenger* with "no phone number needed"; avoid "anonymous", "dark web",
   "untraceable" in the listing.
 - **User-generated content (1.2):** needs block, report and a way to act on reports. Done (block,
-  report to privacy@quietline.chat). Answer every report within 24 hours.
+  report to privacy@raazdar.app). Answer every report within 24 hours.
 - **Account deletion (5.1.1):** done, in the app.
 - **Encryption export question:** answer *Yes, it uses encryption*, and that it uses standard algorithms
   (AES, ECDH, ML-KEM) published by recognised standards bodies. Apple may ask for an export
