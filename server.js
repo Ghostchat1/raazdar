@@ -9,6 +9,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const VOPRF = require("./lib/voprf-core.js"); // blind Plus codes
 const https = require("https");
 const os = require("os");
 const { webcrypto, createHash } = crypto;
@@ -202,7 +203,7 @@ const LIMITS = {
 const TIERS = { 1: "plus", 2: "work" }, TIER_N = { plus: 1, work: 2 };
 let plans = null, licKey = null;
 function savePlans() {
-  const out = { v: 1, mac: plans.mac, jwk: plans.jwk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "" };
+  const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "" };
   try { fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify(out), { mode: 0o600 }); fs.renameSync(STATE_FILE + ".tmp", STATE_FILE); } catch {}
 }
 async function loadPlans() {
@@ -212,6 +213,7 @@ async function loadPlans() {
     plans = { v: 1, mac: crypto.randomBytes(32).toString("base64"), jwk: await subtle.exportKey("jwk", kp.privateKey), counter: 0, spent: [], revoked: [], issued: {}, redeemed: {}, notice: "" };
     savePlans();
   }
+  if (!plans.vk) { plans.vk = {}; for (const pl of Object.values(VOPRF.PLANS)) plans.vk[pl] = VOPRF.keygen((k) => crypto.randomBytes(k)); savePlans(); }
   plans.spentSet = new Set(plans.spent); plans.revokedSet = new Set(plans.revoked);
   licKey = await subtle.importKey("jwk", plans.jwk, CURVE, false, ["sign"]);
   const pubJwk = { kty: "EC", crv: plans.jwk.crv, x: plans.jwk.x, y: plans.jwk.y };
@@ -225,7 +227,7 @@ const VERSION = (() => { try { return (fs.readFileSync(path.join(PUBLIC_DIR, "ap
 const CB32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 function cb32(buf) { let bits = 0, val = 0, out = ""; for (const b of buf) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += CB32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits) out += CB32[(val << (5 - bits)) & 31]; return out; }
 function uncb32(s) {
-  s = String(s || "").toUpperCase().replace(/[^0-9A-Z]/g, ""); if (s.length === 27 && s.startsWith("RZD")) s = s.slice(3);
+  s = String(s || "").toUpperCase().replace(/[^0-9A-Z]/g, ""); if ((s.length === 27 && s.startsWith("RZD")) || (s.length === 45 && s.startsWith("RZP"))) s = s.slice(3);
   s = s.replace(/O/g, "0").replace(/[IL]/g, "1");
   let bits = 0, val = 0; const out = [];
   for (const ch of s) { const i = CB32.indexOf(ch); if (i < 0) return null; val = ((val << 5) | i) & 0xffff; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
@@ -247,6 +249,16 @@ function readVoucher(code) {
   const tier = TIERS[b[1]], months = b[2], seats = b.readUInt16BE(3), serial = b.readUInt32BE(5);
   if (b[0] !== 1 || !tier || months < 1 || months > 36 || (tier === "work" && (seats < 1 || seats > 5000))) return null;
   return { tier, months, seats, serial };
+}
+// Any code: a blind Plus code (bought on the website; unlinkable to the payment) or an owner-made code.
+// spent = what's remembered once used: a hash-free serial, or the blind token's random part (never an ID).
+function readCode(code) {
+  const raw = uncb32(code);
+  if (raw && raw.length === 26) {
+    const t = VOPRF.parse(new Uint8Array(raw)); if (!t || !plans.vk[t.plan] || !VOPRF.check(plans.vk[t.plan].k, t.plan, t.t, t.y)) return null;
+    return { tier: "plus", months: t.plan === "plus-12" ? 12 : 1, seats: 0, spent: "b:" + VOPRF.hex(t.t), blind: true };
+  }
+  const v = readVoucher(code); return v && { ...v, spent: v.tier + ":" + v.serial };
 }
 const passText = (p) => `rzpass1|${p.id}|${p.tier}|${p.exp}|${p.seats || 0}|${p.org || ""}`;
 const seatText = (c) => `rzseat1|${c.org}|${c.id}|${c.seat}|${c.cid}|${c.exp}`;
@@ -302,7 +314,7 @@ function rzp(method, pathName, body) {
 }
 function payPage(res, title, bodyHtml, code = 200) {
   res.writeHead(code, { "Content-Type": "text/html; charset=utf-8" });
-  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} | Raazdar</title><link rel="stylesheet" href="/admin/style.css"></head><body><main><header><b>Raazdar</b> <span>${title}</span></header><section class="card">${bodyHtml}</section></main></body></html>`);
+  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/icon.svg"><title>${title} | Raazdar</title><link rel="stylesheet" href="/admin/style.css"></head><body><main><header><b>Raazdar</b> <span>${title}</span></header><section class="card">${bodyHtml}</section></main></body></html>`);
 }
 setInterval(() => { const now = Date.now(); for (const [k, v] of payRefs) if (now - v.t > 86400e3) payRefs.delete(k); if (plans && plans.orders) { for (const [k, v] of Object.entries(plans.orders)) if (now - v.t > 7 * 864e5) delete plans.orders[k]; } }, 3600e3);
 // ---------- HTTP ----------
@@ -323,7 +335,7 @@ const SITE_PAGES = { "/": "index.html", "/features": "features.html", "/security
   "/privacy": "privacy.html", "/terms": "terms.html", "/contact": "contact.html", "/signin": "signin.html",
   "/about": "about.html", "/transparency": "transparency.html", "/changelog": "changelog.html", "/press": "press.html",
   "/hi": "hi-index.html", "/hi/faq": "hi-faq.html", "/hi/privacy": "hi-privacy.html", "/plus": "plus.html", "/pricing": "plus.html", "/work": "for-business.html",
-  "/whatsapp-alternative": "whatsapp-alternative.html", "/scam-check": "scam-check.html", "/for-business": "for-business.html" };
+  "/whatsapp-alternative": "whatsapp-alternative.html", "/scam-check": "scam-check.html", "/for-business": "for-business.html", "/whitepaper": "whitepaper.html" };
 // Operator details (company, grievance officer…) live in public/site/config.json and fill {{TOKENS}} in the pages.
 function siteConfig() { try { return JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, "site", "config.json"), "utf8")); } catch { return {}; } }
 function sendFile(res, file, code = 200) {
@@ -437,17 +449,33 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { codes, tier, months, seats });
       }
       if (op === "check") {
-        const v = readVoucher(body.code); if (!v) return sendJson(res, 200, { valid: false });
-        return sendJson(res, 200, { valid: true, ...v, used: plans.spentSet.has(v.tier + ":" + v.serial) });
+        const v = readCode(body.code); if (!v) return sendJson(res, 200, { valid: false });
+        const { spent, ...info } = v; return sendJson(res, 200, { valid: true, ...info, used: plans.spentSet.has(spent) });
       }
       if (op === "cancel") { // block an unused code (refund, leaked code)
-        const v = readVoucher(body.code); if (!v) return sendJson(res, 400, { error: "Not a valid code" });
-        plans.spentSet.add(v.tier + ":" + v.serial); savePlans(); return sendJson(res, 200, { ok: true });
+        const v = readCode(body.code); if (!v) return sendJson(res, 400, { error: "Not a valid code" });
+        plans.spentSet.add(v.spent); savePlans(); return sendJson(res, 200, { ok: true });
       }
       if (op === "notice") { plans.notice = String(body.text || "").replace(/[<>]/g, "").slice(0, 280); savePlans(); return sendJson(res, 200, { ok: true, notice: plans.notice }); }
       return sendJson(res, 404, { error: "unknown" });
     }
     if (req.method === "GET" && url.pathname === "/api/notice") { await plansReady; return sendJson(res, 200, { notice: plans.notice || "" }); }
+    if (req.method === "GET" && url.pathname === "/api/vkeys") { // public keys for blind codes (also published on /whitepaper)
+      await plansReady; const o = {};
+      for (const [pl, v] of Object.entries(plans.vk)) o[pl] = { K: v.K, fp: VOPRF.fingerprint(v.K) };
+      return sendJson(res, 200, o);
+    }
+    if (req.method === "POST" && url.pathname === "/api/issue") { // sign a blinded token for one paid order, once
+      await plansReady;
+      let body; try { body = await readBody(req, 2048); } catch { return sendJson(res, 400, { error: "bad request" }); }
+      const o = plans.orders && typeof body.ref === "string" && plans.orders[body.ref];
+      if (!o || !o.blind) return sendJson(res, 404, { error: "Unknown order" });
+      if (o.issued) return sendJson(res, 409, { error: "This order's code was already issued" });
+      if (typeof body.B !== "string" || !/^[0-9a-f]{98}$/.test(body.B)) return sendJson(res, 400, { error: "bad request" });
+      let ev; try { ev = VOPRF.evaluate(plans.vk[o.plan].k, body.B, (k) => crypto.randomBytes(k)); } catch { return sendJson(res, 400, { error: "bad request" }); }
+      o.issued = true; savePlans(); // from here on, nothing links this order to the code the buyer's browser makes
+      return sendJson(res, 200, ev);
+    }
     if (req.method === "GET" && url.pathname === "/buy") { // start a payment, or fall back to the configured link
       const plan = String(url.searchParams.get("plan") || ""), seats = Math.max(1, Math.min(500, Math.floor(+url.searchParams.get("seats") || 1)));
       if (!PRICE[plan]) return sendJson(res, 400, { error: "bad plan" });
@@ -476,10 +504,17 @@ const server = http.createServer(async (req, res) => {
         if (!info) { try { const l = await rzp("GET", "/payment_links/" + encodeURIComponent(lid)); info = { plan: l.notes.plan, seats: +l.notes.seats || 1 }; } catch {} }
         if (!info || !PRICE[info.plan]) return payPage(res, "Payment", `<p>Payment received, but we couldn't match it. Write to us with payment ID <code>${esc(pid.slice(0, 40))}</code>.</p>`, 500);
         const [tier, m] = info.plan.split("-");
-        o = plans.orders[ref] = { code: makeVoucher(tier, +m, tier === "work" ? info.seats : 0), plan: info.plan, seats: info.seats, t: Date.now() };
+        // Plus: a blind code made in the buyer's browser (we never see it). Work: an invoiced office code.
+        o = plans.orders[ref] = tier === "plus" ? { blind: true, issued: false, plan: info.plan, seats: 1, t: Date.now() }
+          : { code: makeVoucher(tier, +m, info.seats), plan: info.plan, seats: info.seats, t: Date.now() };
         plans.issued[`${tier}-${m}m`] = (plans.issued[`${tier}-${m}m`] || 0) + 1; bump(plans.paid = plans.paid || {}, info.plan); savePlans();
       }
       const work = o.plan.startsWith("work");
+      if (o.blind) return payPage(res, "Thank you", `<h1>Payment received ✓</h1>
+        <div id="issue" data-ref="${esc(ref)}" data-plan="${esc(o.plan)}"><p>Making your private Raazdar Plus code on this device…</p></div>
+        <noscript><p>Please turn on JavaScript: your code is made on your own device so that we never see it.</p></noscript>
+        <p class="muted">Your browser makes this code itself and our server only signs it blind, so we can't link it to your payment, even if we wanted to. <a href="/whitepaper#codes">How this works</a></p>
+        <script src="/rzvoprf.js"></script><script src="/pay.js"></script>`);
       return payPage(res, "Thank you", `<h1>Payment received ✓</h1><p>Your Raazdar ${work ? `Work code (${o.seats} seat${o.seats > 1 ? "s" : ""})` : "Plus code"}:</p>
         <p class="paycode">${o.code}</p>
         <p><b>Save it now</b> (screenshot or copy). Then open Raazdar → <b>You → Raazdar Plus</b>, paste the code and tap <b>Redeem</b>.</p>
@@ -650,9 +685,9 @@ wss.on("connection", (ws) => {
       await plansReady;
       const now = Date.now(), f = redeemFails.get(ws.uid) || { n: 0 };
       if (f.n >= 10) return ws.send(JSON.stringify({ t: "redeemed", error: "Too many wrong codes. Try again in an hour" }));
-      const v = readVoucher(m.code);
+      const v = readCode(m.code);
       if (!v) { f.n++; redeemFails.set(ws.uid, f); return ws.send(JSON.stringify({ t: "redeemed", error: "That code isn't valid. Check it and try again" })); }
-      const sk = v.tier + ":" + v.serial;
+      const sk = v.spent;
       if (plans.spentSet.has(sk)) return ws.send(JSON.stringify({ t: "redeemed", error: "This code has already been used" }));
       let orgPub;
       if (v.tier === "work") { orgPub = typeof m.org === "string" && unb64(m.org).length === RAW_LEN ? m.org : null; if (!orgPub) return ws.send(JSON.stringify({ t: "redeemed", error: "bad request" })); }

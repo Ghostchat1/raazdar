@@ -46,7 +46,7 @@ I = {  # line icons
 }
 def ic(n, cls="i"): return f'<svg class="{cls}" viewBox="0 0 24 24">{I[n]}</svg>'
 
-NAV = [("/features", "Features"), ("/security", "Security"), ("/plus", "Pricing"), ("/download", "Download"), ("/faq", "FAQ")]
+NAV = [("/features", "Features"), ("/security", "Security"), ("/for-business", "For firms"), ("/plus", "Pricing"), ("/download", "Download"), ("/faq", "FAQ")]
 
 HI_MAP = {"/": "/hi", "/faq": "/hi/faq", "/privacy": "/hi/privacy"}
 EN_MAP = {v: k for k, v in HI_MAP.items()}
@@ -141,7 +141,7 @@ FEATS = [
  ("atom", "Post-quantum encryption", "Hybrid ML-KEM-768 and P-384, so messages recorded today stay locked against tomorrow's quantum computers."),
  ("key", "A new key for every message", "A Signal-style double ratchet changes keys with each message. One leaked key unlocks nothing else."),
  ("timer", "Disappearing & view-once", "Messages that erase themselves on both phones, and photos that vanish after one look."),
- ("siren", "Panic button", "Hold the lock for two seconds, or type a duress passcode, and every trace is gone. Your contacts' copies too."),
+ ("siren", "Panic button", "Hold the lock for two seconds, or type a duress passcode, and everything on this phone is erased. Your contacts' Raazdar apps are asked to erase your chats too."),
  ("ghost", "Disguise & decoy", "Make it look like a working calculator, or open a harmless decoy account under pressure."),
  ("mic", "Calls, voice, photos & files", "Encrypted voice and video calls, group calls, voice notes, files up to 25&nbsp;MB (64&nbsp;MB with Plus), groups, replies and reactions. Photos are stripped of location data."),
  ("shield", "Scam shield", "Fake invitation apps and disguised files are blocked, and “Is this safe?” spots India's common scam messages and links. It all runs on your phone."),
@@ -174,13 +174,13 @@ FAQ = [
  ("What is Raazdar?", "<p>Raazdar is a free, private messenger from India that works <b>without a phone number, email or name</b>. Messages, files and calls are end-to-end encrypted with post-quantum cryptography, and the server can't see who sent a message (sealed sender). It runs on iPhone, Android, Windows, Mac and Linux, and is built for India's DPDP Act, 2023. <i>Raazdar</i> means “keeper of secrets”.</p>"),
  ("Is Raazdar a good WhatsApp alternative?", "<p>Yes, if privacy matters to you. Like WhatsApp it has chats, groups, voice notes, files and voice and video calls. Unlike WhatsApp it needs no phone number, has no ads or Meta AI, and can't see who talks to whom. <a href=\"/whatsapp-alternative\">See the full comparison</a>.</p>"),
  ("Is Raazdar free?", "Yes. Messaging, calls, encryption and every safety feature are free, forever. <a href=\"/plus\">Raazdar Plus</a> adds bigger files and groups and a few extras; <b>Raazdar Work</b> adds an admin console for offices."),
- ("Does paying link my identity to my account?", "No. You buy a code, then type it into the app. Our server only remembers that the code was used, never who paid or which ID used it. Your plan is a signed pass stored inside your encrypted app."),
+ ("Does paying link my identity to my account?", "<p>No. After you pay for Plus, your own browser makes a secret code and our server signs it blind, without ever seeing it. When you redeem the code, the server can tell it's genuine but not which payment it came from. Your plan is then a signed pass stored inside your encrypted app. <a href=\"/whitepaper#codes\">How blind codes work</a>.</p>"),
  ("Do I really not need a phone number?", "<p>Yes. Raazdar never asks for a phone number, email, name or contacts. When you sign up, your phone creates a random ID and a set of encryption keys. That ID is all anyone, including us, ever sees.</p>"),
  ("Can Raazdar read my messages?", "<p>No. Messages are encrypted on your phone and can only be decrypted on the recipient's phone. Our server only ever holds sealed envelopes it cannot open, and it deletes them once they're delivered (or after 7 days).</p>"),
  ("What happens if I forget my passcode?", "<p>Nobody can recover it, not even us. That's the price of real privacy. Keep an <b>encrypted backup</b> (You → Encrypted backup) somewhere safe; you can restore it with your passcode on any device.</p>"),
  ("How is this different from other private messengers?", "<p>Most messengers still tie your account to a phone number, and some now offer number-free sign-up only as a paid or beta option. Raazdar has never needed one, and it's free. It also hides the sender from the server (sealed sender), uses post-quantum encryption, works over Tor, and adds protection for people at risk: a panic wipe, duress passcode, auto-erase, calculator disguise and a decoy account.</p>"),
  ("Does it work on iPhone and Android?", "<p>Yes. On iPhone, open Raazdar in Safari and add it to your Home Screen. On Android, install the app or use the browser. It also works on any computer. See <a href=\"/download\">Download</a>.</p>"),
- ("What does the panic button do?", "<p>Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from the device instantly, and can tell your contacts' apps to erase your conversations too. It cannot be undone.</p>"),
+ ("What does the panic button do?", "<p>Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from this device instantly. It cannot be undone.</p><p>If <b>Remote erase</b> is on, Raazdar also sends your contacts' Raazdar apps an encrypted instruction to delete your conversations. Their app carries it out the next time it is online. No app can undo a screenshot, a photo of the screen or a file someone already saved outside Raazdar, so for very sensitive chats also use disappearing messages and view-once photos.</p>"),
  ("Who can see that I use Raazdar?", "<p>On the normal web address, your internet provider can see you connect to raazdar.app (not what you send). For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. See <a href=\"/security\">Security</a>.</p>"),
  ("Is Raazdar legal to use in India?", "<p>Yes. Private, encrypted communication is lawful. Using Raazdar for anything illegal is not, and is prohibited by our <a href=\"/terms\">Terms</a>. We follow the Digital Personal Data Protection Act, 2023 and the IT Act, 2000.</p>"),
  ("How do you make money without selling data?", "<p>From optional paid plans, never from your data. <b>Raazdar Plus</b> (₹79 a month or ₹699 a year) adds bigger files, group calls, scheduled messages, folders and more. <b>Raazdar Work</b> (₹249 per colleague a month) gives offices an admin console. Firms can also license a self-hosted server. The free app has no ads, ever. <a href=\"/plus\">See pricing</a>.</p>"),
@@ -193,7 +193,7 @@ FAQ = [
  ("How big a file can I send?", "<p>Up to 25&nbsp;MB on the free plan and 64&nbsp;MB with Plus, including videos. Files over 1&nbsp;MB are encrypted on your phone and parked on our server, which can't open them, until your contact downloads them. They are deleted after 7 days.</p>"),
  ("Is there a desktop app?", "<p>Yes, for Windows, Mac and Linux. It blocks screenshots of its window and only ever opens Raazdar. You can also simply use Raazdar in any modern browser.</p>"),
  ("Has Raazdar been independently audited?", "<p>Not yet. Our code is public and goes through regular internal security testing (OWASP and VAPT), and we publish the results. An independent audit by an outside firm is planned, and we will publish its report in full.</p>"),
- ("How do I delete my account?", "<p>Open Raazdar → You → Privacy &amp; your data → <b>Withdraw consent &amp; erase account</b>. Your keys and chats are wiped from the device, your ID is removed from our server, and your contacts' copies can be erased as well.</p>"),
+ ("How do I delete my account?", "<p>Open Raazdar → You → Privacy &amp; your data → <b>Withdraw consent &amp; erase account</b>. Your keys and chats are wiped from the device, your ID is removed from our server, and your contacts' Raazdar apps can be asked to erase your chats as well.</p>"),
  ("How does the scam checker work?", "<p>Long-press any message and tap <b>Is this safe?</b>, or paste a suspicious SMS or link in You → Check a message or link. Raazdar looks for the signs of common Indian scams (fake KYC updates, electricity-cut threats, “digital arrest”, parcel and lottery scams, task jobs, OTP and UPI-PIN tricks, fake bank links and disguised APK files) and explains what it found. Obvious scams are flagged automatically. The check runs on your phone; nothing is sent anywhere. <a href=\"/scam-check\">Learn more</a>.</p>"),
  ("What is Raazdar Work?", "<p>Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats. <a href=\"/for-business\">See Raazdar Work</a>.</p>"),
  ("Can clients message me without setting up an account?", "<p>Yes. With Plus or Work, share your <b>guest link</b>. Your client taps it, types their name and can message you straight away, with no passcode or phone number. Guest accounts erase themselves after 30 days without use.</p>"),
@@ -208,13 +208,24 @@ home = f'''
       <span class="eyebrow"><i></i>Post-quantum · Sealed sender · No phone number</span>
       <h1>Your secrets<br><span class="gold-text">stay yours.</span></h1>
       <p class="lead">Raazdar is a private messenger made in India that needs no phone number, no email and no name. Every message and call is end-to-end encrypted, and even our own server can't see who sent it.</p>
-      <div class="cta-row"><a class="btn gold" href="/signin" data-open>Get started, it's free {ic("arrow")}</a><a class="btn ghost" href="#how">How it works</a></div>
+      <div class="cta-row"><a class="btn gold" href="/download" data-dl>Download the app {ic("save")}</a><a class="btn ghost" href="/signin" data-open>Open in browser {ic("arrow")}</a></div>
+      <p class="small muted hero-firm">Running a law firm, CA practice or clinic? <a href="/for-business">See Raazdar Work {ic("arrow")}</a></p>
       <div class="trust"><span>{ic("check")}No phone or email</span><span>{ic("check")}No ads or trackers</span><span>{ic("check")}iPhone, Android &amp; desktop</span></div>
     </div>
     <div class="phones">
       <div class="phone p1"><img src="/site/img/shot-chat.webp" alt="A Raazdar conversation with a reply, a reaction, a PDF and a voice note" /></div>
       <div class="phone p2"><img src="/site/img/shot-list.webp" alt="The Raazdar chat list" /></div>
     </div>
+  </div>
+</section>
+
+<section class="tstrip" aria-label="Why you can trust Raazdar">
+  <div class="wrap">
+    <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">{ic("code")}<span><b>Open source</b>Read every line on GitHub</span></a>
+    <a href="/security#tested">{ic("shield")}<span><b>Attack-tested</b>23 interception attacks blocked</span></a>
+    <a href="/whitepaper">{ic("atom")}<span><b>Published protocol</b>How the encryption works</span></a>
+    <a href="/transparency">{ic("eye")}<span><b>Transparency report</b>What we hold, what we've been asked</span></a>
+    <a href="/privacy">{ic("lock")}<span><b>DPDP Act, 2023</b>Grievance officer in India</span></a>
   </div>
 </section>
 
@@ -319,7 +330,7 @@ features = f'''
 {split("Identity", "Your identity is a random ID. Nothing more.", "No phone number, no email, no contact upload. Share your QR code or invite link only with people you choose.",
  ["16-character random ID made on your device", "A unique pattern avatar instead of a photo", "Safety numbers to verify a contact in person", "Nickname optional, seen only inside encrypted messages"], "shot-you.webp", "Raazdar profile page with an anonymous ID", True)}
 {split("Protection", "Built for the moment things go wrong.", "Designed with journalists, lawyers and anyone under pressure in mind.",
- ["Panic: hold the lock two seconds to erase everything", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase of your chats from contacts' phones", "Calculator disguise and a believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
+ ["Panic: hold the lock two seconds to erase everything", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase: asks contacts' apps to delete your chats", "Calculator disguise and a believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
 </div></section>
 <section class="s alt"><div class="wrap">
 <div class="s-head rv"><span class="eyebrow">And more</span><h2>The details that matter</h2></div>
@@ -353,7 +364,7 @@ security = f'''
  ("eye", "Traffic padding & cover noise", "Messages are padded to fixed sizes and your app sends random dummy traffic, so activity is hard to infer."),
  ("shield", "Signed, rotating prekeys", "Prekeys are signed by your identity key and rotate daily, so a server can't swap in its own keys unnoticed. Compare safety numbers to be sure."),
  ("onion", "Tor onion service", "Connect through Tor and no one, not your ISP and not us, learns your IP address."),
- ("code", "Tested & public", "Our code is public on GitHub. Our November 2026 internal security assessment (OWASP and VAPT) is published in full on the Transparency page. An independent audit is planned."),
+ ("code", "Tested & public", "Our code is public on GitHub, and our <a href=\"/whitepaper\">protocol is published</a>. Our November 2026 internal security assessment (OWASP and VAPT) is on the Transparency page. An independent audit is planned."),
 ], "g3")}
 </div></section>
 <section class="s alt"><div class="wrap">
@@ -366,6 +377,32 @@ security = f'''
 <tr><td>Your IP address</td><td class="us">Briefly, to keep the connection open. Hidden entirely over Tor</td><td>Not logged</td></tr>
 </tbody></table></div>
 </div></section>
+
+<section class="s alt" id="threats"><div class="wrap">
+<div class="s-head rv"><span class="eyebrow">Threat model</span><h2>What Raazdar protects against, and what it can't.</h2><p>Plain answers to "what if…", including the cases where no app can help.</p></div>
+<div class="tbl-wrap rv"><table class="cmp tm"><thead><tr><th>If this happens…</th><th>Protected?</th><th>Why</th></tr></thead><tbody>
+<tr><td>Our server is seized, hacked or ordered to hand over data</td><td class="yes">Yes, for content and senders</td><td>It holds no message history, can't read envelopes and doesn't know who sent them. It does see which IDs are online, which ID a message is for, sizes in fixed steps, and times.</td></tr>
+<tr><td>Whoever runs the server turns hostile: swaps keys, changes or replays messages, pretends to be your contact</td><td class="yes">Yes, in the apps</td><td>Keys are checked against the ID itself and signed, and messages are authenticated. We test this with <a href="#tested">23 attacks</a>. In the web and desktop versions, a hostile server could change the app's code itself.</td></tr>
+<tr><td>Your internet provider or Wi-Fi owner watches your traffic</td><td class="yes">Yes</td><td>Everything is encrypted. They can see that you connect to Raazdar, unless you use the Tor address.</td></tr>
+<tr><td>Someone sends you a doctored invite link or QR code, putting themselves in the middle</td><td class="part">If you check</td><td>Messages flow, but your safety number and call pictures won't match your contact's. Compare them once, in person or on a video call.</td></tr>
+<tr><td>Your phone is stolen while locked</td><td class="part">With a strong passcode</td><td>Everything is encrypted with your passcode (PBKDF2, 600,000 rounds, AES-256). A short passcode can be guessed offline; use a few random words.</td></tr>
+<tr><td>You're forced to unlock the app</td><td class="part">Partly</td><td>A duress passcode silently erases everything, and a decoy account can show an empty app. Whether that helps depends on the situation.</td></tr>
+<tr><td>A powerful future quantum computer and traffic recorded today</td><td class="yes">Yes, for message content</td><td>Every key exchange also uses ML-KEM-768 (NIST FIPS 203). Identity signatures are not yet post-quantum; they matter only at the moment of a conversation, not for recorded traffic.</td></tr>
+<tr><td>Your payment for Plus is linked to your ID</td><td class="yes">Yes</td><td>Plus codes are signed blind: our server never sees the code it signs, so it can't connect a payment to the ID that redeems it. <a href="/whitepaper#codes">How</a></td></tr>
+<tr><td>Spyware is installed on your phone</td><td class="no">No</td><td>Spyware sees what you see. Keep your phone updated, don't install apps sent in chats, and use Raazdar's device check.</td></tr>
+<tr><td>The other person screenshots or photographs your messages</td><td class="no">No</td><td>The Android app blocks screenshots, but nothing stops a second camera. Use view-once photos and disappearing messages.</td></tr>
+</tbody></table></div>
+</div></section>
+<section class="s" id="tested"><div class="wrap prose">
+<h2>How we test it</h2>
+<p>Every change runs three public test suites on GitHub:</p>
+<ul>
+<li><b>Hostile server and network (23 attacks).</b> We put a relay we control between two phones and play an agency that runs the server: it serves fake keys, swaps keys mid-chat, strips the post-quantum key, records all traffic, flips bits, replays messages, impersonates a contact and relays a whole chat and call. Every attack is refused, unreadable, or exposed by the safety number and call pictures. <a href="https://github.com/Ghostchat1/raazdar/blob/main/security/mitm_agency_result.txt" rel="noopener">Latest results</a>.</li>
+<li><b>The server, from outside (32 attacks):</b> forged sign-ups and logins, overload, oversized and malformed data, payments and admin access.</li>
+<li><b>A malicious user (11 attacks):</b> booby-trapped messages, fake group admins, disguised APK files and more.</li>
+</ul>
+<p>These are our own tests, not an independent audit. An independent audit is planned, and its report will be published.</p>
+</div></section>
 <section class="s"><div class="wrap prose" style="padding-bottom:0">
 <h2>Honest limits</h2>
 <p>No tool makes you invisible on its own. Raazdar can't protect you if:</p>
@@ -374,13 +411,120 @@ security = f'''
 <li><b>Someone knows your passcode.</b> Use a few random words, and set a duress passcode for emergencies.</li>
 <li><b>The other person shares your messages.</b> They can photograph their screen. Use disappearing messages and view-once photos.</li>
 <li><b>You use the normal web address and need to hide your IP.</b> The fast address shows your IP to our hosting provider. For full anonymity use the <a href="/download#tor">Tor address</a>.</li>
-<li><b>You use the web version.</b> The web app is downloaded from our server each time; the Android app bundles its code instead. High-risk users should prefer the app.</li>
+<li><b>You use the web or desktop version.</b> These load Raazdar's code from our server each time, so whoever controlled the server could change it. The Android app (and the iPhone app, coming to the App Store) carries its code inside. High-risk users should use the phone app.</li>
 </ul>
 <p>Found a vulnerability? Please tell us privately at <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>. We respond to every report.</p>
 </div></section>
 <section class="final"><div class="wrap"><h2>Privacy you can verify.</h2><p>Compare safety numbers with a contact and see it for yourself.</p><a class="btn gold" href="/signin" data-open>Open Raazdar {ic("arrow")}</a></div></section>
 '''.replace(' style="padding-bottom:0"', "")
 write("security.html", page("/security", "How Raazdar Encryption Works: Post-Quantum, Sealed Sender", "Post-quantum ML-KEM-768 encryption, double ratchet, sealed sender, a memory-only server and Tor. How Raazdar protects you, and its honest limits.", security, "/security", crumb="Security", prio=0.8))
+
+whitepaper = """
+<section class="phead"><div class="wrap"><span class="eyebrow">Protocol</span><h1>The Raazdar protocol<br><span class="gold-text">in full</span></h1><p>Exactly how Raazdar encrypts, delivers and verifies, for security reviewers, auditors and the curious. Version 1, 29 November 2026.</p></div></section>
+<section class="s"><div class="wrap prose wp">
+<p>This document describes what the code on <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">GitHub</a> does. If the two ever disagree, the code is right and this page is a bug: please <a href="mailto:{{EMAIL}}">tell us</a>. Plain-language summaries are on the <a href="/security">Security page</a>.</p>
+<h2>Contents</h2>
+<ol class="toc"><li><a href="#goals">Goals</a></li><li><a href="#ids">Identity and IDs</a></li><li><a href="#prekeys">Prekeys</a></li><li><a href="#session">Starting a conversation</a></li><li><a href="#ratchet">Double ratchet</a></li><li><a href="#sealed">Sealed sender envelope</a></li><li><a href="#transport">Delivery</a></li><li><a href="#files">Files</a></li><li><a href="#calls">Calls</a></li><li><a href="#verify">Safety numbers and call codes</a></li><li><a href="#device">On the device</a></li><li><a href="#server">The server</a></li><li><a href="#codes">Blind Plus codes</a></li><li><a href="#limits">Known limitations</a></li></ol>
+
+<h2 id="goals">1. Goals</h2>
+<p>Only the people in a conversation can read it. The server learns as little as possible: not who you are, not what you say, and not who is talking to whom. A server that turns hostile can stop delivering messages but cannot read them, forge them, or silently put itself in the middle. All primitives are standard and run through the browser's WebCrypto, except ML-KEM-768 and the blind-code curve maths, which use audited open-source libraries bundled with the app.</p>
+
+<h2 id="ids">2. Identity and IDs</h2>
+<ul>
+<li>Each account has an <b>identity signing key</b> (ECDSA P-384) and an <b>identity Diffie-Hellman key</b> (ECDH P-384), made on the device.</li>
+<li>The <b>Raazdar ID</b> is derived from the signing key: the first 10 bytes of SHA-384(signing public key), written as 16 base32 characters (about 79 bits). Nobody, including the server, can give you a different key for an ID without the mismatch being detected.</li>
+<li>The identity DH key is signed by the signing key. Clients reject a key bundle whose ID, signature or prekey signature does not check out.</li>
+<li>Sign-up requires a small proof of work (SHA-256 with 18 leading zero bits over the public key) to make bulk account creation expensive.</li>
+</ul>
+
+<h2 id="prekeys">3. Prekeys</h2>
+<p>Each device publishes a <b>signed prekey</b>: an ECDH P-384 key together with an <b>ML-KEM-768</b> (NIST FIPS 203) encapsulation key, both signed with the identity key over <code>id ‖ ecdh_pub ‖ kem_pub</code>. It rotates every 24 hours; old prekey private keys are destroyed after 9 days. There are no one-time prekeys; the sender's fresh ephemeral key and the ratchet provide per-session freshness.</p>
+
+<h2 id="session">4. Starting a conversation</h2>
+<p>To start a session with Bob, Alice fetches and verifies his key bundle, then computes:</p>
+<pre>e        = fresh ECDH P-384 key pair (Alice)
+dh1      = ECDH(e, Bob.prekey)
+dh2      = ECDH(Alice.identity_dh, Bob.prekey)
+(ct, ss) = ML-KEM-768.Encaps(Bob.prekey_kem)
+SK       = HKDF-SHA-384(ikm = dh1 ‖ dh2 ‖ ss, salt = e_pub, info = "gc4-x3dh", 32 bytes)</pre>
+<p>An attacker must break both P-384 and ML-KEM-768 to recover SK. Because dh2 uses Alice's identity key, only the real Alice can produce a session Bob accepts as hers. The handshake values ride along with Alice's messages until Bob replies.</p>
+
+<h2 id="ratchet">5. Double ratchet</h2>
+<p>Sessions follow the Signal double ratchet:</p>
+<ul>
+<li>Root key step: <code>HKDF-SHA-384(dh_output, salt = root_key, info = "gc4-ratchet")</code> → new root key and chain key.</li>
+<li>Chain step: message key = HMAC-SHA-384(chain, 0x01)[0..32], next chain = HMAC-SHA-384(chain, 0x02)[0..32].</li>
+<li>Each message is AES-256-GCM encrypted with its own message key; the additional data binds the sender ID, recipient ID and the ratchet header.</li>
+<li>A new ECDH P-384 ratchet key is used on every turn of the conversation, giving forward secrecy and recovery after a compromise. Up to 300 skipped message keys are kept for out-of-order delivery; at most 3 sessions per contact.</li>
+<li>A message that fails to decrypt is dropped silently. It never resets the session, so forged or replayed messages can't disrupt a chat.</li>
+</ul>
+
+<h2 id="sealed">6. Sealed sender envelope</h2>
+<p>Every ratchet message is wrapped again so the server cannot see the sender:</p>
+<pre>e'        = fresh ECDH P-384 key pair
+dh1'      = ECDH(e', Bob.prekey)
+(ct', ss') = ML-KEM-768.Encaps(Bob.prekey_kem)
+outer_key = HKDF-SHA-384(dh1' ‖ ss', salt = e'_pub, info = "gc3-outer")
+envelope  = AES-256-GCM(outer_key, pad({ from: Alice.id, ratchet message }), aad = e'_pub ‖ ct')</pre>
+<p>The server sees only the recipient ID and the envelope. The sender's ID is inside, and is authenticated by the ratchet session (section 4), not by trust in the envelope: a forged "from" fails to decrypt. Plaintexts are padded to fixed sizes (1, 4, 16 and 64 KB, then larger steps), so short and long messages look the same.</p>
+
+<h2 id="transport">7. Delivery</h2>
+<ul>
+<li>Each device keeps two WebSocket connections. The <b>inbox</b> socket proves it owns an ID by signing a random server challenge (<code>"gc2-auth:" ‖ nonce</code>) and receives envelopes for that ID. The <b>drop</b> socket sends envelopes and never identifies itself.</li>
+<li>The app also sends random <b>cover traffic</b> (sealed envelopes to itself, discarded on arrival) so real activity is harder to see.</li>
+<li>Messages are deleted from the server once the recipient acknowledges them, or after 7 days if never delivered.</li>
+</ul>
+
+<h2 id="files">8. Files</h2>
+<p>Files over 1 MB are encrypted on the device with a fresh random AES-256-GCM key. The ciphertext is uploaded to the server; the key and a hash travel only inside the end-to-end encrypted message. Uploaded files are deleted after 7 days or after their downloads run out. Photos are re-encoded to remove location and camera data before sending.</p>
+
+<h2 id="calls">9. Calls</h2>
+<p>Calls use WebRTC with DTLS-SRTP, so audio and video are encrypted between the two devices. The call set-up messages, including both DTLS certificate fingerprints, travel inside end-to-end encrypted Raazdar messages, so the server cannot substitute its own. Every call is forced through our relay (TURN, relay-only), so neither person learns the other's IP address; the relay forwards encrypted packets it cannot decrypt and keeps no logs. Calls are not offered over Tor.</p>
+
+<h2 id="verify">10. Safety numbers and call codes</h2>
+<ul>
+<li><b>Safety number:</b> SHA-384 of the two signing public keys, sorted and joined, shown as 12 groups of 5 digits. Both people see the same number only if each holds the other's real key. Marking a contact verified pins their key.</li>
+<li><b>Call code:</b> SHA-256 of <code>"raazdar-call|"</code> and the two DTLS fingerprints of that call, sorted, shown as 4 pictures from a set of 64. If someone relays the call in the middle, each side sees different pictures.</li>
+</ul>
+
+<h2 id="device">11. On the device</h2>
+<ul>
+<li>All app data (keys, contacts, chats, settings) is stored encrypted with AES-256-GCM under a key derived from your passcode with PBKDF2-SHA-384, 600,000 iterations. In browsers without WebCrypto (some Tor browsers), PBKDF2-SHA-256 is used with iterations tuned to about 3 seconds on that device.</li>
+<li>Encrypted backups use the same scheme with a passcode you choose. We hold no copy and cannot recover a lost passcode.</li>
+<li><b>Panic, duress passcode and auto-erase</b> delete the local keys and data. With remote erase on, the app also sends each contact an end-to-end encrypted instruction to delete your conversation; their app carries it out when it next connects. This depends on their app and cannot undo screenshots or copies saved outside Raazdar.</li>
+</ul>
+
+<h2 id="server">12. The server</h2>
+<p>The relay keeps users' public keys, queued envelopes and uploaded encrypted files in memory only. It writes no logs of requests, IDs or IP addresses. On disk it keeps only what billing needs, none of it linked to an ID: the serial numbers of used office codes, the random part of used Plus codes, random certificate numbers of removed Work seats, and 7-day payment references. The server signs <b>plan passes</b> (ECDSA P-384) that the app shows to unlock Plus limits; Work seats are certificates signed by the firm's own organisation key, which the server never holds.</p>
+
+<h2 id="codes">13. Blind Plus codes</h2>
+<p>Paying for Plus must not tell us who you are in Raazdar. Plus codes therefore use a <b>verifiable oblivious pseudorandom function</b> (VOPRF) on P-384, the idea behind Privacy Pass:</p>
+<pre>Server key per plan:  k (secret),  K = k·G (published)
+Buyer's browser:      t = 12 random bytes,  r = random scalar
+                      B = r·H(plan, t)               H = hash-to-curve (RFC 9380, P-384)
+Server (paid order):  Z = k·B,  plus a DLEQ proof that log_G(K) = log_B(Z)
+Browser:              checks the proof,  N = r⁻¹·Z = k·H(plan, t)
+                      y = SHA-384("RZD-OPRF-v1|plan|" ‖ t ‖ N)[0..12]
+Code:                 RZP- ‖ base32(version ‖ plan ‖ t ‖ y)</pre>
+<ul>
+<li>The server only ever sees B, which is unrelated to t, so when the code is later redeemed it cannot tell which payment it came from, even if it kept every record.</li>
+<li>The DLEQ proof (Chaum-Pedersen, Fiat-Shamir with SHA-384) shows the server used its one published key, so it can't use a different key per buyer to recognise them later. Current key fingerprints: <code>/api/vkeys</code>.</li>
+<li>Each plan has its own key, so a 1-month payment can't be turned into a 12-month code. Each order can be signed only once, and each code redeemed only once (the server keeps t, never the ID).</li>
+<li>Work codes are invoiced to a firm and are ordinary signed codes: a Work purchase is linked to the firm and to the admin who redeems it, never to the colleagues they add.</li>
+</ul>
+
+<h2 id="limits">14. Known limitations</h2>
+<ul>
+<li><b>No independent audit yet.</b> Our own tests (32 server, 11 user and 23 hostile-server attacks) run on every change; an external audit is planned and will be published.</li>
+<li><b>Code delivery on the web and desktop.</b> The web app is loaded from our server, and the desktop apps currently load it too; a hostile server could change that code. The Android app (and the upcoming iPhone app) carries its code inside.</li>
+<li><b>Metadata the server still sees:</b> which IDs are online, the recipient of each envelope, approximate sizes and timing, and IP addresses unless you use Tor (not logged).</li>
+<li><b>Identity signatures are not post-quantum.</b> Key exchange is hybrid post-quantum; signatures (ECDSA P-384) are classical.</li>
+<li><b>No one-time prekeys.</b> Session start relies on the sender's fresh ephemeral key and the identity DH. A replayed message fails to decrypt and is dropped (this is in our tests).</li>
+</ul>
+<p>Found a problem? Write to <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> (see also <a href="/.well-known/security.txt">security.txt</a>). We answer every report.</p>
+</div></section>
+"""
+write("whitepaper.html", page("/whitepaper", "Raazdar Protocol Whitepaper: Encryption & Blind Codes", "The Raazdar protocol in full: P-384 and ML-KEM-768 hybrid key exchange, double ratchet, sealed sender, relay-only calls, safety numbers and blind Plus codes.", whitepaper, "/security", crumb="Protocol whitepaper", prio=0.6))
 
 # ------------------------------------------------------------------ DOWNLOAD
 download = f'''
@@ -390,7 +534,7 @@ download = f'''
   <div class="card rv"><div class="ico">{ic("apple")}</div><h3>iPhone &amp; iPad</h3><p>Install Raazdar to your Home Screen straight from Safari. It opens full-screen like any app.</p>
     <ol><li>Open <b>raazdar.app</b> in <b>Safari</b> and tap <b>Open Raazdar</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>
     <a class="btn gold" href="/signin" data-open>Open in Safari {ic("arrow")}</a></div>
-  <div class="card rv"><div class="ico">{ic("android")}</div><h3>Android</h3><p>Install the app directly. Its code is bundled inside, it blocks screenshots, and it can work over Bluetooth without internet.</p>
+  <div class="card rv" id="android"><div class="ico">{ic("android")}</div><h3>Android</h3><p>Install the app directly. Its code is bundled inside, it blocks screenshots, and it can work over Bluetooth without internet.</p>
     <ol><li>Tap <b>Download APK</b> below.</li><li>Open the file. If asked, allow <b>Install unknown apps</b> for your browser.</li><li>Open Raazdar and create your ID.</li></ol>
     <a class="btn gold" href="https://github.com/Ghostchat1/raazdar/releases/latest/download/Raazdar.apk" rel="noopener">Download APK {ic("save")}</a>
     <p class="small muted">Installed a test version before 27 Nov 2026? Uninstall it once (after saving a backup). Official releases are signed with our permanent key, so future updates install over each other.</p></div>
@@ -424,7 +568,7 @@ PRICE_FAQ = [
     ("What's the difference between monthly and yearly?", "<p>Same features. Yearly costs less: Plus is ₹699 a year instead of ₹948 (12 × ₹79), and Work is ₹2,399 per colleague a year instead of ₹2,988. Neither renews automatically.</p>"),
     ("Will I be charged again automatically?", "<p>No. Raazdar never auto-renews. You buy a code for 1 month or 1 year; when it ends you go back to Free unless you buy another code.</p>"),
     ("Do you see my messages if I pay?", "<p>No. Plus and Work use exactly the same encryption as Free. Even a Work admin can't read colleagues' chats.</p>"),
-    ("Is paying linked to my Raazdar account?", "<p>No. You get a code like <code>RZD-XXXX-…</code> and type it into the app. Our server only remembers that the code was used, never by which ID.</p>"),
+    ("Is paying linked to my Raazdar account?", "<p>No, and not just by promise. After you pay for Plus, your own browser makes a secret code and our server signs it <b>blind</b>: it never sees the code it signs. When you redeem it, the server can check the code is genuine but has no way to tell which payment it came from. <a href=\"/whitepaper#codes\">The details</a>.</p><p>Work is different: it's invoiced to the firm, so a Work code is linked to the firm and to the admin who redeems it, never to the colleagues they add.</p>"),
     ("What happens when my plan ends?", "<p>You go back to Free. Nothing is deleted; Plus-only actions simply ask you to renew.</p>"),
     ("Can my company see who I talk to on Work?", "<p>No. A Work admin sees the colleague directory (names and IDs), who joined, and the office rules. Never chats, outside contacts or call history.</p>"),
     ("Can I add more colleagues later?", "<p>Yes. Buy a Work code for the extra colleagues, or write to us and we'll add them to your plan. Removing a colleague frees their seat at once.</p>"),
@@ -444,9 +588,9 @@ pricing = f"""
 </div>
 <p class="center muted small">Prices before GST · no auto-renewal · 7-day refund on unused codes</p>
 <div class="grid g3 how">
-  <div class="card rv"><div class="ico">{ic("mail")}</div><h3>1 · Pay</h3><p>Pay by UPI or card. You get a code like <code>RZD-XXXX-…</code>. For Work, choose how many colleagues.</p></div>
+  <div class="card rv"><div class="ico">{ic("mail")}</div><h3>1 · Pay</h3><p>Pay by UPI or card. Your browser then makes your private code (<code>RZP-…</code>) on the spot. For Work, choose how many colleagues and you get an office code (<code>RZD-…</code>).</p></div>
   <div class="card rv"><div class="ico">{ic("key")}</div><h3>2 · Redeem</h3><p>In Raazdar open <b>You → Raazdar Plus</b>, type the code and tap <b>Redeem</b>. That's it.</p></div>
-  <div class="card rv"><div class="ico">{ic("shield")}</div><h3>3 · Stay anonymous</h3><p>The code isn't linked to your payment inside Raazdar. Our server only remembers that the code was used, never by whom.</p></div>
+  <div class="card rv"><div class="ico">{ic("shield")}</div><h3>3 · Stay anonymous</h3><p>Your Plus code is made on your own device and our server signs it blind, so it can't link the code to your payment, even if it wanted to. <a href="/whitepaper#codes">How</a></p></div>
 </div>
 <div class="s-head rv"><span class="eyebrow">FAQ</span><h2>Pricing questions</h2></div>
 {faq_html(PRICE_FAQ)}
@@ -474,7 +618,7 @@ DATA_ROWS = [
  ("Transfer package (only when you move to a new device)", "To carry your passcode-locked account to your new device. Encrypted a second time with a key we never receive", "Our server (memory only)", "Deleted when collected, or after 10 minutes"),
  ("Plus or Work pass (only if you buy a plan)", "To give you the plan you paid for. The pass names your anonymous ID, the plan and its end date, and is signed by our server", "<b>Your device</b>, encrypted; shown to our server when you connect", "Until it expires or you erase the app"),
  ("Used voucher numbers", "To stop a code being used twice", "Our server, on disk. <b>Not linked to any ID or payment</b>", "For as long as codes of that series are valid"),
- ("Payment details (only if you buy a code)", "To take payment and, for businesses, issue a GST invoice", "Our payment provider (e.g. Razorpay/UPI) and our accounts. <b>Never linked to your Raazdar ID</b>", "As required by tax law (usually 8 years)"),
+ ("Payment details (only if you buy a code)", "To take payment and, for businesses, issue a GST invoice", "Our payment provider (e.g. Razorpay/UPI) and our accounts. <b>Plus codes are signed blind, so they can't be linked to your Raazdar ID.</b> A Work code is linked to the firm's invoice and to the admin who redeems it, never to colleagues", "As required by tax law (usually 8 years)"),
  ("Organisation membership (Work only)", "To run your organisation: directory of colleagues' names and IDs, office rules, seat certificates", "Your organisation admin's and colleagues' devices, end-to-end encrypted. Our server checks seat certificates in memory only and stores removed seats as random numbers", "Until you leave or are removed"),
  ("Guest account (only if you join from a guest link)", "To let you message the person who invited you without choosing a passcode", "<b>Only your device</b>. Its passcode is generated and kept on your device", "Erased after 30 days without use, or when you erase it"),
  ("Payment reference and code (only if you pay online)", "To show you your code again if you reload the page", "Our server, on disk. <b>Not linked to any ID</b>", "7 days"),
@@ -564,7 +708,7 @@ terms = f'''
 <p>We cannot read messages, but we may suspend access for any ID that we reasonably believe violates these rules, for example based on a report with evidence or a lawful order.</p>
 <h2>5. Reporting abuse</h2><p>If someone sends you unlawful content, you can block the sender (open the chat → ⋮ → Block) and report them (⋮ → Report). To report it, email <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a> with the sender's ID and screenshots. We will act as required by the Information Technology Act, 2000 and the IT Rules, 2021.</p>
 <h2>6. Our service</h2><p>Raazdar is free to use. Optional paid plans are described in section 7. The service is provided “as is” and “as available”. We work hard to keep it secure and available but can't guarantee it will be uninterrupted or error-free. We may change, suspend or discontinue features, with notice where reasonable.</p>
-<h2>7. Paid plans (Plus and Work)</h2><ul><li>Plus and Work are bought as <b>voucher codes</b> for a fixed period (1 or 12 months). They don't renew automatically.</li><li>Prices are in Indian rupees and shown on our <a href="/plus">pricing page</a>; prices for businesses are before GST, and a GST invoice is provided.</li><li>An <b>unused</b> code can be refunded in full within 7 days of purchase. Write to us with the payment reference.</li><li>Keep your code private: anyone who has it can redeem it once. A redeemed plan is tied to the anonymous ID that redeemed it.</li><li>When a plan ends, your account returns to the free plan. Nothing is deleted.</li><li>For Work, the organisation's admin is responsible for whom they invite and for the office rules they set.</li></ul>
+<h2>7. Paid plans (Plus and Work)</h2><ul><li>Plus and Work are bought as <b>voucher codes</b> for a fixed period (1 or 12 months). They don't renew automatically.</li><li>Prices are in Indian rupees and shown on our <a href="/plus">pricing page</a>; prices for businesses are before GST, and a GST invoice is provided.</li><li>An <b>unused</b> code can be refunded in full within 7 days of purchase. Write to us with the payment reference and the code; we cancel the code and refund you.</li><li>Plus codes are made on the buyer's own device and we never see them, so <b>we cannot look up or re-send a lost Plus code</b>. Save it as soon as it appears.</li><li>Keep your code private: anyone who has it can redeem it once. A redeemed plan is tied to the anonymous ID that redeemed it.</li><li>When a plan ends, your account returns to the free plan. Nothing is deleted.</li><li>For Work, the organisation's admin is responsible for whom they invite and for the office rules they set.</li></ul>
 <h2>8. Limitation of liability</h2><p>To the extent permitted by law, we are not liable for indirect or consequential losses, or for loss of data, messages or accounts, including loss caused by a forgotten passcode or a deliberate erase. Nothing in these Terms limits liability that cannot be limited under Indian law.</p>
 <h2>9. Intellectual property</h2><p>The Raazdar name, logo and design belong to {{{{COMPANY}}}}. Your messages belong to you.</p>
 <h2>10. Governing law</h2><p>These Terms are governed by the laws of India. Courts at {{{{JURISDICTION}}}} have exclusive jurisdiction, subject to any mandatory consumer protection rights you have.</p>
@@ -586,7 +730,7 @@ contact = f'''
 </div>
 <div class="grid g2 mt-g">
   <div class="card rv"><div class="ico">{ic("users")}</div><h3>Raazdar Work &amp; self-hosting</h3><p>For law firms, CA firms, clinics and offices: a free pilot, pricing for your team size, GST invoices. See <a href="/for-business">Raazdar Work</a>.</p></div>
-  <div class="card rv"><div class="ico">{ic("key")}</div><h3>Plus codes &amp; refunds</h3><p>Lost a code, or want a refund for an unused one within 7 days? Send the payment reference.</p></div>
+  <div class="card rv"><div class="ico">{ic("key")}</div><h3>Plus codes &amp; refunds</h3><p>Want a refund for an unused code within 7 days? Send the payment reference and the code. (We never see Plus codes, so we can't re-send a lost one.)</p></div>
 </div>
 <h2 class="center" id="grievance">Grievance Officer &amp; Data Protection contact</h2>
 <div class="kv rv">
@@ -677,7 +821,7 @@ about = f'''
 <h2 id="money">How we make money</h2>
 <p>We earn from <b>paid extras and organisations</b>, never from your data. Paid plans use the same encryption as the free app, and none of them gives us access to anyone's messages. See <a href="/plus">pricing</a>.</p>
 <table><thead><tr><th>Offer</th><th>For</th><th>What it is</th></tr></thead><tbody>
-<tr><td><b>Raazdar Plus</b></td><td>Individuals</td><td>Bigger files and groups, group calls, scheduled messages, reminders, chat folders, guest links, chat export, announcement channels and app colours. Paid with a voucher code that is never linked to your Raazdar ID.</td></tr>
+<tr><td><b>Raazdar Plus</b></td><td>Individuals</td><td>Bigger files and groups, group calls, scheduled messages, reminders, chat folders, guest links, chat export, announcement channels and app colours. Paid with a code your own device makes and our server signs blind, so it can't be linked to your Raazdar ID.</td></tr>
 <tr><td><b>Raazdar Work</b></td><td>Law firms, clinics, offices, newsrooms</td><td>An organisation layer: add and remove colleagues, office rules, “External” labels, remote erase of lost phones (with the colleague's consent), and an announcement channel.</td></tr>
 <tr><td><b>Self-hosted</b></td><td>Banks, hospitals, government</td><td>Raazdar on your own server in India, under a commercial licence, with setup and support.</td></tr>
 <tr><td><b>Whistleblower channel</b> (in development)</td><td>Companies needing a vigil mechanism or POSH reporting</td><td>An anonymous reporting page where employees can raise concerns without revealing who they are.</td></tr>
@@ -705,7 +849,7 @@ transparency = f'''
 <tr><td>An anonymous push address, only if notifications are switched on</td><td>Contact lists, groups, IP address logs, location</td></tr>
 <tr><td>While the ID is connected: whether it shows a valid Plus or Work pass (memory only)</td><td>Which ID bought a plan, or how anyone paid</td></tr>
 </tbody></table>
-<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk the serial numbers of voucher codes already used, random numbers of removed Work seats, and, for 7 days, the code shown after an online payment. None of these is linked to an ID.</p>
+<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk: the serial numbers of office codes already used and the random part of blind Plus codes already used (so a code works only once); random numbers of removed Work seats; and, for 7 days, each online payment's reference with its plan and, for Work, the office code shown. Plus codes are never seen by the server. None of these is linked to an ID.</p>
 <h2>How we handle requests</h2>
 <ol>
 <li>We check that the request is valid under Indian law and issued by a competent authority.</li>
@@ -729,6 +873,7 @@ write("transparency.html", page("/transparency", "Transparency Report | Raazdar"
 
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
+ ("7.6", "29 Nov 2026", ["Blind Plus codes: your browser makes your code and our server signs it without seeing it, so a payment can't be linked to your Raazdar ID", "Published protocol whitepaper and a threat model on the Security page", "Clearer wording on what panic and remote erase can and can't do", "iPhone app and Google Play builds prepared"]),
  ("7.5", "29 Nov 2026", ["“Is this safe?” scam checker: long-press any message, or paste one in You → Check a message. Obvious scams are flagged automatically. Runs on your phone only", "Group voice calls (up to 8) and video calls (up to 4) with Plus or Work, end-to-end encrypted and relayed", "Plus: scheduled messages, message reminders and chat folders", "Work: several admins, invite many colleagues at once, usage report with CSV directory", "Guest links: clients message you with one tap, no setup", "Buy Plus or Work online and get your code instantly", "Reminders before your plan ends"]),
  ("7.4", "29 Nov 2026", ["New call screen: big picture, labelled Speaker / Mute / Code / End buttons for voice calls", "Video calls show your own camera full-screen while ringing, then a small preview in the corner", "Minimise a call and keep chatting; a green bar takes you back", "Chat and switch-camera buttons on the call screen", "A “Back” option in the message More… menu"]),
  ("7.3", "28 Nov 2026", ["Message menu like WhatsApp: Reply, Forward, Copy, Edit, Delete and More (Pin, Info, Star, Select)", "Edit your messages for 15 minutes, shown as “Edited” on both phones", "Pin a message for everyone in the chat", "Message info: when it was sent and delivered (never when it was read)", "Select several messages to delete, star or forward together", "Delete for everyone or Delete for me, with more emoji reactions"]),
@@ -781,7 +926,7 @@ FEATS_HI = [
  ("atom", "पोस्ट-क्वांटम एन्क्रिप्शन", "ML-KEM-768 और P-384 का मेल, ताकि आज रिकॉर्ड किए गए संदेश भविष्य के क्वांटम कंप्यूटरों से भी सुरक्षित रहें।"),
  ("key", "हर संदेश के लिए नई कुंजी", "हर संदेश के साथ कुंजी बदलती है। एक कुंजी लीक हो जाए तो भी बाक़ी संदेश सुरक्षित रहते हैं।"),
  ("timer", "गायब होने वाले संदेश", "ऐसे संदेश जो दोनों फ़ोन से अपने आप मिट जाते हैं, और फ़ोटो जो एक बार देखने के बाद गायब हो जाती हैं।"),
- ("siren", "पैनिक बटन", "लॉक बटन को दो सेकंड दबाएँ या ड्यूरेस पासकोड डालें, और हर निशान मिट जाता है।"),
+ ("siren", "पैनिक बटन", "लॉक बटन को दो सेकंड दबाएँ या ड्यूरेस पासकोड डालें, और इस फ़ोन से सब कुछ मिट जाता है। आपके संपर्कों के Raazdar ऐप से भी आपकी चैट मिटाने को कहा जाता है।"),
  ("ghost", "भेस और नकली अकाउंट", "ऐप को कैलकुलेटर जैसा दिखाएँ, या दबाव में एक नकली अकाउंट खोलें।"),
  ("mic", "कॉल, वॉइस, फ़ोटो और फ़ाइलें", "एन्क्रिप्टेड वॉइस और वीडियो कॉल, ग्रुप कॉल, वॉइस नोट, 25 MB तक की फ़ाइलें, ग्रुप, जवाब और रिएक्शन, सब एंड-टू-एंड एन्क्रिप्टेड।"),
  ("shield", "स्कैम से बचाव", "नकली शादी के कार्ड वाले ऐप और छिपी हुई फ़ाइलें रोकी जाती हैं, और “Is this safe?” भारत के आम स्कैम संदेश और लिंक पहचानता है। सब आपके फ़ोन पर।"),
@@ -794,7 +939,7 @@ FAQ_HI = [
  ("स्कैम चेकर कैसे काम करता है?", "<p>किसी भी संदेश को दबाकर रखें और <b>Is this safe?</b> चुनें, या You → Check a message or link में कोई संदिग्ध SMS या लिंक पेस्ट करें। Raazdar KYC अपडेट, बिजली कटने की धमकी, “डिजिटल अरेस्ट”, पार्सल और लॉटरी स्कैम, OTP/UPI-PIN की माँग, नकली बैंक लिंक और APK फ़ाइलों जैसे संकेत पहचानता है। जाँच आपके फ़ोन पर होती है, कुछ भी कहीं नहीं भेजा जाता। पैसे गए हों तो तुरंत <b>1930</b> पर कॉल करें।</p>"),
  ("क्या कॉल एन्क्रिप्टेड हैं?", "<p>हाँ। वॉइस और वीडियो कॉल एंड-टू-एंड एन्क्रिप्टेड हैं और हमारे रिले से होकर जाती हैं, ताकि कोई किसी का IP पता न जान सके। Plus या Work के साथ ग्रुप कॉल भी कर सकते हैं: वॉइस में 8 और वीडियो में 4 लोग तक।</p>"),
  ("नए फ़ोन पर Raazdar कैसे ले जाएँ?", "<p>You → <b>Move to a new device</b> खोलें। नए फ़ोन पर QR कोड स्कैन करें और पासकोड डालें। लिंक केवल एक बार और 10 मिनट तक काम करता है। फिर पुराने फ़ोन से मिटा दें।</p>"),
- ("पैनिक बटन क्या करता है?", "<p>लॉक बटन को दो सेकंड दबाने (या ड्यूरेस पासकोड डालने) से आपकी कुंजियाँ, चैट और सेटिंग्स तुरंत मिट जाती हैं, और आपके संपर्कों के फ़ोन से भी आपकी बातचीत मिटाई जा सकती है। इसे वापस नहीं लाया जा सकता।</p>"),
+ ("पैनिक बटन क्या करता है?", "<p>लॉक बटन को दो सेकंड दबाने (या ड्यूरेस पासकोड डालने) से आपकी कुंजियाँ, चैट और सेटिंग्स तुरंत मिट जाती हैं, इसे वापस नहीं लाया जा सकता। <b>Remote erase</b> चालू हो तो आपके संपर्कों के Raazdar ऐप को आपकी बातचीत मिटाने का एन्क्रिप्टेड निर्देश भी जाता है, जो उनका ऐप ऑनलाइन होने पर पूरा करता है। कोई भी ऐप स्क्रीनशॉट या स्क्रीन की फ़ोटो को वापस नहीं ले सकता।</p>"),
  ("क्या भारत में इसका उपयोग कानूनी है?", "<p>हाँ। निजी, एन्क्रिप्टेड बातचीत कानूनी है। किसी गैरकानूनी काम के लिए इसका उपयोग हमारी <a href=\"/terms\">शर्तों</a> के ख़िलाफ़ है। हम डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 और IT अधिनियम, 2000 का पालन करते हैं।</p>"),
  ("अपना अकाउंट कैसे मिटाएँ?", "<p>Raazdar → You → Privacy &amp; your data → <b>Withdraw consent &amp; erase account</b>। आपकी कुंजियाँ और चैट डिवाइस से मिट जाती हैं और आपकी ID हमारे सर्वर से हटा दी जाती है।</p>"),
 ]
@@ -1063,7 +1208,8 @@ Key facts:
 ## Pages
 - [Home]({SITE}/): what Raazdar is
 - [Features]({SITE}/features): every feature
-- [Security]({SITE}/security): how the encryption works, and honest limits
+- [Security]({SITE}/security): how the encryption works, threat model and honest limits
+- [Protocol whitepaper]({SITE}/whitepaper): the full cryptographic protocol
 - [Pricing]({SITE}/plus): Free, Plus and Work
 - [WhatsApp alternative]({SITE}/whatsapp-alternative): comparison with WhatsApp, Signal and Telegram
 - [Scam message checker]({SITE}/scam-check): common Indian scams and how Raazdar flags them

@@ -17,7 +17,8 @@ Key facts:
 ## Pages
 - [Home](https://raazdar.app/): what Raazdar is
 - [Features](https://raazdar.app/features): every feature
-- [Security](https://raazdar.app/security): how the encryption works, and honest limits
+- [Security](https://raazdar.app/security): how the encryption works, threat model and honest limits
+- [Protocol whitepaper](https://raazdar.app/whitepaper): the full cryptographic protocol
 - [Pricing](https://raazdar.app/plus): Free, Plus and Work
 - [WhatsApp alternative](https://raazdar.app/whatsapp-alternative): comparison with WhatsApp, Signal and Telegram
 - [Scam message checker](https://raazdar.app/scam-check): common Indian scams and how Raazdar flags them
@@ -37,7 +38,7 @@ Yes, if privacy matters to you. Like WhatsApp it has chats, groups, voice notes,
 Yes. Messaging, calls, encryption and every safety feature are free, forever. Raazdar Plus adds bigger files and groups and a few extras; Raazdar Work adds an admin console for offices.
 
 ### Does paying link my identity to my account?
-No. You buy a code, then type it into the app. Our server only remembers that the code was used, never who paid or which ID used it. Your plan is a signed pass stored inside your encrypted app.
+No. After you pay for Plus, your own browser makes a secret code and our server signs it blind, without ever seeing it. When you redeem the code, the server can tell it's genuine but not which payment it came from. Your plan is then a signed pass stored inside your encrypted app. How blind codes work.
 
 ### Do I really not need a phone number?
 Yes. Raazdar never asks for a phone number, email, name or contacts. When you sign up, your phone creates a random ID and a set of encryption keys. That ID is all anyone, including us, ever sees.
@@ -55,7 +56,7 @@ Most messengers still tie your account to a phone number, and some now offer num
 Yes. On iPhone, open Raazdar in Safari and add it to your Home Screen. On Android, install the app or use the browser. It also works on any computer. See Download.
 
 ### What does the panic button do?
-Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from the device instantly, and can tell your contacts' apps to erase your conversations too. It cannot be undone.
+Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from this device instantly. It cannot be undone.If Remote erase is on, Raazdar also sends your contacts' Raazdar apps an encrypted instruction to delete your conversations. Their app carries it out the next time it is online. No app can undo a screenshot, a photo of the screen or a file someone already saved outside Raazdar, so for very sensitive chats also use disappearing messages and view-once photos.
 
 ### Who can see that I use Raazdar?
 On the normal web address, your internet provider can see you connect to raazdar.app (not what you send). For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. See Security.
@@ -94,7 +95,7 @@ Yes, for Windows, Mac and Linux. It blocks screenshots of its window and only ev
 Not yet. Our code is public and goes through regular internal security testing (OWASP and VAPT), and we publish the results. An independent audit by an outside firm is planned, and we will publish its report in full.
 
 ### How do I delete my account?
-Open Raazdar → You → Privacy & your data → Withdraw consent & erase account. Your keys and chats are wiped from the device, your ID is removed from our server, and your contacts' copies can be erased as well.
+Open Raazdar → You → Privacy & your data → Withdraw consent & erase account. Your keys and chats are wiped from the device, your ID is removed from our server, and your contacts' Raazdar apps can be asked to erase your chats as well.
 
 ### How does the scam checker work?
 Long-press any message and tap Is this safe?, or paste a suspicious SMS or link in You → Check a message or link. Raazdar looks for the signs of common Indian scams (fake KYC updates, electricity-cut threats, “digital arrest”, parcel and lottery scams, task jobs, OTP and UPI-PIN tricks, fake bank links and disguised APK files) and explains what it found. Obvious scams are flagged automatically. The check runs on your phone; nothing is sent anywhere. Learn more.

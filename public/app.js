@@ -984,7 +984,7 @@ function renderSecurity() {
     [!!S.settings.backupAt, "Encrypted backup saved", "So you can recover if this device is lost", "backup", "Back up"],
     [!!LS.get("duress"), "Duress passcode", "A second passcode that silently erases everything", "panic", "Set up"],
     [(+LS.get("autoerase") || 0) > 0, "Auto-erase", "Wipe the app if it isn't unlocked for a while", "panic", "Turn on"],
-    [S.settings.burnRemote !== false, "Remote erase", "Panic also erases your chats from contacts' phones", "panic", "Turn on"],
+    [S.settings.burnRemote !== false, "Remote erase", "Panic also asks contacts' apps to delete your chats", "panic", "Turn on"],
     [IS_ONION, IS_ONION ? "Hidden connection (Tor)" : "Fast connection", IS_ONION ? "Your IP address is hidden from the server" : "Messages are encrypted, but the server can see your IP. Use the .onion address for full anonymity."],
   ];
   const scored = checks.slice(0, 6), ok = scored.filter((c) => c[0]).length, pct = Math.round((ok / scored.length) * 100), C = 2 * Math.PI * 30; // the connection type is shown, not scored
@@ -1635,7 +1635,7 @@ function passDialog() {
     }, "primary"], ["Cancel", () => {}]]);
 }
 function wipeDialog() {
-  modal("Erase everything?", `<p>Destroys your ID, keys, contacts and messages on this device, deletes your ID from the server${S.settings.burnRemote !== false ? ", and erases your chats from your contacts' phones" : ""}.</p><p class="muted small">Tip: next time, just <b>hold the 🔒 button for 2 seconds</b> — no questions asked.</p>`,
+  modal("Erase everything?", `<p>Destroys your ID, keys, contacts and messages on this device, deletes your ID from the server${S.settings.burnRemote !== false ? ", and asks your contacts' Raazdar apps to erase your chats (they do it when next online)" : ""}.</p><p class="muted small">Tip: next time, just <b>hold the 🔒 button for 2 seconds</b> — no questions asked.</p>`,
     [["Erase now", () => panicWipe(), "danger"], ["Cancel", () => {}]]);
 }
 function securityDialog() {
@@ -1854,7 +1854,7 @@ function panicSettings() {
       <li>10 wrong passcodes in a row</li>
       <li>Menu → Erase everything</li>
     </ul>
-    <label class="opt"><input type="checkbox" id="ps-burn" ${S.settings.burnRemote !== false ? "checked" : ""}/> Also erase my chats from my contacts' phones</label>
+    <label class="opt"><input type="checkbox" id="ps-burn" ${S.settings.burnRemote !== false ? "checked" : ""}/> Also ask my contacts' Raazdar apps to erase my chats</label><p class="small muted">Their app deletes them when it's next online. No app can undo a screenshot or a photo of the screen.</p>
     <p class="small mt"><b>Auto-erase</b> if the app isn't unlocked for:</p>
     ${[[0, "Never"], [3, "3 days"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => `<label class="opt"><input type="radio" name="ae" value="${d}" ${ae === d ? "checked" : ""}/> ${l}</label>`).join("")}
     <p class="small mt"><b>Duress passcode</b> — if someone forces you to unlock, type this instead. The app quietly erases itself and opens like a fresh install.</p>
@@ -2470,8 +2470,8 @@ function planDialog() {
       ${row("App colours", "Gold", "5 colours")}
       ${row("Encryption, panic, Safe Media, calls", "✓", "✓")}
     </table>
-    <p class="muted small">${STORE_BUILD ? "Have a Raazdar code? Redeem it here." : "Pay on the website and you get a code. Your payment is never linked to your Raazdar ID."}</p>
-    <label class="field"><span>Have a code?</span><input id="vcode" placeholder="RZD-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="40" autocapitalize="characters" /></label>
+    <p class="muted small">${STORE_BUILD ? "Have a Raazdar code? Redeem it here." : "Pay on the website and your browser makes a private code that our server signs blind, so your payment can't be linked to your Raazdar ID."}</p>
+    <label class="field"><span>Have a code?</span><input id="vcode" placeholder="RZP-… or RZD-…" maxlength="70" autocapitalize="characters" /></label>
     <p id="ve" class="err"></p>
     ${STORE_BUILD ? "" : `<a class="btn ghost full" href="${BUY_URL}" target="_blank" rel="noopener noreferrer">Buy Plus or Work</a>`}`,
     [["Redeem code", async () => { err("#ve", "Checking…"); const r = await redeem($("#vcode").value); if (r !== true) err("#ve", r); return true; }, "primary"], ["Close", () => {}]]);
@@ -3281,7 +3281,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.5.1 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.6 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions

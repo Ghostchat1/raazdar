@@ -6,6 +6,7 @@ SRC=/root/ghostchat; APP=/opt/ghostchat
 [ -d "$SRC/public" ] || { echo "Download missing: run ghostchat-update"; exit 1; }
 cp -r "$SRC/public" "$APP/"
 [ -d "$SRC/admin" ] && rm -rf "$APP/admin" && cp -r "$SRC/admin" "$APP/"
+[ -d "$SRC/lib" ] && rm -rf "$APP/lib" && cp -r "$SRC/lib" "$APP/"
 cp "$SRC/server.js" "$SRC/package.json" "$APP/"
 [ -f "$SRC/package-lock.json" ] && cp "$SRC/package-lock.json" "$APP/"
 (cd "$APP" && (npm ci --omit=dev --no-audit --no-fund --silent >/dev/null 2>&1 || npm install --omit=dev --no-audit --no-fund --silent >/dev/null 2>&1) || true)

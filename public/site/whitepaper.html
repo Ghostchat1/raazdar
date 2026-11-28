@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Raazdar Protocol Whitepaper: Encryption &amp; Blind Codes</title>
+<meta name="description" content="The Raazdar protocol in full: P-384 and ML-KEM-768 hybrid key exchange, double ratchet, sealed sender, relay-only calls, safety numbers and blind Plus codes." />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+<link rel="canonical" href="https://raazdar.app/whitepaper" />
+<meta name="theme-color" content="#09090a" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Raazdar" />
+<meta property="og:locale" content="en_IN" />
+<meta property="og:url" content="https://raazdar.app/whitepaper" />
+<meta property="og:title" content="Raazdar Protocol Whitepaper: Encryption &amp; Blind Codes" />
+<meta property="og:description" content="The Raazdar protocol in full: P-384 and ML-KEM-768 hybrid key exchange, double ratchet, sealed sender, relay-only calls, safety numbers and blind Plus codes." />
+<meta property="og:image" content="https://raazdar.app/site/img/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Raazdar: private messaging with no phone number" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Raazdar Protocol Whitepaper: Encryption &amp; Blind Codes" />
+<meta name="twitter:description" content="The Raazdar protocol in full: P-384 and ML-KEM-768 hybrid key exchange, double ratchet, sealed sender, relay-only calls, safety numbers and blind Plus codes." />
+<meta name="twitter:image" content="https://raazdar.app/site/img/og.png" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://raazdar.app/#org", "name": "Hyperviz Labs", "brand": {"@type": "Brand", "name": "Raazdar"}, "url": "https://raazdar.app", "logo": "https://raazdar.app/icon-192.png", "address": {"@type": "PostalAddress", "addressLocality": "Ludhiana", "addressRegion": "Punjab", "addressCountry": "IN"}, "email": "privacy@raazdar.app", "contactPoint": {"@type": "ContactPoint", "email": "privacy@raazdar.app", "contactType": "customer support", "areaServed": "IN", "availableLanguage": ["en", "hi"]}, "founder": {"@type": "Person", "name": "Mohit Sharma"}, "sameAs": ["https://github.com/Ghostchat1/raazdar", "https://www.instagram.com/raazdarapp/"]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Raazdar", "item": "https://raazdar.app/"}, {"@type": "ListItem", "position": 2, "name": "Protocol whitepaper", "item": "https://raazdar.app/whitepaper"}]}]}</script>
+<link rel="icon" href="/icon.svg" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
+<link rel="stylesheet" href="/site/site.css" />
+<script src="/site/site.js"></script>
+</head>
+<body>
+<header class="hdr">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" />Raazdar</a>
+    <nav class="nav"><a href="/features">Features</a><a href="/security" class="on">Security</a><a href="/for-business">For firms</a><a href="/plus">Pricing</a><a href="/download">Download</a><a href="/faq">FAQ</a></nav>
+    <div class="hdr-cta"><a class="lang-link" href="/hi" hreflang="hi">हिन्दी</a><a class="btn ghost sm" href="/signin">Sign in</a><a class="btn gold sm" href="/signin" data-open>Open Raazdar</a></div>
+    <button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+<div class="mnav" id="mnav"><a href="/features">Features</a><a href="/security">Security</a><a href="/for-business">For firms</a><a href="/plus">Pricing</a><a href="/download">Download</a><a href="/faq">FAQ</a><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a class="lang-link" href="/hi" hreflang="hi">हिन्दी</a><a class="btn gold" href="/signin" data-open>Open Raazdar</a></div>
+<main>
+
+<section class="phead"><div class="wrap"><span class="eyebrow">Protocol</span><h1>The Raazdar protocol<br><span class="gold-text">in full</span></h1><p>Exactly how Raazdar encrypts, delivers and verifies, for security reviewers, auditors and the curious. Version 1, 29 November 2026.</p></div></section>
+<section class="s"><div class="wrap prose wp">
+<p>This document describes what the code on <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">GitHub</a> does. If the two ever disagree, the code is right and this page is a bug: please <a href="mailto:{{EMAIL}}">tell us</a>. Plain-language summaries are on the <a href="/security">Security page</a>.</p>
+<h2>Contents</h2>
+<ol class="toc"><li><a href="#goals">Goals</a></li><li><a href="#ids">Identity and IDs</a></li><li><a href="#prekeys">Prekeys</a></li><li><a href="#session">Starting a conversation</a></li><li><a href="#ratchet">Double ratchet</a></li><li><a href="#sealed">Sealed sender envelope</a></li><li><a href="#transport">Delivery</a></li><li><a href="#files">Files</a></li><li><a href="#calls">Calls</a></li><li><a href="#verify">Safety numbers and call codes</a></li><li><a href="#device">On the device</a></li><li><a href="#server">The server</a></li><li><a href="#codes">Blind Plus codes</a></li><li><a href="#limits">Known limitations</a></li></ol>
+
+<h2 id="goals">1. Goals</h2>
+<p>Only the people in a conversation can read it. The server learns as little as possible: not who you are, not what you say, and not who is talking to whom. A server that turns hostile can stop delivering messages but cannot read them, forge them, or silently put itself in the middle. All primitives are standard and run through the browser's WebCrypto, except ML-KEM-768 and the blind-code curve maths, which use audited open-source libraries bundled with the app.</p>
+
+<h2 id="ids">2. Identity and IDs</h2>
+<ul>
+<li>Each account has an <b>identity signing key</b> (ECDSA P-384) and an <b>identity Diffie-Hellman key</b> (ECDH P-384), made on the device.</li>
+<li>The <b>Raazdar ID</b> is derived from the signing key: the first 10 bytes of SHA-384(signing public key), written as 16 base32 characters (about 79 bits). Nobody, including the server, can give you a different key for an ID without the mismatch being detected.</li>
+<li>The identity DH key is signed by the signing key. Clients reject a key bundle whose ID, signature or prekey signature does not check out.</li>
+<li>Sign-up requires a small proof of work (SHA-256 with 18 leading zero bits over the public key) to make bulk account creation expensive.</li>
+</ul>
+
+<h2 id="prekeys">3. Prekeys</h2>
+<p>Each device publishes a <b>signed prekey</b>: an ECDH P-384 key together with an <b>ML-KEM-768</b> (NIST FIPS 203) encapsulation key, both signed with the identity key over <code>id ‖ ecdh_pub ‖ kem_pub</code>. It rotates every 24 hours; old prekey private keys are destroyed after 9 days. There are no one-time prekeys; the sender's fresh ephemeral key and the ratchet provide per-session freshness.</p>
+
+<h2 id="session">4. Starting a conversation</h2>
+<p>To start a session with Bob, Alice fetches and verifies his key bundle, then computes:</p>
+<pre>e        = fresh ECDH P-384 key pair (Alice)
+dh1      = ECDH(e, Bob.prekey)
+dh2      = ECDH(Alice.identity_dh, Bob.prekey)
+(ct, ss) = ML-KEM-768.Encaps(Bob.prekey_kem)
+SK       = HKDF-SHA-384(ikm = dh1 ‖ dh2 ‖ ss, salt = e_pub, info = "gc4-x3dh", 32 bytes)</pre>
+<p>An attacker must break both P-384 and ML-KEM-768 to recover SK. Because dh2 uses Alice's identity key, only the real Alice can produce a session Bob accepts as hers. The handshake values ride along with Alice's messages until Bob replies.</p>
+
+<h2 id="ratchet">5. Double ratchet</h2>
+<p>Sessions follow the Signal double ratchet:</p>
+<ul>
+<li>Root key step: <code>HKDF-SHA-384(dh_output, salt = root_key, info = "gc4-ratchet")</code> → new root key and chain key.</li>
+<li>Chain step: message key = HMAC-SHA-384(chain, 0x01)[0..32], next chain = HMAC-SHA-384(chain, 0x02)[0..32].</li>
+<li>Each message is AES-256-GCM encrypted with its own message key; the additional data binds the sender ID, recipient ID and the ratchet header.</li>
+<li>A new ECDH P-384 ratchet key is used on every turn of the conversation, giving forward secrecy and recovery after a compromise. Up to 300 skipped message keys are kept for out-of-order delivery; at most 3 sessions per contact.</li>
+<li>A message that fails to decrypt is dropped silently. It never resets the session, so forged or replayed messages can't disrupt a chat.</li>
+</ul>
+
+<h2 id="sealed">6. Sealed sender envelope</h2>
+<p>Every ratchet message is wrapped again so the server cannot see the sender:</p>
+<pre>e'        = fresh ECDH P-384 key pair
+dh1'      = ECDH(e', Bob.prekey)
+(ct', ss') = ML-KEM-768.Encaps(Bob.prekey_kem)
+outer_key = HKDF-SHA-384(dh1' ‖ ss', salt = e'_pub, info = "gc3-outer")
+envelope  = AES-256-GCM(outer_key, pad({ from: Alice.id, ratchet message }), aad = e'_pub ‖ ct')</pre>
+<p>The server sees only the recipient ID and the envelope. The sender's ID is inside, and is authenticated by the ratchet session (section 4), not by trust in the envelope: a forged "from" fails to decrypt. Plaintexts are padded to fixed sizes (1, 4, 16 and 64 KB, then larger steps), so short and long messages look the same.</p>
+
+<h2 id="transport">7. Delivery</h2>
+<ul>
+<li>Each device keeps two WebSocket connections. The <b>inbox</b> socket proves it owns an ID by signing a random server challenge (<code>"gc2-auth:" ‖ nonce</code>) and receives envelopes for that ID. The <b>drop</b> socket sends envelopes and never identifies itself.</li>
+<li>The app also sends random <b>cover traffic</b> (sealed envelopes to itself, discarded on arrival) so real activity is harder to see.</li>
+<li>Messages are deleted from the server once the recipient acknowledges them, or after 7 days if never delivered.</li>
+</ul>
+
+<h2 id="files">8. Files</h2>
+<p>Files over 1 MB are encrypted on the device with a fresh random AES-256-GCM key. The ciphertext is uploaded to the server; the key and a hash travel only inside the end-to-end encrypted message. Uploaded files are deleted after 7 days or after their downloads run out. Photos are re-encoded to remove location and camera data before sending.</p>
+
+<h2 id="calls">9. Calls</h2>
+<p>Calls use WebRTC with DTLS-SRTP, so audio and video are encrypted between the two devices. The call set-up messages, including both DTLS certificate fingerprints, travel inside end-to-end encrypted Raazdar messages, so the server cannot substitute its own. Every call is forced through our relay (TURN, relay-only), so neither person learns the other's IP address; the relay forwards encrypted packets it cannot decrypt and keeps no logs. Calls are not offered over Tor.</p>
+
+<h2 id="verify">10. Safety numbers and call codes</h2>
+<ul>
+<li><b>Safety number:</b> SHA-384 of the two signing public keys, sorted and joined, shown as 12 groups of 5 digits. Both people see the same number only if each holds the other's real key. Marking a contact verified pins their key.</li>
+<li><b>Call code:</b> SHA-256 of <code>"raazdar-call|"</code> and the two DTLS fingerprints of that call, sorted, shown as 4 pictures from a set of 64. If someone relays the call in the middle, each side sees different pictures.</li>
+</ul>
+
+<h2 id="device">11. On the device</h2>
+<ul>
+<li>All app data (keys, contacts, chats, settings) is stored encrypted with AES-256-GCM under a key derived from your passcode with PBKDF2-SHA-384, 600,000 iterations. In browsers without WebCrypto (some Tor browsers), PBKDF2-SHA-256 is used with iterations tuned to about 3 seconds on that device.</li>
+<li>Encrypted backups use the same scheme with a passcode you choose. We hold no copy and cannot recover a lost passcode.</li>
+<li><b>Panic, duress passcode and auto-erase</b> delete the local keys and data. With remote erase on, the app also sends each contact an end-to-end encrypted instruction to delete your conversation; their app carries it out when it next connects. This depends on their app and cannot undo screenshots or copies saved outside Raazdar.</li>
+</ul>
+
+<h2 id="server">12. The server</h2>
+<p>The relay keeps users' public keys, queued envelopes and uploaded encrypted files in memory only. It writes no logs of requests, IDs or IP addresses. On disk it keeps only what billing needs, none of it linked to an ID: the serial numbers of used office codes, the random part of used Plus codes, random certificate numbers of removed Work seats, and 7-day payment references. The server signs <b>plan passes</b> (ECDSA P-384) that the app shows to unlock Plus limits; Work seats are certificates signed by the firm's own organisation key, which the server never holds.</p>
+
+<h2 id="codes">13. Blind Plus codes</h2>
+<p>Paying for Plus must not tell us who you are in Raazdar. Plus codes therefore use a <b>verifiable oblivious pseudorandom function</b> (VOPRF) on P-384, the idea behind Privacy Pass:</p>
+<pre>Server key per plan:  k (secret),  K = k·G (published)
+Buyer's browser:      t = 12 random bytes,  r = random scalar
+                      B = r·H(plan, t)               H = hash-to-curve (RFC 9380, P-384)
+Server (paid order):  Z = k·B,  plus a DLEQ proof that log_G(K) = log_B(Z)
+Browser:              checks the proof,  N = r⁻¹·Z = k·H(plan, t)
+                      y = SHA-384("RZD-OPRF-v1|plan|" ‖ t ‖ N)[0..12]
+Code:                 RZP- ‖ base32(version ‖ plan ‖ t ‖ y)</pre>
+<ul>
+<li>The server only ever sees B, which is unrelated to t, so when the code is later redeemed it cannot tell which payment it came from, even if it kept every record.</li>
+<li>The DLEQ proof (Chaum-Pedersen, Fiat-Shamir with SHA-384) shows the server used its one published key, so it can't use a different key per buyer to recognise them later. Current key fingerprints: <code>/api/vkeys</code>.</li>
+<li>Each plan has its own key, so a 1-month payment can't be turned into a 12-month code. Each order can be signed only once, and each code redeemed only once (the server keeps t, never the ID).</li>
+<li>Work codes are invoiced to a firm and are ordinary signed codes: a Work purchase is linked to the firm and to the admin who redeems it, never to the colleagues they add.</li>
+</ul>
+
+<h2 id="limits">14. Known limitations</h2>
+<ul>
+<li><b>No independent audit yet.</b> Our own tests (32 server, 11 user and 23 hostile-server attacks) run on every change; an external audit is planned and will be published.</li>
+<li><b>Code delivery on the web and desktop.</b> The web app is loaded from our server, and the desktop apps currently load it too; a hostile server could change that code. The Android app (and the upcoming iPhone app) carries its code inside.</li>
+<li><b>Metadata the server still sees:</b> which IDs are online, the recipient of each envelope, approximate sizes and timing, and IP addresses unless you use Tor (not logged).</li>
+<li><b>Identity signatures are not post-quantum.</b> Key exchange is hybrid post-quantum; signatures (ECDSA P-384) are classical.</li>
+<li><b>No one-time prekeys.</b> Session start relies on the sender's fresh ephemeral key and the identity DH. A replayed message fails to decrypt and is dropped (this is in our tests).</li>
+</ul>
+<p>Found a problem? Write to <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> (see also <a href="/.well-known/security.txt">security.txt</a>). We answer every report.</p>
+</div></section>
+
+</main>
+<footer class="ftr">
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="brand" href="/"><img src="/icon.svg" alt="" />Raazdar</a><p>Private messaging with no phone number, no email and no name. Built in India for the Digital Personal Data Protection Act, 2023.</p></div>
+      <div><h5>Product</h5><a href="/features">Features</a><a href="/security">Security</a><a href="/plus">Pricing</a><a href="/download">Download</a><a href="/changelog">What's new</a></div>
+      <div><h5>Use cases</h5><a href="/whatsapp-alternative">WhatsApp alternative</a><a href="/scam-check">Scam message checker</a><a href="/for-business">For law &amp; CA firms</a><a href="/hi">हिन्दी में Raazdar</a></div>
+      <div><h5>Company</h5><a href="/about">About &amp; our promises</a><a href="/transparency">Transparency report</a><a href="/press">Press kit</a><a href="/faq">FAQ</a><a href="/contact">Contact &amp; grievances</a></div>
+      <div><h5>Legal</h5><a href="/privacy">Privacy notice</a><a href="/hi/privacy">गोपनीयता सूचना (हिन्दी)</a><a href="/terms">Terms of use</a><a href="/contact#grievance">Grievance officer</a></div>
+    </div>
+    <div class="bottom"><span>© 2026 {{COMPANY}}. All rights reserved.</span><span>No cookies · No trackers · No ads</span></div>
+  </div>
+</footer>
+</body>
+</html>

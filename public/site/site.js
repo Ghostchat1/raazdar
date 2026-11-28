@@ -33,6 +33,18 @@ document.addEventListener("DOMContentLoaded", function () {
     };
   });
 
+  // Main "Download" button: point it at the right app for this device
+  var dl = document.querySelector("[data-dl]");
+  if (dl) {
+    var ua = navigator.userAgent, ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var lbl = dl.firstChild, set = function (t, h) { if (lbl && lbl.nodeType === 3) lbl.nodeValue = t + " "; dl.setAttribute("href", h); };
+    if (/Android/.test(ua)) set("Get the Android app", "/download#android");
+    else if (ios) set("Install on iPhone", "/download#iphone");
+    else if (/Windows/.test(ua)) set("Download for Windows", "/download#desktop");
+    else if (/Mac/.test(ua)) set("Download for Mac", "/download#desktop");
+    else if (/Linux/.test(ua)) set("Download for Linux", "/download#desktop");
+  }
+
   // "Open app" buttons: straight to the app once consent was given on this device
   document.querySelectorAll("[data-open]").forEach(function (a) { if (consent()) a.setAttribute("href", "/app"); });
 
