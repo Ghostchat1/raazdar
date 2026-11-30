@@ -1853,6 +1853,7 @@ async function backupDialog() {
 }
 function restoreDialog() {
   modal("Restore from backup", `<p class="muted small">Paste your backup (starts with GHOST3:) or a transfer link, or open the backup file. Then enter your passcode.</p>
+    <p class="small warn">Only use a transfer link you made yourself on your own phone. Never one that someone sent you.</p>
     <textarea id="rk" rows="4"></textarea><input id="rf" type="file" accept=".txt,text/plain" class="mt" /><input id="rp" class="mt" type="password" placeholder="Passcode" /><p id="re" class="err"></p>`,
     [["Restore", async () => {
       try {

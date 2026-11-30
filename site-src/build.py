@@ -148,6 +148,9 @@ FEATS = [
  ("ghost", "Disguise & decoy", "Make it look like a working calculator, or open a harmless decoy account under pressure."),
  ("mic", "Calls, voice, photos & files", "Encrypted voice and video calls, group calls, voice notes, files up to 25&nbsp;MB (64&nbsp;MB with Plus), groups, replies and reactions. Photos are stripped of location data."),
  ("shield", "Scam shield", "Fake invitation apps and disguised files are blocked, and “Is this safe?” spots India's common scam messages and links. It all runs on your phone."),
+ ("desktop", "Phone, computer, tablet", "Use the same ID on up to 4 more devices. Each one gets its own keys and its own sealed copy of every message."),
+ ("onion", "Hide your IP with one switch", "Tor is built into the Android app: turn on “Hide my IP” and not even we can see where you connect from."),
+ ("lock", "Sign out, or vanish", "Lock the app, sign out of one device, or erase everything in two seconds. Your choice, every time."),
 ]
 def feat_cards(items, cls="g4"):
     return f'<div class="grid {cls}">' + "".join(f'<div class="card rv"><div class="ico">{ic(i)}</div><h3>{t}</h3><p>{d}</p></div>' for i, t, d in items) + "</div>"
@@ -158,7 +161,7 @@ CMP = [
  ("Post-quantum encryption", True, None),
  ("Panic wipe & duress passcode", True, False),
  ("Calculator disguise & decoy account", True, False),
- ("Works over Tor (.onion)", True, False),
+ ("Tor built in: hide your IP with one switch", True, False),
  ("Built-in scam message checker", True, False),
  ("Ads, trackers or analytics", False, None),
 ]
@@ -339,18 +342,19 @@ features = f'''
 {split("Identity", "Your identity is a random ID. Nothing more.", "No phone number, no email, no contact upload. Share your QR code or invite link only with people you choose.",
  ["16-character random ID made on your device", "A unique pattern avatar instead of a photo", "Safety numbers to verify a contact in person", "Nickname optional, seen only inside encrypted messages"], "shot-you.webp", "Raazdar profile page with an anonymous ID", True)}
 {split("Protection", "Built for the moment things go wrong.", "Designed with journalists, lawyers and anyone under pressure in mind.",
- ["Panic: hold the lock two seconds to erase everything", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase: asks contacts' apps to delete your chats", "Calculator disguise and a believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
+ ["Panic: hold the lock two seconds to erase everything", "Sign out of one device without deleting your account", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase: asks contacts' apps to delete your chats", "Calculator disguise and a believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
 </div></section>
 <section class="s alt"><div class="wrap">
 <div class="s-head rv"><span class="eyebrow">And more</span><h2>The details that matter</h2></div>
 {feat_cards([
+ ("desktop", "Linked devices", "Use the same ID on a computer or tablet too, up to 4 more devices. Each device has its own keys; remove one any time and it erases itself."),
  ("save", "Move phones safely", "Move to a new phone with a one-time QR link (works once, expires in 10 minutes), or restore an encrypted backup with your passcode."),
- ("onion", "Tor hidden service", "Use our .onion address to hide your IP address from everyone, including us."),
+ ("onion", "Hide my IP (Tor)", "One switch in the Android app sends everything through Tor. On iPhone or a computer, open our .onion address in Onion Browser or Tor Browser."),
  ("lock", "Locked vault", "Everything on your device is encrypted with your passcode. Ten wrong tries and it erases itself."),
  ("noads", "No ads, no analytics", "No trackers, no cookies, no third-party code. The website and app contain none."),
  ("users", "Private groups", "Every member gets a separately encrypted copy, so the server never sees a group."),
  ("qr", "QR invites", "Add someone by scanning their code. No directory, no search, no way to be found by strangers."),
- ("phone", "Works everywhere", "iPhone, Android and any computer browser. Install it on your home screen like an app."),
+ ("phone", "Works everywhere", "iPhone, Android, Windows, Mac, Linux and any browser. Install it on your home screen like an app."),
  ("india", "Built for India's DPDP Act", "Clear notice, real consent, your rights honoured, and a named grievance officer."),
  ("users", "Raazdar Work for offices", "Admins, office rules, “External” labels against fake-boss scams and remote erase of lost phones. <a href=\"/for-business\">For firms</a>."),
  ("chat", "Guest links for clients", "Clients message you with one tap: no passcode, no phone number. Guest accounts erase themselves after 30 days."),
@@ -372,7 +376,7 @@ security = f'''
  ("server", "Memory-only server", "Our relay keeps no messages, keys or users' IDs on disk. Undelivered envelopes are deleted after 7 days; delivered ones immediately."),
  ("eye", "Traffic padding & cover noise", "Messages are padded to fixed sizes and your app sends random dummy traffic, so activity is hard to infer."),
  ("shield", "Signed, rotating prekeys", "Prekeys are signed by your identity key and rotate daily, so a server can't swap in its own keys unnoticed. Compare safety numbers to be sure."),
- ("onion", "Tor onion service", "Connect through Tor and no one, not your ISP and not us, learns your IP address."),
+ ("onion", "Tor, built in", "Turn on “Hide my IP” in the Android app, or open our .onion address, and no one, not your ISP and not us, learns your IP address. Nothing is sent until Tor is connected."),
  ("code", "Tested & public", "Our code is public on GitHub, and our <a href=\"/whitepaper\">protocol is published</a>. Our November 2026 internal security assessment (OWASP and VAPT) is on the Transparency page. An independent audit is planned."),
 ], "g3")}
 </div></section>
@@ -383,7 +387,8 @@ security = f'''
 <tr><td>Who sent a message</td><td class="us">{ic("x")} No, sealed sender</td><td>Never known</td></tr>
 <tr><td>Your nickname</td><td class="us">{ic("x")} No, inside encrypted messages</td><td>Never stored</td></tr>
 <tr><td>Your anonymous ID &amp; public keys</td><td class="us">{ic("check")} Yes, needed to deliver to you</td><td>While your account exists (memory only)</td></tr>
-<tr><td>Your IP address</td><td class="us">Briefly, to keep the connection open. Hidden entirely over Tor</td><td>Not logged</td></tr>
+<tr><td>Your linked devices</td><td class="us">{ic("check")} Random 6-letter device names and their public keys, signed by your ID</td><td>Until you remove the device (memory only)</td></tr>
+<tr><td>Your IP address</td><td class="us">Briefly, to keep the connection open. Hidden entirely with “Hide my IP” or the Tor address</td><td>Not logged</td></tr>
 </tbody></table></div>
 </div></section>
 
@@ -394,6 +399,7 @@ security = f'''
 <tr><td>Whoever runs the server turns hostile: swaps keys, changes or replays messages, pretends to be your contact</td><td class="yes">Yes, in the apps</td><td>Keys are checked against the ID itself and signed, and messages are authenticated. We test this with <a href="#tested">23 attacks</a>. In the web and desktop versions, a hostile server could change the app's code itself.</td></tr>
 <tr><td>Your internet provider or Wi-Fi owner watches your traffic</td><td class="yes">Yes</td><td>Everything is encrypted. They can see that you connect to Raazdar, unless you use the Tor address.</td></tr>
 <tr><td>Someone sends you a doctored invite link or QR code, putting themselves in the middle</td><td class="part">If you check</td><td>Messages flow, but your safety number and call pictures won't match your contact's. Compare them once, in person or on a video call.</td></tr>
+<tr><td>Someone tricks you into linking their computer to your account (a fake QR code or link)</td><td class="part">If you check</td><td>Only you can link a device, from You → Linked devices on your own phone, and the link needs your passcode. Never scan or open a Raazdar link someone else sends you, and remove any device you don't recognise; it is cut off at once.</td></tr>
 <tr><td>Your phone is stolen while locked</td><td class="part">With a strong passcode</td><td>Everything is encrypted with your passcode (PBKDF2, 600,000 rounds, AES-256). A short passcode can be guessed offline; use a few random words.</td></tr>
 <tr><td>You're forced to unlock the app</td><td class="part">Partly</td><td>A duress passcode silently erases everything, and a decoy account can show an empty app. Whether that helps depends on the situation.</td></tr>
 <tr><td>A powerful future quantum computer and traffic recorded today</td><td class="yes">Yes, for message content</td><td>Every key exchange, every message envelope and a regularly refreshed ratchet also use ML-KEM-768 (NIST FIPS 203). Identity signatures are not yet post-quantum; they matter only at the moment of a conversation, not for recorded traffic.</td></tr>
@@ -555,12 +561,16 @@ download = f'''
     <a class="btn gold" href="/signin" data-open>Open in Safari {ic("arrow")}</a></div>
   <div class="card rv" id="android"><div class="ico">{ic("android")}</div><h3>Android</h3><p>Install the app directly. Its code is bundled inside, it blocks screenshots, and it can work over Bluetooth without internet.</p>
     <ol><li>Tap <b>Download APK</b> below.</li><li>Open the file. If asked, allow <b>Install unknown apps</b> for your browser.</li><li>Open Raazdar and create your ID.</li></ol>
+    <p class="small">Want to hide your IP address? Turn on <b>You → Security → Hide my IP (Tor)</b>: Tor is built into the app.</p>
     <a class="btn gold" href="https://github.com/raazdarapp/raazdar/releases/latest/download/Raazdar.apk" rel="noopener">Download APK {ic("save")}</a>
     <p class="small muted">Installed a test version before 27 Nov 2026? Uninstall it once (after saving a backup). Official releases are signed with our permanent key, so future updates install over each other.</p></div>
   <div class="card rv" id="desktop"><div class="ico">{ic("desktop")}</div><h3>Windows, Mac &amp; Linux</h3><p>The desktop app blocks screenshots of its window and only ever opens Raazdar. Or simply use it in any modern browser.</p>
     <ol><li>Open the <b>latest desktop release</b> and download the file for your computer: <b>Setup .exe</b> (Windows), <b>.dmg</b> (Mac), <b>.AppImage</b> or <b>.deb</b> (Linux).</li><li><b>Windows:</b> if SmartScreen warns, choose <i>More info → Run anyway</i>. <b>Mac:</b> the first time, right-click the app and choose <i>Open</i>.</li></ol>
     <div class="cta-row"><a class="btn gold" href="https://github.com/raazdarapp/raazdar/releases?q=desktop" rel="noopener">Desktop downloads {ic("save")}</a> <a class="btn ghost" href="/signin" data-open>Use in browser {ic("arrow")}</a></div>
     <p class="small muted">The desktop apps aren't code-signed by Microsoft or Apple yet, which is why your computer warns. Check your file against the release's SHA256SUMS.txt.</p></div>
+  <div class="card rv" id="linked"><div class="ico">{ic("desktop")}</div><h3>Already have Raazdar? Add a computer</h3><p>Use the same ID on a computer or tablet as a <b>linked device</b>, up to 4 of them.</p>
+    <ol><li>On your phone: <b>You → Linked devices → Link a new device</b>.</li><li>On the computer: scan the QR code with its camera, or open the link it shows.</li><li>Enter <b>your passcode</b>. Your chats are copied once, then both stay in step.</li></ol>
+    <p class="small muted">The link works once and expires in 10 minutes. Never use a Raazdar link someone else sent you.</p></div>
   <div class="card rv" id="tor"><div class="ico">{ic("onion")}</div><h3>Tor (hide your IP address)</h3><p>Hide your IP address from everyone, including us. Use <b>Tor Browser</b> on a computer or <b>Onion Browser</b> on iPhone, and open:</p>
     <p><code>{{{{ONION}}}}</code></p><p class="small muted">Accounts on the Tor address and the normal address are separate.</p></div>
 </div>
@@ -918,6 +928,7 @@ lawe = """
 <table><thead><tr><th>We can provide, if it exists</th><th>Does not exist on our servers</th></tr></thead><tbody>
 <tr><td>Whether a Raazdar ID is registered, and its public encryption keys</td><td>Messages, photos, files, voice notes, call audio or video</td></tr>
 <tr><td>The privacy-notice version the ID agreed to, and when</td><td>Who sent any message, or who called whom</td></tr>
+<tr><td>How many linked devices the ID has (random device names and public keys only)</td><td>Device models, names, locations or IP addresses</td></tr>
 <tr><td>Whether the ID is connected right now (live only, not stored)</td><td>Contact lists, groups, nicknames</td></tr>
 <tr><td>For Work plans: the firm's invoice and the admin ID that redeemed its code</td><td>Name, phone number, email or address of a user</td></tr>
 <tr><td>For online payments: the payment reference and plan (payment details are with our payment provider)</td><td>A link between a Plus payment and any ID (codes are signed blind)</td></tr>
@@ -1057,6 +1068,9 @@ FEATS_HI = [
  ("ghost", "भेस और नकली अकाउंट", "ऐप को कैलकुलेटर जैसा दिखाएँ, या दबाव में एक नकली अकाउंट खोलें।"),
  ("mic", "कॉल, वॉइस, फ़ोटो और फ़ाइलें", "एन्क्रिप्टेड वॉइस और वीडियो कॉल, ग्रुप कॉल, वॉइस नोट, 25 MB तक की फ़ाइलें, ग्रुप, जवाब और रिएक्शन, सब एंड-टू-एंड एन्क्रिप्टेड।"),
  ("shield", "स्कैम से बचाव", "नकली शादी के कार्ड वाले ऐप और छिपी हुई फ़ाइलें रोकी जाती हैं, और “Is this safe?” भारत के आम स्कैम संदेश और लिंक पहचानता है। सब आपके फ़ोन पर।"),
+ ("desktop", "फ़ोन, कंप्यूटर, टैबलेट", "एक ही ID को 4 और डिवाइस पर चलाएँ। हर डिवाइस की अपनी कुंजियाँ होती हैं और हर संदेश की अलग सील की हुई कॉपी।"),
+ ("onion", "एक बटन से IP छिपाएँ", "Android ऐप में Tor पहले से है: “Hide my IP” चालू करें, फिर हम भी नहीं देख सकते कि आप कहाँ से जुड़े हैं।"),
+ ("lock", "साइन आउट करें या सब मिटा दें", "ऐप लॉक करें, किसी एक डिवाइस से साइन आउट करें, या दो सेकंड में सब कुछ मिटा दें।"),
 ]
 FAQ_HI = [
  ("क्या सच में फ़ोन नंबर की ज़रूरत नहीं है?", "<p>हाँ। Raazdar कभी फ़ोन नंबर, ईमेल, नाम या संपर्क नहीं माँगता। साइन अप करते समय आपका फ़ोन एक रैंडम ID और एन्क्रिप्शन कुंजियाँ बनाता है। कोई भी, हम भी, केवल वही ID देख सकते हैं।</p>"),
@@ -1069,6 +1083,9 @@ FAQ_HI = [
  ("पैनिक बटन क्या करता है?", "<p>लॉक बटन को दो सेकंड दबाने (या ड्यूरेस पासकोड डालने) से आपकी कुंजियाँ, चैट और सेटिंग्स तुरंत मिट जाती हैं, इसे वापस नहीं लाया जा सकता। <b>Remote erase</b> चालू हो तो आपके संपर्कों के Raazdar ऐप को आपकी बातचीत मिटाने का एन्क्रिप्टेड निर्देश भी जाता है, जो उनका ऐप ऑनलाइन होने पर पूरा करता है। कोई भी ऐप स्क्रीनशॉट या स्क्रीन की फ़ोटो को वापस नहीं ले सकता।</p>"),
  ("क्या भारत में इसका उपयोग कानूनी है?", "<p>हाँ। निजी, एन्क्रिप्टेड बातचीत कानूनी है। किसी गैरकानूनी काम के लिए इसका उपयोग हमारी <a href=\"/terms\">शर्तों</a> के ख़िलाफ़ है। हम डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 और IT अधिनियम, 2000 का पालन करते हैं।</p>"),
  ("अपना अकाउंट कैसे मिटाएँ?", "<p>Raazdar → You → Privacy &amp; your data → <b>Withdraw consent &amp; erase account</b>। आपकी कुंजियाँ और चैट डिवाइस से मिट जाती हैं और आपकी ID हमारे सर्वर से हटा दी जाती है।</p>"),
+ ("क्या मैं Raazdar को कंप्यूटर पर भी चला सकता हूँ?", "<p>हाँ। फ़ोन पर <b>You → Linked devices → Link a new device</b> खोलें, कंप्यूटर पर QR कोड स्कैन करें या लिंक खोलें, और अपना पासकोड डालें। आप 4 डिवाइस तक जोड़ सकते हैं। हर डिवाइस की अपनी कुंजियाँ होती हैं, और आपका ID व सेफ़्टी नंबर वही रहता है।</p>"),
+ ("“Hide my IP” क्या है?", "<p>Android ऐप में Tor पहले से मौजूद है। <b>You → Security → Hide my IP (Tor)</b> चालू करने पर ऐप का सारा ट्रैफ़िक Tor से जाता है, इसलिए हमारा सर्वर और आपका वाई-फ़ाई भी आपका IP पता नहीं देख सकता। जब तक Tor नहीं जुड़ता, ऐप कुछ भी नहीं भेजता। कॉल Tor से नहीं जा सकतीं, इसलिए कॉल करते समय ऐप पूछता है और कॉल के बाद Tor अपने-आप फिर चालू हो जाता है।</p>"),
+ ("क्या Raazdar वही फ़िल्म या उपन्यास है?", "<p>नहीं। Raazdar (raazdar.app) लुधियाना की Hyperviz Labs का बनाया एक निजी मैसेजिंग ऐप है। “राज़दार” का अर्थ है “राज़ रखने वाला”, इसीलिए यह नाम एक फ़िल्म, एक उर्दू उपन्यास और कुछ गानों का भी है, पर ऐप का उनसे कोई संबंध नहीं है।</p>"),
 ]
 home_hi = f'''
 <section class="hero"><div class="wrap"><div>
@@ -1116,6 +1133,7 @@ rows_hi = [
  ("हमारे सर्वर के सुरक्षा लॉग (आपके बारे में नहीं)", "हमलों का पता लगाने और जाँच के लिए, जैसा CERT-In निर्देश (2022) माँगते हैं: सर्वर लॉगिन, फ़ायरवॉल द्वारा रोके गए कनेक्शन, मालिक-पैनल की गतिविधि। इनमें आपके संदेश, आपका Raazdar इस्तेमाल या सामान्य उपयोगकर्ताओं के IP पते <b>कभी नहीं</b> होते", "हमारा सर्वर, और भारत में रखी मासिक प्रति", "180 दिन"),
  ("हटाई गई ID (केवल नियम तोड़ने पर)", "गंभीर दुरुपयोग, जैसे बाल-सुरक्षा उल्लंघन, के लिए हटाई गई ID को दोबारा साइन अप करने से रोकने के लिए", "हमारा सर्वर, डिस्क पर", "जब तक हम हटाना समाप्त करने का निर्णय न लें"),
  ("आपके भेजे ईमेल", "जवाब देने या शिकायत सुलझाने के लिए", "हमारा ईमेल प्रदाता", "समाधान के 12 महीने बाद तक"),
+ ("जुड़े हुए डिवाइस की सूची (केवल डिवाइस जोड़ने पर)", "आपके हर डिवाइस तक अलग एन्क्रिप्टेड कॉपी पहुँचाने के लिए", "हमारा सर्वर (केवल मेमोरी में): बेतरतीब 6-अक्षर के डिवाइस नाम और उनकी सार्वजनिक कुंजियाँ। <b>आपके लिखे नाम, मॉडल या लोकेशन नहीं</b>", "डिवाइस हटाने या अकाउंट मिटाने तक"),
 ]
 privacy_hi = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">गोपनीयता सूचना</span><h1>गोपनीयता सूचना</h1><p>डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 और DPDP नियम, 2025 के अंतर्गत जारी।</p></div></section>
@@ -1165,6 +1183,7 @@ CMP_ROWS = [
  ("Built-in scam message checker", "<b>Yes</b>, on your phone", "No", "No", "No"),
  ("Works over Tor (.onion)", "<b>Yes</b>", "No", "No", "No"),
  ("Tor built into the app (one switch hides your IP)", "<b>Yes</b>, Android", "No", "No", "No"),
+ ("Same account on a computer or tablet", "<b>Yes</b>, up to 4 linked devices", "Yes, up to 4", "Yes, up to 5", "Yes"),
  ("Calls hide your IP address", "<b>Always</b>, every call is relayed", "Optional setting", "Optional setting", "Optional setting"),
  ("Works nearby without internet", "<b>Yes</b>, Bluetooth (Android app)", "No", "No", "No"),
  ("Ads or AI assistant in chats", "<b>No</b>", "Meta AI built in", "No", "Ads in public channels"),
@@ -1254,6 +1273,7 @@ bizp = f'''
 <tr><td>Reaching everyone</td><td>An announcement channel only admins can post in</td></tr>
 <tr><td>Talking to clients</td><td>Guest links: a client taps a link, types their name and messages you</td></tr>
 <tr><td>Meetings</td><td>Encrypted group voice (up to 8) and video (up to 4) calls</td></tr>
+<tr><td>Phone and office computer</td><td>Each colleague can use the same ID on their phone and their office computer (linked devices), and remove a device in one tap</td></tr>
 <tr><td>More than one manager</td><td>Several admins; usage report and staff directory export</td></tr>
 </tbody></table></div>
 <h2>Pricing</h2>

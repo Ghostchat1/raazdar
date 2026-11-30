@@ -76,6 +76,15 @@ Encrypted voice and video calls, group calls, voice notes, files up to 25 MB (6
 
 ## Scam shield 
 Fake invitation apps and disguised files are blocked, and “Is this safe?” spots India's common scam messages and links. It all runs on your phone. 
+
+## Phone, computer, tablet 
+Use the same ID on up to 4 more devices. Each one gets its own keys and its own sealed copy of every message. 
+
+## Hide your IP with one switch 
+Tor is built into the Android app: turn on “Hide my IP” and not even we can see where you connect from. 
+
+## Sign out, or vanish 
+Lock the app, sign out of one device, or erase everything in two seconds. Your choice, every time. 
  
  Explore all features 
 
@@ -113,7 +122,7 @@ How Raazdar compares with the messaging apps most people use every day.
  Calculator disguise & decoy account 
  Yes 
  No 
- Works over Tor (.onion) 
+ Tor built in: hide your IP with one switch 
  Yes 
  No 
  Built-in scam message checker 
@@ -291,6 +300,8 @@ Designed with journalists, lawyers and anyone under pressure in mind.
 - 
  Panic: hold the lock two seconds to erase everything 
 - 
+ Sign out of one device without deleting your account 
+- 
  Duress passcode that silently wipes instead of unlocking 
 - 
  Auto-erase if the app isn't opened for days 
@@ -307,11 +318,14 @@ Designed with journalists, lawyers and anyone under pressure in mind.
 
 ## The details that matter 
 
+## Linked devices 
+Use the same ID on a computer or tablet too, up to 4 more devices. Each device has its own keys; remove one any time and it erases itself. 
+
 ## Move phones safely 
 Move to a new phone with a one-time QR link (works once, expires in 10 minutes), or restore an encrypted backup with your passcode. 
 
-## Tor hidden service 
-Use our .onion address to hide your IP address from everyone, including us. 
+## Hide my IP (Tor) 
+One switch in the Android app sends everything through Tor. On iPhone or a computer, open our .onion address in Onion Browser or Tor Browser. 
 
 ## Locked vault 
 Everything on your device is encrypted with your passcode. Ten wrong tries and it erases itself. 
@@ -326,7 +340,7 @@ Every member gets a separately encrypted copy, so the server never sees a group.
 Add someone by scanning their code. No directory, no search, no way to be found by strangers. 
 
 ## Works everywhere 
-iPhone, Android and any computer browser. Install it on your home screen like an app. 
+iPhone, Android, Windows, Mac, Linux and any browser. Install it on your home screen like an app. 
 
 ## Built for India's DPDP Act 
 Clear notice, real consent, your rights honoured, and a named grievance officer. 
@@ -371,8 +385,8 @@ Messages are padded to fixed sizes and your app sends random dummy traffic, so a
 ## Signed, rotating prekeys 
 Prekeys are signed by your identity key and rotate daily, so a server can't swap in its own keys unnoticed. Compare safety numbers to be sure. 
 
-## Tor onion service 
-Connect through Tor and no one, not your ISP and not us, learns your IP address. 
+## Tor, built in 
+Turn on “Hide my IP” in the Android app, or open our .onion address, and no one, not your ISP and not us, learns your IP address. Nothing is sent until Tor is connected. 
 
 ## Tested & public 
 Our code is public on GitHub, and our protocol is published . Our November 2026 internal security assessment (OWASP and VAPT) is on the Transparency page. An independent audit is planned. 
@@ -396,7 +410,10 @@ Here is everything that passes through our server, and what it can learn.
  Your anonymous ID & public keys 
  Yes, needed to deliver to you While your account exists (memory only) 
 
- Your IP address Briefly, to keep the connection open. Hidden entirely over Tor Not logged 
+ Your linked devices 
+ Random 6-letter device names and their public keys, signed by your ID Until you remove the device (memory only) 
+
+ Your IP address Briefly, to keep the connection open. Hidden entirely with “Hide my IP” or the Tor address Not logged 
 
  Threat model 
 
@@ -412,6 +429,8 @@ Plain answers to "what if…", including the cases where no app can help.
  Your internet provider or Wi-Fi owner watches your traffic Yes Everything is encrypted. They can see that you connect to Raazdar, unless you use the Tor address. 
 
  Someone sends you a doctored invite link or QR code, putting themselves in the middle If you check Messages flow, but your safety number and call pictures won't match your contact's. Compare them once, in person or on a video call. 
+
+ Someone tricks you into linking their computer to your account (a fake QR code or link) If you check Only you can link a device, from You → Linked devices on your own phone, and the link needs your passcode. Never scan or open a Raazdar link someone else sends you, and remove any device you don't recognise; it is cut off at once. 
 
  Your phone is stolen while locked With a strong passcode Everything is encrypted with your passcode (PBKDF2, 600,000 rounds, AES-256). A short passcode can be guessed offline; use a few random words. 
 
@@ -601,6 +620,8 @@ One private messenger for partners, staff and clients, controlled by your firm a
 
  Meetings Encrypted group voice (up to 8) and video (up to 4) calls 
 
+ Phone and office computer Each colleague can use the same ID on their phone and their office computer (linked devices), and remove a device in one tap 
+
  More than one manager Several admins; usage report and staff directory export 
 
 ## Pricing 
@@ -644,6 +665,7 @@ Raazdar gives you chats, groups, files and calls like WhatsApp, with no phone nu
  Built-in scam message checker Yes , on your phone No No No 
  Works over Tor (.onion) Yes No No No 
  Tor built into the app (one switch hides your IP) Yes , Android No No No 
+ Same account on a computer or tablet Yes , up to 4 linked devices Yes, up to 4 Yes, up to 5 Yes 
  Calls hide your IP address Always , every call is relayed Optional setting Optional setting Optional setting 
  Works nearby without internet Yes , Bluetooth (Android app) No No No 
  Ads or AI assistant in chats No Meta AI built in No Ads in public channels 
@@ -694,6 +716,8 @@ Install the app directly. Its code is bundled inside, it blocks screenshots, and
 - Tap Download APK below. 
 - Open the file. If asked, allow Install unknown apps for your browser. 
 - Open Raazdar and create your ID. 
+ 
+Want to hide your IP address? Turn on You → Security → Hide my IP (Tor) : Tor is built into the app. 
  Download APK 
 
 Installed a test version before 27 Nov 2026? Uninstall it once (after saving a backup). Official releases are signed with our permanent key, so future updates install over each other. 
@@ -707,6 +731,15 @@ The desktop app blocks screenshots of its window and only ever opens Raazdar. Or
  Use in browser 
 
 The desktop apps aren't code-signed by Microsoft or Apple yet, which is why your computer warns. Check your file against the release's SHA256SUMS.txt. 
+
+## Already have Raazdar? Add a computer 
+Use the same ID on a computer or tablet as a linked device , up to 4 of them. 
+ 
+- On your phone: You → Linked devices → Link a new device . 
+- On the computer: scan the QR code with its camera, or open the link it shows. 
+- Enter your passcode . Your chats are copied once, then both stay in step. 
+ 
+The link works once and expires in 10 minutes. Never use a Raazdar link someone else sent you. 
 
 ## Tor (hide your IP address) 
 Hide your IP address from everyone, including us. Use Tor Browser on a computer or Onion Browser on iPhone, and open: 
