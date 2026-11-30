@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.8"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.9"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -274,10 +274,12 @@ async function register(state = S) {
   if (state.me.dev) return registerDevice(state);
   const cur = state.spks[state.spks.length - 1];
   if (!state.me.pow) { state.me.pow = await solvePow(state.me.signPub, 18); if (state === S) persist(); } // solved once per account
-  const send = () => fetch(BASE() + "/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sign: state.me.signPub, ecdh: state.me.ecdhPub, sig: state.me.sig, spk: spkPublic(cur), pow: state.me.pow, ...(state.me.consent ? { consent: state.me.consent } : {}) }) });
+  const send = () => fetch(BASE() + "/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sign: state.me.signPub, ecdh: state.me.ecdhPub, sig: state.me.sig, spk: spkPublic(cur), pow: state.me.pow, ...(state.me.consent ? { consent: state.me.consent } : {}), ...(obInvite ? { invite: obInvite } : {}) }) });
   let r = await send(), j = await r.json().catch(() => ({}));
   if (r.status === 400 && j.bits) { await sleep(0); state.me.pow = await solvePow(state.me.signPub, j.bits); if (state === S) persist(); r = await send(); j = await r.json().catch(() => ({})); }
   if (r.status === 503) throw new Error("The server is full right now — try again later");
+  if (r.status === 403 && j.error === "invite") { showInviteBox(true); const e = new Error(j.message || "This is a private server. You need an invite code."); e.invite = true; throw e; }
+  if (r.status === 429) throw new Error(j.error || "Too many tries. Wait a while.");
   if (!r.ok || j.id !== state.me.id) throw new Error("Couldn't reach the server");
 }
 async function registerDevice(state = S) { // linked device: register this device's own prekey under the shared ID
@@ -2848,6 +2850,10 @@ $("#ob-create").onclick = async () => {
   }
   if (weakPass(p1)) return err("#ob-err", weakPass(p1));
   if (p1 !== p2) return err("#ob-err", "Passcodes don't match");
+  const iv = ($("#ob-invite").value || "").trim(), im = iv.match(/RZI(?:-[0-9A-F]{4}){5}/i);
+  if (!$("#ob-invite-wrap").classList.contains("hidden") && !im) return err("#ob-err", "Enter your invite code (it starts with RZI-)");
+  obInvite = im ? im[0].toUpperCase() : "";
+  if (NATIVE && !$("#ob-server").value.trim()) { const sm = iv.match(/(https:\/\/[a-z0-9.-]+(:\d+)?|http:\/\/[a-z2-7]{56}\.onion(:\d+)?)\/app/i); if (sm) $("#ob-server").value = sm[1]; } // a pasted invite link carries the server address
   if (NATIVE) {
     const sv = $("#ob-server").value.trim().replace(/\/+$/, "");
     if (!/^(https:\/\/[a-z0-9.-]+(:\d+)?|http:\/\/[a-z2-7]{56}\.onion(:\d+)?|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i.test(sv)) return err("#ob-err", "Enter the server address, e.g. http://abc…xyz.onion");
@@ -2866,12 +2872,28 @@ $("#ob-create").onclick = async () => {
     vaultKdf = await localKdf();
     vaultSalt = rand(16); vaultKey = await deriveVaultKey(p1, vaultSalt, vaultKdf.iter, vaultKdf.h);
     if (BUILTIN_CRYPTO) b.textContent = "Almost done…";
-    await register(); await flush(); LS.set("fails", "0"); LS.set("seen", String(Date.now()));
+    await register(); obInvite = ""; try { sessionStorage.removeItem("rz-join"); } catch {} await flush(); LS.set("fails", "0"); LS.set("seen", String(Date.now()));
     $("#ob-pass").value = $("#ob-pass2").value = "";
     await start(); setTimeout(myIdDialog, 250);
   } catch (e) { S = null; err("#ob-err", e.message || "Something went wrong"); b.disabled = false; b.textContent = "Create anonymous ID"; }
 };
 $("#ob-restore").onclick = () => { powStop = true; restoreDialog(); }; // free the CPU for the restore
+
+// ---- private servers (invite-only) ----
+let obInvite = "";
+function showInviteBox(on, name) {
+  $("#ob-invite-wrap").classList.toggle("hidden", !on);
+  const n = $("#ob-priv"); n.classList.toggle("hidden", !on);
+  if (on) n.textContent = (name ? "🔐 " + name + " · private Raazdar server. " : "🔐 Private Raazdar server. ") + "Only people with an invite can join.";
+}
+(function privateJoin() {
+  // the code survives the privacy-consent page in this tab only (sessionStorage), never in the address bar
+  const m = location.hash.match(/^#join=(RZI(?:-[0-9A-F]{4}){5})$/i);
+  if (m) { try { sessionStorage.setItem("rz-join", m[1].toUpperCase()); } catch {} history.replaceState(null, "", location.pathname + location.search); }
+  let j0 = ""; try { j0 = sessionStorage.getItem("rz-join") || ""; } catch {}
+  if (j0) { $("#ob-invite").value = j0; showInviteBox(true); }
+  if (!NATIVE) fetch("/api/server").then((r) => r.json()).then((j) => { if (j.private) showInviteBox(true, j.name); }).catch(() => {});
+})();
 
 async function enter(v) {
   S = v.state; vaultKey = v.key; vaultSalt = v.salt; vaultKdf = v.kdf || vaultKdf;

@@ -1,0 +1,121 @@
+# Raazdar Private: playbook for families and family offices
+
+Everything needed to sell, set up, look after and hand over a private Raazdar server.
+Public page: https://raazdar.app/private
+
+---
+
+## 1. Before the first meeting
+
+- Find them through people they already trust: their CA, family-office head, private banker or senior lawyer. Not ads.
+- Bring nothing printed with their name on it. Discretion is part of the product.
+- Questions to ask:
+  1. Who needs to talk to whom? (family, directors, CFO, lawyers, house staff)
+  2. How many people, and how many phones and computers?
+  3. iPhone or Android? (iPhone uses the web app in Safari until the iPhone app is out)
+  4. Where should the server live: a data centre in India in their company's name, or their office?
+  5. Has anything already gone wrong? (leaked chat, SIM swap, a departing employee)
+  6. Who in their team handles IT? They become the "backup person" for alerts.
+
+## 2. The proposal (one page)
+
+1. **What they get:** their own invite-only server, setup in person, a phone safety check for every person, training, the Guardian, the handover pack, the care plan.
+2. **Server:** where it lives and in whose name (always theirs).
+3. **People and devices:** a number.
+4. **Care plan** (pick one):
+
+| Plan | Response time | Includes |
+|---|---|---|
+| Essential | Next working day | Updates every quarter, Guardian alerts to you and their IT person |
+| Priority | 4 hours, 9 AM to 9 PM | Monthly updates, a phone safety re-check every 6 months |
+| Concierge | 1 hour, any time | Updates within a week of release, a re-check every quarter, an in-person visit each year |
+
+5. **Price:** one-time setup plus yearly care. Indicative ranges, to adjust after the first deals: setup ₹3–10 lakh, care ₹6–25 lakh a year. Buyers at this level judge quality by price; don't discount the first quote.
+6. **Continuity:** they own everything; the Guardian, backup person, handover pack and sealed passwords (section 5).
+7. **Honest limits:** iPhone currently uses the web app; the independent audit status; Raazdar can't protect a phone that is already compromised, which is why the phone safety check matters.
+
+## 3. Setup day
+
+**Server (before the visit)**
+- [ ] Server in the client's name (their card, their account). Ubuntu, at least 2 GB RAM.
+- [ ] Domain in the client's name, e.g. `chat.theirfamily.in`. Never a domain that names the family.
+- [ ] Install Raazdar, run `bash deploy/harden.sh`, the domain setup and the call setup (`setup-calls.sh`).
+- [ ] `ghostchat-update` once: the Guardian is switched on automatically.
+- [ ] Owner panel: change the admin key, turn on two-step sign-in, turn on phone alerts.
+- [ ] Private & continuity: turn on **invite-only**, name it (e.g. "K Family"), add the **backup person**.
+- [ ] Make one invite per person, labelled with their first name and role.
+
+**With each person (in person, phone in their hand)**
+- [ ] Phone safety check (section 4).
+- [ ] Install the Android app (or add the web app to the iPhone home screen).
+- [ ] Open their invite link and create their ID. Help them choose a strong passcode of four random words, and never write it down for them.
+- [ ] Android: turn on fingerprint unlock (Menu → Unlock & auto-lock).
+- [ ] Set a **duress passcode** and explain it.
+- [ ] Explain panic wipe and disappearing messages; set the family default.
+- [ ] Add them to the right groups.
+- [ ] Make an encrypted backup and keep it where they choose.
+
+**Training (30 minutes, family together)**
+- [ ] How to verify a safety number in person.
+- [ ] What to do if a phone is lost: call the IT person, who removes the ID in the owner panel; then a new invite.
+- [ ] Never share a passcode, never send an invite link in a group.
+
+## 4. Phone safety check (each person)
+
+The phone is the real target, so do this with every person and repeat it on the care-plan schedule.
+
+**Both platforms**
+- [ ] The phone runs a supported OS version and has all updates installed.
+- [ ] Screen lock: 6+ digit PIN or longer; fingerprint or face on; lock after 1 minute or less.
+- [ ] Remove apps they don't recognise, and anything that can see the screen or control the phone (remote-access apps, unknown "accessibility" apps, unknown device-management profiles).
+- [ ] Mobile operator: ask for a SIM-swap / port-out lock, and use a separate, private number for banking OTPs.
+- [ ] Email and cloud accounts: two-step verification with an authenticator app or security key, not SMS. Check recovery phone and email.
+- [ ] Turn off cloud backup of other chat apps if those chats are sensitive.
+
+**Android**
+- [ ] Play Protect on. No "unknown sources" left enabled.
+- [ ] Settings → Security → Device admin apps: only expected entries.
+- [ ] Settings → Accessibility: no unknown services switched on.
+- [ ] Raazdar's own Scam-protection check (in the app) shows no remote-control or screen-reading apps.
+
+**iPhone**
+- [ ] Settings → General → VPN & Device Management: no unknown profiles.
+- [ ] Consider **Lockdown Mode** (Settings → Privacy & Security) for people who are likely targets. It blocks most known spyware routes. Explain that some websites and attachments behave differently.
+- [ ] Turn on Stolen Device Protection.
+
+**Signs of spyware (escalate, don't diagnose alone)**
+- Unexplained battery drain or heat, the camera or mic light coming on unexpectedly, unknown profiles or apps that come back after removal, messages from Apple about state-sponsored attacks.
+- For a suspected targeted attack: isolate the phone (don't wipe it yet), give the person a clean phone, and get a forensic analysis using tools such as MVT (Mobile Verification Toolkit).
+
+## 5. Continuity kit: "what if Mohit is unavailable"
+
+Give this to the family on handover day:
+
+1. **Owner panel → Private & continuity → Handover pack.** Fill in the contacts, then print two copies: one for the family, one for their lawyer.
+2. **Sealed envelope**, signed across the seal, kept with their lawyer. It contains:
+   - the hosting company login (in the family's name) and its two-step recovery codes,
+   - the domain registrar login,
+   - the server's root password or SSH key, on a USB drive,
+   - the owner-panel admin key and two-step recovery method.
+   Change everything in it whenever someone with access leaves, and reseal it.
+3. **Backup person** set in the owner panel (their IT person), so alerts don't depend on you.
+4. **Guardian** running (owner panel shows "All good").
+5. **The code** is public at github.com/raazdarapp/raazdar (AGPL). Any competent engineer can update or rebuild the server from the handover pack.
+6. **Optional escrow:** a dated copy of the release they run (the `ghostchat.zip` from the repo) on the same USB drive.
+
+## 6. Independent audit (to arrange)
+
+Families and family offices will ask for a third-party report. Get one from a **CERT-In empanelled** information-security auditor (CERT-In publishes the list on its website). Scope:
+- web app and API penetration test (OWASP ASVS),
+- server hardening review,
+- Android app test (OWASP MASVS),
+- a cryptography design review of the encryption protocol (ideally by a separate specialist).
+
+Publish a summary on the Security page and share the full report with clients under NDA.
+
+## 7. Care plan routine
+
+- **Weekly:** look at each client's Guardian status (owner panel) or their alerts.
+- **On every Raazdar release:** update each client server (`ghostchat-update`) within the plan's window, and check the owner panel afterwards.
+- **On the plan's schedule:** repeat the phone safety check.
+- **Every year:** rotate the admin key, check the sealed envelope is up to date, and re-print the handover pack.

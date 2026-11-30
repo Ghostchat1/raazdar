@@ -13,7 +13,7 @@ Key facts:
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.8 (30 November 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.9 (1 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home](https://raazdar.app/): what Raazdar is

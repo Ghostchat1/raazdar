@@ -224,3 +224,10 @@ details.sign { margin: 6px 0 12px; } details.sign summary { cursor: pointer; col
 /* secret boxes drawn as dots without being password fields (so browsers never offer to save them) */
 input.secret-in { -webkit-text-security: disc; text-security: disc; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; }
 input.secret-in.shown { -webkit-text-security: none; text-security: none; }
+
+/* private & continuity */
+.ivlist { margin: 12px 0; display: grid; gap: 10px; }
+.ivitem { display: flex; gap: 14px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--bg2); }
+.ivitem .qrbox { width: 112px; height: 112px; padding: 6px; } .ivitem .qrbox svg { width: 100px; height: 100px; }
+.ivitem code { word-break: break-all; display: block; margin-top: 4px; }
+.st.open { color: var(--ok); } .st.used { color: var(--muted); } .st.expired, .st.revoked { color: var(--faint); }

@@ -58,13 +58,14 @@ $("#login-form").onsubmit = signIn;
 $("#out").onclick = signOut;
 
 // ---------- navigation ----------
-const VIEWS = { overview: ["Overview", "Live server health. Refreshes every 15 seconds."], money: ["Money", "Revenue, refunds, invoices and the ledger for your accountant."], reports: ["Reports", "Abuse reports, privacy requests and complaints, with their legal deadlines."], analytics: ["Analytics", "Daily totals for the last 30 days. Counts only, never people."], codes: ["Codes & plans", "Make, check and cancel voucher codes."], safety: ["Safety & notices", "Lawful requests, abuse removals and the in-app notice."], activity: ["Activity & logs", "Audit trail and CERT-In security logs."], settings: ["Security & server", "Two-step sign-in, admin key and backups."] };
+const VIEWS = { overview: ["Overview", "Live server health. Refreshes every 15 seconds."], money: ["Money", "Revenue, refunds, invoices and the ledger for your accountant."], reports: ["Reports", "Abuse reports, privacy requests and complaints, with their legal deadlines."], analytics: ["Analytics", "Daily totals for the last 30 days. Counts only, never people."], codes: ["Codes & plans", "Make, check and cancel voucher codes."], safety: ["Safety & notices", "Lawful requests, abuse removals and the in-app notice."], activity: ["Activity & logs", "Audit trail and CERT-In security logs."], settings: ["Security & server", "Two-step sign-in, admin key and backups."], private: ["Private & continuity", "Invite-only server, the Guardian self-repair agent, a backup person and the handover pack."] };
 function show(v) {
   $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
   $$(".view").forEach((s) => s.classList.toggle("hidden", s.dataset.view !== v));
   $("#vtitle").textContent = VIEWS[v][0]; $("#vsub").textContent = VIEWS[v][1];
   if (v === "activity") loadActivity();
   if (v === "settings") loadAlerts();
+  if (v === "private" && self.loadPrivate) loadPrivate();
   if (v === "money") loadMoney();
   if (v === "reports") loadReports();
   if (v === "analytics") loadAnalytics();

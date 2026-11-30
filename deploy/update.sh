@@ -36,16 +36,39 @@ chmod +x /usr/local/bin/ghostchat-update
 
 bash "$SRC/deploy/security-logs.sh" || true
 
+# Guardian: the self-repair agent (checks every 5 minutes; see deploy/guardian.sh)
+install -m 700 "$SRC/deploy/guardian.sh" /usr/local/sbin/raazdar-guardian
+cat > /etc/systemd/system/raazdar-guardian.service <<'GSV'
+[Unit]
+Description=Raazdar Guardian (self-repair checks)
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/raazdar-guardian
+Nice=10
+GSV
+cat > /etc/systemd/system/raazdar-guardian.timer <<'GTM'
+[Unit]
+Description=Run the Raazdar Guardian every 5 minutes
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+[Install]
+WantedBy=timers.target
+GTM
+systemctl daemon-reload; systemctl enable --now raazdar-guardian.timer >/dev/null 2>&1 && echo "✅ Guardian on (checks and repairs the server every 5 minutes)"
+
 systemctl daemon-reload
 systemctl restart ghostchat
 sleep 2
 if systemctl is-active --quiet ghostchat; then
   echo "✅ Raazdar updated: v$(grep -oE 'APP_VER = "Raazdar [0-9.]+' $APP/public/app.js | grep -oE '[0-9.]+$')"
   sleep 1
-  APP="$APP" bash "$SRC/deploy/indexnow.sh" || true
+  [ -f /var/lib/raazdar/private.on ] || APP="$APP" bash "$SRC/deploy/indexnow.sh" || true
   if [ -f /var/lib/raazdar/admin.key ]; then
     # the key is no longer printed here (it ended up in screenshots); show it only when asked
-    echo "🔑 Owner panel: https://raazdar.app/admin  ·  admin key: cat /var/lib/raazdar/admin.key  ·  turn on two-step sign-in in Security & server"
+    echo "🔑 Owner panel: https://$(grep -oE '^[a-z0-9.-]+\.[a-z]{2,}' /etc/caddy/Caddyfile 2>/dev/null | head -1 || echo raazdar.app)/admin  ·  admin key: cat /var/lib/raazdar/admin.key  ·  turn on two-step sign-in in Security & server"
     echo "   (keep it secret; to change it: rm /var/lib/raazdar/admin.key && systemctl restart ghostchat)"
   fi
 else

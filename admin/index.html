@@ -42,6 +42,7 @@
       <a data-v="codes"><svg viewBox="0 0 24 24"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>Codes &amp; plans</a>
       <a data-v="safety"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Safety &amp; notices</a>
       <a data-v="activity"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Activity &amp; logs</a>
+      <a data-v="private"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.5"/></svg>Private &amp; continuity</a>
       <a data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Security &amp; server</a>
     </nav>
     <div class="side-foot"><span id="ver" class="tiny muted"></span></div>
@@ -273,6 +274,53 @@
       </div>
     </section>
 
+    <!-- PRIVATE & CONTINUITY -->
+    <section class="view hidden" data-view="private">
+      <div class="card">
+        <div class="card-h"><h3>Private server (invite-only)</h3><span id="pvpill" class="pill"></span></div>
+        <p class="muted">For a family or firm running its own Raazdar. When on, nobody can create a new ID here without a one-time invite from you. Existing members aren't affected. The server is also hidden from search engines and opens straight into the app.</p>
+        <div class="row"><label class="field"><span>Name shown to people joining</span><input id="pvname" maxlength="60" placeholder="e.g. Kapoor Family" autocomplete="off"></label>
+          <button class="btn gold" id="pvon">Turn on invite-only</button><button class="btn ghost hidden" id="pvoff">Turn off</button></div>
+        <div id="pvstats" class="tiny muted"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Invite someone</h3></div>
+        <p class="muted">Each invite works once. Send the link privately (in person, or on a call). The server keeps only your label and whether it was used, never which ID used it.</p>
+        <div class="grid2">
+          <label class="field"><span>Label (only you see it)</span><input id="ivlabel" maxlength="60" placeholder="e.g. Ravi (CFO)" autocomplete="off"></label>
+          <div class="row"><label class="field"><span>Valid for (days)</span><input id="ivdays" type="number" min="1" max="90" value="7"></label><label class="field"><span>How many</span><input id="ivcount" type="number" min="1" max="50" value="1"></label></div>
+        </div>
+        <button class="btn gold" id="ivmake">Make invite</button>
+        <div id="ivout" class="hidden"><div class="ivlist" id="ivlist"></div><div class="row"><button class="btn ghost sm" id="ivcopy">Copy all links</button></div><p class="tiny warn-t">Shown once. Anyone with a link can join, so send each one only to that person.</p></div>
+        <div class="tblwrap"><table class="tbl"><thead><tr><th>Label</th><th>Made</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody id="ivtable"></tbody></table></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h"><h3>Guardian</h3><span id="gdpill" class="pill"></span></div>
+          <p class="muted">The server's self-repair agent. Every 5 minutes it checks Raazdar, the web and call services, disk, memory, the HTTPS certificate and security updates, fixes what it can and alerts your phone about the rest. It never reads messages and never installs Raazdar updates on its own.</p>
+          <div id="gdbody" class="kv"></div>
+          <ul class="feed" id="gdhist"></ul>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Backup person for alerts</h3><span id="bkpill" class="pill"></span></div>
+          <p class="muted">A second phone that gets the same alerts: the family's IT person, or Raazdar support. If you're unavailable, someone still knows when the server needs attention. Turn on phone alerts in Security &amp; server first.</p>
+          <div id="bk-off"><button class="btn gold" id="bkon">Add a backup person</button></div>
+          <div id="bk-on" class="hidden"><p class="tiny">Ask them to install <b>ntfy</b> and subscribe to this private address:</p><div class="qrwrap"><div id="bkqr" class="qrbox"></div><code id="bkurl"></code></div><div class="row"><button class="btn ghost sm" id="bkcopy">Copy address</button><button class="btn danger sm" id="bkoff">Remove</button></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Handover pack</h3><span class="pill tiny">If Mohit is unavailable</span></div>
+        <p class="muted">A plain-language guide to this exact server: what runs where, what the Guardian does, how to update, back up, restore or move it, and who to call. It contains no keys or passwords. Print it and keep one copy with the family and one with your lawyer, together with the sealed envelope of server passwords (see the guide).</p>
+        <div class="grid2">
+          <label class="field"><span>Family's IT contact (name, phone)</span><input id="hoit" class="sens" autocomplete="off" placeholder="e.g. Anil, +91 98xxx xxxxx"></label>
+          <label class="field"><span>Raazdar support (name, phone, email)</span><input id="hosup" class="sens" autocomplete="off" placeholder="Mohit Sharma, mohit@raazdar.app"></label>
+          <label class="field"><span>Where the sealed passwords are kept</span><input id="hoesc" class="sens" autocomplete="off" placeholder="e.g. with Adv. R. Mehta, Ludhiana"></label>
+          <label class="field"><span>Hosting company and account owner</span><input id="hohost" class="sens" autocomplete="off" placeholder="e.g. Hostinger, account in the family office's name"></label>
+        </div>
+        <div class="row"><button class="btn gold" id="hoprint">Print / save as PDF</button><button class="btn ghost" id="hodl">Download</button></div>
+      </div>
+    </section>
+
     <!-- SETTINGS -->
     <section class="view hidden" data-view="settings">
       <div class="grid2">
@@ -328,5 +376,6 @@
 <script src="/qr.js"></script>
 <script src="/admin/app.js"></script>
 <script src="/admin/legal.js"></script>
+<script src="/admin/private.js"></script>
 </body>
 </html>

@@ -233,7 +233,7 @@ let plans = null, licKey = null;
 function savePlans() {
   const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], banned: plans.banned || [], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "",
     // fix: online orders (7 days) and paid counts were kept in memory only and lost on every restart
-    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {}, legal: plans.legal || [], legalSeq: plans.legalSeq || {} };
+    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {}, legal: plans.legal || [], legalSeq: plans.legalSeq || {}, priv: plans.priv || null, invites: plans.invites || {} };
   try { fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify(out), { mode: 0o600 }); fs.renameSync(STATE_FILE + ".tmp", STATE_FILE); } catch {}
 }
 async function loadPlans() {
@@ -250,7 +250,7 @@ async function loadPlans() {
   plans.pub = await subtle.importKey("jwk", pubJwk, CURVE, false, ["verify"]);
   try { if (!fs.existsSync(ADMIN_FILE)) fs.writeFileSync(ADMIN_FILE, crypto.randomBytes(24).toString("base64url") + "\n", { mode: 0o600 }); } catch {}
 }
-const plansReady = loadPlans();
+const plansReady = loadPlans().then((r) => { try { privMark(); } catch {} return r; });
 const adminLock = { t: 0, n: 0, until: 0 };
 // ---- owner panel: sessions, two-step login (authenticator app), 24-hour history ----
 // The admin key (or key + 6-digit code) is exchanged for a short-lived session token kept in RAM only.
@@ -391,8 +391,8 @@ function alert(title, msg, { prio = 3, tag = "bell", key = "", every = 0 } = {})
   const c = alertCfg(); if (!c) return false;
   if (key && every) { const l = alertLast.get(key) || 0; if (Date.now() - l < every) return false; alertLast.set(key, Date.now()); }
   if (c.mute && c.mute[tag]) return false;
-  try {
-    const body = String(msg).slice(0, 1000), req = https.request({ host: "ntfy.sh", path: "/" + c.topic, method: "POST", timeout: 10000,
+  for (const topic of [c.topic, c.backup].filter((t) => /^[A-Za-z0-9_-]{20,64}$/.test(t || ""))) try { // the owner's phone, plus a backup person if set
+    const body = String(msg).slice(0, 1000), req = https.request({ host: "ntfy.sh", path: "/" + topic, method: "POST", timeout: 10000,
       headers: { Title: String(title).replace(/[^\x20-\x7e]/g, "").slice(0, 120), Priority: String(prio), Tags: tag, "Content-Length": Buffer.byteLength(body) } });
     req.on("error", () => {}); req.on("timeout", () => req.destroy()); req.end(body);
   } catch {}
@@ -401,6 +401,15 @@ function alert(title, msg, { prio = 3, tag = "bell", key = "", every = 0 } = {})
 
 // ---- reports & grievances inbox (IT Rules 2021: acknowledge in 24 h, resolve in 15 days) ----
 const REPORT_CATS = { abuse: "Abuse or harassment", child: "Child safety", scam: "Scam or fraud", privacy: "Privacy or data request (DPDP)", security: "Security vulnerability", payment: "Payment or refund", other: "Something else" };
+// ---- Private server (invite-only), for families and firms running their own Raazdar ----
+// When on, a NEW ID can only sign up with a one-time invite code made in the owner panel. The server keeps only
+// a hash of each code, the owner's own label ("Ravi, CFO") and whether it was used: never which ID used it.
+const isPrivate = () => !!(plans && plans.priv && plans.priv.on);
+const PRIV_MARK = path.join(STATE_DIR, "private.on"); // read by deploy scripts (e.g. no search-engine pings)
+function privMark() { try { if (isPrivate()) fs.writeFileSync(PRIV_MARK, "1"); else fs.rmSync(PRIV_MARK, { force: true }); } catch {} }
+const invHash = (code) => createHash("sha256").update("rz-invite:" + String(code || "").trim().toUpperCase()).digest("hex");
+function inviteFor(code) { const h = invHash(code), v = plans && plans.invites && plans.invites[h]; return v && !v.used && !v.revoked && v.exp > Date.now() ? [h, v] : null; }
+const inviteTries = new Map(); setInterval(() => inviteTries.clear(), 3600e3).unref();
 const reportRate = new Map(); // RAM only, cleared hourly: limits spam, never logged
 setInterval(() => reportRate.clear(), 3600e3).unref();
 function reportsPrune() { const r = plans.reports || {}, cut = Date.now() - 180 * 864e5; for (const [k, v] of Object.entries(r)) if (["resolved", "closed"].includes(v.status) && (v.doneAt || v.t) < cut) delete r[k]; }
@@ -444,7 +453,7 @@ function headers(res, host) {
   res.setHeader("Cache-Control", "no-store");
   res.removeHeader("X-Powered-By");
 }
-const SITE_PAGES = { "/": "index.html", "/features": "features.html", "/security": "security.html", "/download": "download.html", "/faq": "faq.html",
+const SITE_PAGES = { "/private": "private.html", "/": "index.html", "/features": "features.html", "/security": "security.html", "/download": "download.html", "/faq": "faq.html",
   "/privacy": "privacy.html", "/terms": "terms.html", "/contact": "contact.html", "/signin": "signin.html",
   "/about": "about.html", "/transparency": "transparency.html", "/changelog": "changelog.html", "/press": "press.html",
   "/hi": "hi-index.html", "/hi/faq": "hi-faq.html", "/hi/privacy": "hi-privacy.html", "/plus": "plus.html", "/pricing": "plus.html", "/work": "for-business.html",
@@ -489,8 +498,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   }
   try {
+    if (req.method === "GET" && url.pathname === "/api/server") { // what the app needs before sign-up
+      await plansReady;
+      return sendJson(res, 200, { private: isPrivate(), name: isPrivate() ? String(plans.priv.name || "") : "" });
+    }
     if (req.method === "POST" && url.pathname === "/api/register") {
-      const { sign, ecdh, sig, spk, pow, consent } = await readBody(req);
+      const { sign, ecdh, sig, spk, pow, consent, invite } = await readBody(req);
+      await plansReady;
       const signRaw = unb64(sign), ecdhRaw = unb64(ecdh);
       if (signRaw.length !== RAW_LEN || ecdhRaw.length !== RAW_LEN) return sendJson(res, 400, { error: "bad request" });
       if (!(await verify(signRaw, sig, ecdhRaw)) || !(await spkOk(signRaw, spk))) return sendJson(res, 400, { error: "bad request" });
@@ -499,10 +513,18 @@ const server = http.createServer(async (req, res) => {
       if ((plans.banned || []).includes(id)) return sendJson(res, 403, { error: "This ID was removed for breaking Raazdar's terms" });
       const u = db.users[id];
       if (!u && (Object.keys(db.users).length >= MAX_USERS || memTight())) return sendJson(res, 503, { error: "server full" });
+      let inv = null;
+      if (!u && isPrivate()) {
+        const ip = String(req.socket.remoteAddress || ""), n = (inviteTries.get(ip) || 0) + 1; inviteTries.set(ip, n);
+        if (n > 30) return sendJson(res, 429, { error: "Too many tries. Wait an hour." });
+        inv = inviteFor(invite);
+        if (!inv) return sendJson(res, 403, { error: "invite", message: invite ? "That invite code isn't valid, was already used or has expired. Ask for a new one." : "This is a private Raazdar server. You need an invite code to join." });
+      }
       // DPDP Act s.6(10): keep a record of which privacy-notice version this anonymous ID consented to, and when
       const rec = consent && typeof consent.v === "string" && /^[\w.-]{1,20}$/.test(consent.v) && Number.isFinite(+consent.ts) ? { v: consent.v, ts: +consent.ts } : undefined;
       if (!u) { db.users[id] = { sign, ecdh, sig, spk: pubSpk(spk), ...(rec ? { consent: rec } : {}) }; if (plans) { dayRec().ids++; dailyDirty = true; } }
       else if (u.sign === sign) { u.ecdh = ecdh; u.sig = sig; u.spk = pubSpk(spk); if (rec) u.consent = rec; }
+      if (inv) { inv[1].used = Date.now(); savePlans(); } // which ID used it is deliberately not recorded
       save();
       return sendJson(res, 200, { id });
     }
@@ -515,6 +537,7 @@ const server = http.createServer(async (req, res) => {
       const id = await idFromSignKey(signRaw);
       if ((plans.banned || []).includes(id)) return sendJson(res, 403, { error: "This ID was removed for breaking Raazdar's terms" });
       if (gone.has(id)) return sendJson(res, 403, { error: "unlinked" });
+      if (isPrivate() && !db.users[id]) return sendJson(res, 403, { error: "invite", message: "This is a private Raazdar server. Join with an invite first." });
       if (!(await devListOk(signRaw, id, dl))) return sendJson(res, 400, { error: "bad request" });
       let u = db.users[id];
       if (u && u.sign !== sign) return sendJson(res, 400, { error: "bad request" });
@@ -629,8 +652,10 @@ const server = http.createServer(async (req, res) => {
         if (body.action === "create") { c = { topic: "raazdar-" + crypto.randomBytes(18).toString("base64url"), mute: {} }; fs.writeFileSync(ALERT_FILE, JSON.stringify(c), { mode: 0o600 }); secLog("owner panel: phone alerts turned on"); }
         if (body.action === "remove") { try { fs.unlinkSync(ALERT_FILE); } catch {} c = null; secLog("owner panel: phone alerts turned off"); }
         if (body.action === "mute" && c && typeof body.tag === "string") { c.mute = c.mute || {}; c.mute[body.tag] = !!body.on; fs.writeFileSync(ALERT_FILE, JSON.stringify(c), { mode: 0o600 }); }
+        if (body.action === "backup_on" && c) { c.backup = "raazdar-" + crypto.randomBytes(18).toString("base64url"); fs.writeFileSync(ALERT_FILE, JSON.stringify(c), { mode: 0o600 }); secLog("owner panel: backup alert person added"); }
+        if (body.action === "backup_off" && c) { delete c.backup; fs.writeFileSync(ALERT_FILE, JSON.stringify(c), { mode: 0o600 }); secLog("owner panel: backup alert person removed"); }
         if (body.action === "test" && c) alert("Raazdar test alert", "Phone alerts are working. You'll get alerts for new reports, low memory or disk, a locked owner panel and a daily summary.", { tag: "white_check_mark" });
-        return sendJson(res, 200, c ? { on: true, url: "https://ntfy.sh/" + c.topic, topic: c.topic, mute: c.mute || {} } : { on: false });
+        return sendJson(res, 200, c ? { on: true, url: "https://ntfy.sh/" + c.topic, topic: c.topic, mute: c.mute || {}, backup: c.backup ? "https://ntfy.sh/" + c.backup : "" } : { on: false });
       }
       if (op === "analytics") { // daily totals (counts only) + Work organisations active today
         const orgs = new Set(); for (const k of seatsInUse.keys()) orgs.add(k.split(":")[0]);
@@ -692,7 +717,11 @@ const server = http.createServer(async (req, res) => {
         return res.end(raw);
       }
       if (op === "seclogs") { secLog("owner panel: security logs downloaded"); res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename="raazdar-security-logs-${new Date().toISOString().slice(0, 10)}.txt"`, "Cache-Control": "no-store" }); return res.end(secLogsText()); }
-      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup", "analytics", "money", "reports", "report_update", "report_delete", "alerts", "legal"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
+      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup", "analytics", "money", "reports", "report_update", "report_delete", "alerts", "legal", "private", "invite_make", "invite_revoke"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
+      if (op === "guardian") { // status written every 5 minutes by deploy/guardian.sh (the self-repair agent)
+        let g = null; try { g = JSON.parse(fs.readFileSync(path.join(STATE_DIR, "guardian.json"), "utf8")); } catch {}
+        return sendJson(res, 200, { installed: !!g, ...(g || {}), private: isPrivate() });
+      }
       if (op === "stats") {
         let plus = 0, work = 0, sockets = 0; for (const ws of wss.clients) { sockets++; if (ws.tier === "plus") (ws.org ? work++ : plus++); else if (ws.tier === "work") work++; }
         return sendJson(res, 200, {
@@ -720,6 +749,30 @@ const server = http.createServer(async (req, res) => {
       if (op === "cancel") { // block an unused code (refund, leaked code)
         const v = readCode(body.code); if (!v) return sendJson(res, 400, { error: "Not a valid code" });
         plans.spentSet.add(v.spent); savePlans(); return sendJson(res, 200, { ok: true });
+      }
+      if (op === "private") { // invite-only mode on/off and the server's display name
+        plans.priv = plans.priv || { on: false, name: "" };
+        if (typeof body.on === "boolean") plans.priv.on = body.on;
+        if (typeof body.name === "string") plans.priv.name = body.name.replace(/[\r\n<>]/g, "").trim().slice(0, 60);
+        if (typeof body.on === "boolean" || typeof body.name === "string") { savePlans(); privMark(); secLog("owner panel: private server " + (plans.priv.on ? "on" : "off")); }
+        const now = Date.now(), list = Object.entries(plans.invites || {}).map(([h, v]) => ({ h: h.slice(0, 12), label: v.label, t: v.t, exp: v.exp, used: v.used || 0, revoked: !!v.revoked, status: v.revoked ? "revoked" : v.used ? "used" : v.exp < now ? "expired" : "open" })).sort((a, b) => b.t - a.t);
+        return sendJson(res, 200, { on: plans.priv.on, name: plans.priv.name, members: Object.keys(db.users).length, invites: list });
+      }
+      if (op === "invite_make") {
+        const n = Math.min(50, Math.max(1, +body.count || 1)), days = Math.min(90, Math.max(1, +body.days || 7)), label = String(body.label || "").replace(/[\r\n<>]/g, "").trim().slice(0, 60);
+        plans.invites = plans.invites || {}; const codes = [];
+        for (let i = 0; i < n; i++) {
+          const raw = crypto.randomBytes(10).toString("hex").toUpperCase(), code = "RZI-" + raw.match(/.{4}/g).join("-");
+          plans.invites[invHash(code)] = { label: n > 1 && label ? label + " " + (i + 1) : label, t: Date.now(), exp: Date.now() + days * 864e5 }; codes.push(code);
+        }
+        for (const [h, v] of Object.entries(plans.invites)) if ((v.used || v.revoked || v.exp < Date.now()) && Date.now() - v.t > 180 * 864e5) delete plans.invites[h];
+        savePlans(); secLog(`owner panel: ${n} invite(s) made, ${days} days`);
+        return sendJson(res, 200, { codes, days });
+      }
+      if (op === "invite_revoke") {
+        const e = Object.entries(plans.invites || {}).find(([h]) => h.startsWith(String(body.h || "x")));
+        if (!e) return sendJson(res, 404, { error: "Not found" });
+        e[1].revoked = true; savePlans(); secLog("owner panel: invite revoked"); return sendJson(res, 200, { ok: true });
       }
       if (op === "legal") { // register of letters sent to police/agencies: reference, date, agency, law, outcome. Never user IDs.
         plans.legal = plans.legal || [];
@@ -869,6 +922,11 @@ const server = http.createServer(async (req, res) => {
     }
     // Website pages live in public/site/; the messenger itself is at /app.
     const route = url.pathname.replace(/\/+$/, "") || "/";
+    if (isPrivate()) { // a family's private server: never listed by search engines, and opens straight into the app
+      res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+      if (route === "/robots.txt") { res.writeHead(200, { "Content-Type": "text/plain" }); return res.end("User-agent: *\nDisallow: /\n"); }
+      if (route === "/" || route === "/sitemap.xml" || route === "/llms.txt" || route === "/llms-full.txt") { res.writeHead(302, { Location: "/app" }); return res.end(); }
+    }
     if (route === "/app") return sendFile(res, path.join(PUBLIC_DIR, "index.html"));
     if (SITE_PAGES[route]) return sendFile(res, path.join(PUBLIC_DIR, "site", SITE_PAGES[route]));
     const file = path.normalize(path.join(PUBLIC_DIR, url.pathname));
