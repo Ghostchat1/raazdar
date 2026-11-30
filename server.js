@@ -849,7 +849,12 @@ const server = http.createServer(async (req, res) => {
         plans.priv = plans.priv || { on: false, name: "" };
         if (typeof body.on === "boolean") { plans.priv.on = body.on; if (body.on) for (const [id, u] of Object.entries(db.users)) memberAdd(id, !!u.staff); }
         if (typeof body.name === "string") plans.priv.name = body.name.replace(/[\r\n<>]/g, "").trim().slice(0, 60);
-        if (Array.isArray(body.admins)) { plans.priv.admins = [...new Set(body.admins.map((x) => String(x).toUpperCase().trim()).filter(validId))].slice(0, 10); savePlans(); secLog("owner panel: family admins set (" + plans.priv.admins.length + ")"); }
+        if (Array.isArray(body.admins)) {
+          const list = [...new Set(body.admins.map((x) => String(x).toUpperCase().trim()).filter(validId))].slice(0, 10);
+          const unknown = list.filter((x) => !(plans.priv.admins || []).includes(x) && !db.users[x] && !isMember(x)); // a typo would make a "ghost" admin
+          if (unknown.length) return sendJson(res, 400, { error: "Nobody with the ID " + unknown[0] + " has joined this server. Check it on their phone: You → Copy ID" });
+          plans.priv.admins = list; savePlans(); secLog("owner panel: family admins set (" + plans.priv.admins.length + ")");
+        }
         if (typeof body.on === "boolean" || typeof body.name === "string") { savePlans(); privMark(); secLog("owner panel: private server " + (plans.priv.on ? "on" : "off")); }
         const now = Date.now(), list = Object.entries(plans.invites || {}).map(([h, v]) => ({ h: h.slice(0, 12), label: v.label, role: v.role || "member", t: v.t, exp: v.exp, used: v.used || 0, revoked: !!v.revoked, status: v.revoked ? "revoked" : v.used ? "used" : v.exp < now ? "expired" : "open" })).sort((a, b) => b.t - a.t);
         return sendJson(res, 200, { on: plans.priv.on, name: plans.priv.name, admins: plans.priv.admins || [], rule: plans.priv.rule || null, dirCount: plans.priv.dir ? plans.priv.dir.entries.length : 0, members: Object.keys(db.users).length, staff: Object.values(db.users).filter((u) => u.staff).length, legacy: Object.keys(plans.legacy || {}).length, invites: list });

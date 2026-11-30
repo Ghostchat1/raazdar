@@ -39,6 +39,7 @@ $("#pvoff").onclick = async () => {
 $("#ivmake").onclick = async () => {
   try {
     if (PV && !PV.on) toast("Tip: turn on invite-only above, or anyone can still join without an invite", "bad");
+    if (+$("#ivdays").value > 90) { $("#ivdays").value = 90; toast("Invites can last at most 90 days. Set to 90", "bad"); }
     const j = await api("invite_make", { label: $("#ivlabel").value, days: +$("#ivdays").value || 7, count: +$("#ivcount").value || 1, role: $("#ivrole").value });
     INVITES = j.codes;
     $("#ivlist").innerHTML = j.codes.map((c, i) => `<div class="ivitem"><div class="qrbox" id="ivq${i}">${self.QR ? self.QR(ivLink(c), "#111") : ""}</div><div><b>${esc(($("#ivlabel").value || "Invite") + (j.codes.length > 1 ? " " + (i + 1) : ""))}</b><code>${esc(ivLink(c))}</code><span class="tiny muted">Code: ${esc(c)} · valid ${j.days} days</span></div></div>`).join("");
