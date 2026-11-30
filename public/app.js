@@ -18,6 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
+const APP_VER = "Raazdar 7.9.2"; // keep in step with the "can't start here" message and sw.js
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -1112,7 +1113,7 @@ function renderYou() {
       ${rowItem("info", "Help and feedback", "FAQ, contact, what's new", 'data-act="help"')}
       ${rowItem("heart", "Invite a friend", "Share your private invite link", 'data-act="invite"')}
     </div>
-    <p class="ver">Raazdar 7.5 · no phone · no email · no trace</p>`;
+    <p class="ver">${APP_VER} · no phone · no email · no trace</p>`;
   $("#you-name").onclick = renameSelf;
   $("#you-qr").onclick = myQrDialog;
   $("#you-share").onclick = shareInvite;
@@ -1164,8 +1165,9 @@ function renderSecurity() {
     [!!LS.get("duress"), "Duress passcode", "A second passcode that silently erases everything", "panic", "Set up"],
     [(+LS.get("autoerase") || 0) > 0, "Auto-erase", "Wipe the app if it isn't unlocked for a while", "panic", "Turn on"],
     [S.settings.burnRemote !== false, "Remote erase", "Panic also asks contacts' apps to delete your chats", "panic", "Turn on"],
-    [IP_HIDDEN(), IP_HIDDEN() ? "Hidden connection (Tor)" : "Fast connection", IP_HIDDEN() ? "Your IP address is hidden from the server" : TOR_OK() ? "Messages are encrypted, but the server can see your IP. Turn on \"Hide my IP\" to hide it." : "Messages are encrypted, but the server can see your IP. Use the .onion address for full anonymity.", TOR_OK() ? "tor" : "", "Turn on"],
+    [IP_HIDDEN(), IP_HIDDEN() ? "Hidden connection (Tor)" : "Fast connection", IP_HIDDEN() ? "Your IP address is hidden from the server" : TOR_OK() ? "Messages are encrypted, but the server can see your IP. Turn on \"Hide my IP\" to hide it." : IS_IOS ? "Messages are encrypted, but the server can see your IP. To hide it on iPhone, open our .onion address in the free Onion Browser app." : "Messages are encrypted, but the server can see your IP. Use the .onion address in Tor Browser to hide it.", TOR_OK() ? "tor" : "", "Turn on"],
   ];
+  if (IS_IOS && !NATIVE && !STANDALONE) checks.push([false, "Add Raazdar to your Home Screen", "On iPhone, Safari can erase a website's saved data if you don't open it for a while. From the Home Screen, Raazdar keeps your data, opens full-screen and can show notifications.", "a2hs", "How"]);
   const scored = checks.slice(0, 6), ok = scored.filter((c) => c[0]).length, pct = Math.round((ok / scored.length) * 100), C = 2 * Math.PI * 30; // the connection type is shown, not scored
   $("#sec-body").innerHTML = `
     <div class="shield-card">
@@ -1184,7 +1186,7 @@ function renderSecurity() {
     </div>
     <div class="card">${rowItem("fire", "Erase everything", "Instantly destroys this account and all chats", 'data-act="wipe"', "danger")}</div>`;
 }
-const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(), devices: () => devicesDialog(),
+const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(), a2hs: () => a2hsDialog(), devices: () => devicesDialog(),
   secinfo: () => securityDialog(), privacy: () => privacyDialog(), move: () => moveDialog(), invite: () => shareInvite(), panic: () => panicSettings(), stealth: () => stealthDialog(), lock: () => lockNow(), wipe: () => wipeDialog(),
   broadcast: () => broadcastDialog(), check: () => checkTextDialog(), guestlink: () => guestLinkDialog(), storage: () => storageDialog(), help: () => helpDialog(),
   plus: () => planDialog(), org: () => { const inv = Object.keys(S.orgInvites || {}); if (!S.org && inv.length) return orgInviteDialog(inv[0]); orgDialog(); }, theme: () => themeDialog() };
@@ -1836,7 +1838,7 @@ async function backupDialog() {
   const key = "GHOST3:" + btoa(toB64Blob(await IDB.get(slot)));
   modal("Encrypted backup", `
     <p>Your ID, keys, contacts and messages, <b>locked with your passcode</b>. To restore it you need this backup and your passcode.</p>
-    <p class="muted small">Tor Browser erases site data when it closes. Keep this backup somewhere safe to restore your account next time.</p>
+    <p class="muted small">${IS_ONION ? "Tor Browser erases site data when it closes. Keep this backup somewhere safe to restore your account next time." : IS_IOS && !NATIVE && !STANDALONE ? "Safari can erase website data if you don't open Raazdar for a while. Keep this backup somewhere safe, or add Raazdar to your Home Screen." : "Keep it somewhere safe, away from this device (for example a password manager)."}</p>
     <p class="small warn">Tap “Copy backup”, then paste it into Notes. If copying doesn't work: tap the box below, Select All, Copy.</p>
     <textarea class="keybox" id="bk" rows="6" readonly></textarea>`,
     [["Copy backup", () => { copy(key, "Backup copied — paste it into Notes"); markBackup(); return true; }, "primary"],
@@ -2031,7 +2033,7 @@ async function storeCode(lsKey, code) { const salt = rand(16); LS.set(lsKey, JSO
 function stealthDialog() {
   const disg = !!LS.get("disguise"), hasDecoy = S.settings.other === "decoy";
   modal("Stealth", `
-    <p class="small"><b>🧮 Calculator disguise</b> ${disg ? "✅ on" : ""}<br><span class="muted">The app opens as a working calculator called "Calculator". Type your secret number and press <b>=</b> to reach the passcode screen. Hold <b>C</b> for 2 s to erase everything.</span></p>
+    <p class="small"><b>🧮 Calculator disguise</b> ${disg ? "✅ on" : ""}<br><span class="muted">The app opens as a working calculator called "Calculator". Type your secret number and press <b>=</b> to reach the passcode screen. Hold <b>C</b> for 2 s to erase everything.${NATIVE ? "" : " In a browser the page opens as the calculator; the Home Screen icon and name stay as they are."}</span></p>
     <input id="st-code" inputmode="numeric" placeholder="${disg ? "New secret number (blank = keep)" : "Secret number, e.g. 7319"}" />
     <p class="small mt"><b>🎭 Decoy account</b> ${hasDecoy ? "✅ set up" : ""}<br><span class="muted">A second, fully working account opened by a different passcode. Both accounts look identical on the device — nobody can prove the other exists. Chat a little in it so it looks lived-in.</span></p>
     ${hasDecoy ? `<p class="small">A decoy account is set up on this device.</p>` : `<button class="btn ghost" id="st-decoy">Create decoy account</button>`}
@@ -2148,11 +2150,11 @@ function panicSettings() {
     <p class="small"><b>Ways to trigger a full wipe:</b></p>
     <ul class="small plist">
       <li>Hold the <b>🔒</b> button for 2 seconds</li>
-      <li>On the lock screen, hold the <b>ghost logo</b> for 2 seconds</li>
+      <li>On the lock screen, hold the <b>Raazdar logo</b> for 2 seconds</li>
       <li>In calculator disguise, hold <b>C</b> for 2 seconds</li>
       <li>Type your <b>duress passcode</b> on the lock screen ${hasDuress ? "✅" : "(not set)"}</li>
       <li>10 wrong passcodes in a row</li>
-      <li>Menu → Erase everything</li>
+      <li>Security → Erase everything</li>
     </ul>
     <label class="opt"><input type="checkbox" id="ps-burn" ${S.settings.burnRemote !== false ? "checked" : ""}/> Also ask my contacts' Raazdar apps to erase my chats</label><p class="small muted">Their app deletes them when it's next online. No app can undo a screenshot or a photo of the screen.</p>
     <p class="small mt"><b>Auto-erase</b> if the app isn't unlocked for:</p>
@@ -2567,6 +2569,7 @@ function enableNotifs() {
 // ---------------- move to a new device ----------------
 function moveDialog() {
   modal("Move to a new device", `<p class="small">Creates a one-time link (and QR code) that carries your account to another phone or computer. It works <b>once</b>, expires in <b>10 minutes</b>, and still needs your passcode.</p>
+    <p class="small">Want to keep using <b>this</b> device too? Use <b>Linked devices</b> instead. Moving is for a new phone that replaces this one.</p>
     <p class="small muted">The link holds a secret key after the “#”, which never reaches our server. We only ever see scrambled data.</p>
     <div id="mv-out"></div><p id="mv-err" class="err"></p>`,
     [["Create transfer link", async () => {
@@ -2589,6 +2592,11 @@ function moveDialog() {
         return true;
       } catch (e) { return err("#mv-err", e.message || "Something went wrong"); }
     }, "primary"], ["Cancel", () => {}]]);
+}
+function a2hsDialog() {
+  modal("Add to Home Screen", `<ol class="small"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Raazdar from the new icon and unlock it there.</li></ol>
+    <p class="muted small">Your account stays in this Safari copy until you move it. Before switching, save an <b>Encrypted backup</b> (You → Encrypted backup) and restore it in the Home Screen app.</p>`,
+    [["Encrypted backup", () => backupDialog(), "primary"], ["Close", () => {}]]);
 }
 // ---------------- linked devices ----------------
 // Open the same Raazdar ID on up to 4 more devices. Each device gets its own keys and its own encrypted
@@ -3681,7 +3689,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.9.1 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.9.2 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions

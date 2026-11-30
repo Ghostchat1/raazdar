@@ -979,6 +979,7 @@ write("child-safety.html", page("/child-safety", "Child Safety Policy | Raazdar"
 
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
+ ("7.9.2", "30 Nov 2026", ["iPhone: a reminder to add Raazdar to your Home Screen, because Safari can erase a website's data if it isn't opened for a while", "The top bar is now solid, so text no longer shows through behind the lock button", "Clearer wording in backup, panic, stealth and move screens"]),
  ("7.9.1", "30 Nov 2026", ["Calls with Hide my IP on: one tap turns Tor off for that call only, and it switches back on by itself when the call ends"]),
  ("7.9", "30 Nov 2026", ["Linked devices: use the same Raazdar ID on up to 4 more devices, such as a computer or tablet. Each device has its own keys and gets its own sealed copy of every message", "Messages you send on one device appear on your others, and groups you create show up everywhere", "Remove a device any time; it erases itself. Panic on your phone erases every linked device too"]),
  ("7.8", "30 Nov 2026", ["Hide my IP (Android): Tor is now built into the app. One switch sends all traffic through Tor, so our server can't see your IP address. Nothing is sent until Tor is connected", "Calls switch off automatically while your IP is hidden, so they can't reveal it"]),
