@@ -1178,7 +1178,7 @@ function renderSecurity() {
     <div class="card">
       ${rowItem("siren", "Panic settings", "Duress passcode, auto-erase, wipe gestures", 'data-act="panic"')}
       ${rowItem("ghost", "Stealth", "Calculator disguise, decoy account", 'data-act="stealth"')}
-      ${TOR_OK() ? rowItem("shield", "Hide my IP (Tor)", TOR_ON() ? "On · calls are off while it's on" : "Off · the server can see your IP", 'data-act="tor"') : ""}
+      ${TOR_OK() ? rowItem("shield", "Hide my IP (Tor)", TOR_ON() ? "On · calls turn it off just for the call" : "Off · the server can see your IP", 'data-act="tor"') : ""}
       ${rowItem("shield", "Security details", "", 'data-act="secinfo"')}
       ${rowItem("lock", "Lock now", "", 'data-act="lock"')}
     </div>
@@ -1396,7 +1396,7 @@ $("#messages").addEventListener("click", (e) => {
   const pw = e.target.closest("[data-pollwho]"); if (pw) return pollVotesDialog(pw.dataset.pollwho);
   const ad = e.target.closest("[data-addc]"); if (ad) { const id = ad.dataset.addc; if (id === S.me.id) return; if (S.contacts[id]) return openChat(id); return addContact(id).catch((er) => toast(er.message)); }
   const sc = e.target.closest("[data-scam]"); if (sc) { const m = msgs(current).find((x) => x.mid === sc.dataset.scam); if (m) scamDialog(m); return; }
-  const cb = e.target.closest("[data-callback]"); if (cb) { const c = conv(current); if (c && !c.gid) { if (!CALL_OK()) return toast(CALL_OFF_MSG()); startCall(cb.dataset.callback === "video"); } return; }
+  const cb = e.target.closest("[data-callback]"); if (cb) { const c = conv(current); if (c && !c.gid) { if (TOR_ON() && !IS_ONION) return torCallOffer(cb.dataset.callback === "video"); if (!CALL_OK()) return toast(CALL_OFF_MSG()); startCall(cb.dataset.callback === "video"); } return; }
   const rv = e.target.closest("[data-reveal]"); if (rv) { const m = msgs(current).find((x) => x.mid === rv.dataset.reveal); if (m) { m.revealed = true; renderMessages(true); } return; }
   const rq = e.target.closest("[data-req]"); if (rq) { const c = conv(current); if (!c) return; if (rq.dataset.req === "accept") { c.request = false; persist(); renderList(); renderMessages(true); toast("Accepted"); } else if (c.gid) leaveGroup(c); else toggleBlock(c.id); return; }
   const f = e.target.closest("[data-file]"); if (f) return saveFile(f.dataset.file);
@@ -1918,12 +1918,36 @@ function torDialog() {
   modal("Hide my IP (Tor)", `
     <p class="small">Sends all of Raazdar's traffic through the Tor network, built into the app. Our server (and anyone watching the Wi-Fi) then can't see your IP address or location. Your messages were already end-to-end encrypted; this hides <b>where</b> you are.</p>
     <div class="kv"><b>Status</b><span id="tor-st">${TOR_TXT[st] || st}</span></div>
-    <p class="muted small">• Slower: messages take a second or two longer, and the first connection can take up to a minute.<br>• Calls are off while this is on, because calls can't go through Tor and would reveal your IP.<br>• Safe by design: until Tor is connected, the app sends nothing at all.</p>`,
+    <p class="muted small">• Slower: messages take a second or two longer, and the first connection can take up to a minute.<br>• Calls can't go through Tor. When you call, one tap turns this off for that call only, and it turns back on when the call ends. Calls you receive while it's on show as missed.<br>• Safe by design: until Tor is connected, the app sends nothing at all.</p>`,
     t.on ? [["Turn off", () => { NATIVE.torSet(false); toast("Hide my IP: off"); }, "danger"], ["Close", () => {}]]
          : [["Turn on", () => { if (call || gcall) { toast("End the call first"); return true; } NATIVE.torSet(true); toast("Connecting to Tor…"); }, "primary"], ["Close", () => {}]]);
 }
+// Calls can't travel through Tor. Offer to switch "Hide my IP" off for just this call, and back on after.
+let torResume = false, torResumeT = null, torSeen = "";
+function torCallOffer(video) {
+  const id = current;
+  modal("Call without Tor?", `<p class="small">Calls can't go through Tor, so <b>Hide my IP</b> has to be off during the call.</p>
+    <p class="small">The call still goes through Raazdar's private relay, so <b>the other person never sees your IP address</b>. Only our server sees it for the length of the call, and it isn't logged.</p>
+    <p class="muted small">Hide my IP turns back on by itself when the call ends.</p>`,
+    [[video ? "Turn off for this video call" : "Turn off for this call", async () => {
+      torSeen = ""; try { NATIVE.torSet(false); } catch { return; }
+      torResume = true; toast("Connecting the call…");
+      for (let i = 0; i < 40 && torSeen !== "OFF"; i++) await sleep(250); // Tor's route is cleared…
+      await sleep(400);
+      for (let i = 0; i < 60 && !(ready && dropReady); i++) await sleep(250); // …and the sockets have reconnected directly
+      if (!TOR_ON() && ready && dropReady) { if (current !== id) openChat(id); await startCall(video); }
+      else toast("Couldn't connect. Try again");
+      clearInterval(torResumeT);
+      torResumeT = setInterval(() => { // call over (or never started): hide my IP again
+        if (!torResume || call || gcall) return;
+        torResume = false; clearInterval(torResumeT);
+        try { NATIVE.torSet(true); toast("Hide my IP is back on"); } catch {}
+      }, 1500);
+    }, "primary"], ["Cancel", () => {}]]);
+}
 // The Android app calls this whenever Tor's state changes. Reconnect so every socket goes the new way.
 window.onTorStatus = (st) => {
+  torSeen = st;
   const el = $("#tor-st"); if (el) el.textContent = TOR_TXT[st] || st;
   if (st === "ON" || st === "OFF") { try { inbox && inbox.close(); } catch {} try { drop && drop.close(); } catch {} }
   if (st === "ON") toast("Hide my IP: connected through Tor ✓");
@@ -2270,6 +2294,7 @@ function ringBackStop() { clearInterval(ringBackT); ringBackT = null; }
 async function startCall(video) {
   const c = conv(current); if (c && c.gid) return startGroupCall(video);
   if (!c || call || gcall) return;
+  if (TOR_ON() && !IS_ONION) return torCallOffer(video);
   if (!CALL_OK()) return toast(IS_ONION ? "Calls are off on the Tor address because they would reveal your IP. Use the normal web address for calls" : CALL_OFF_MSG());
   if ((S.blocked || {})[c.id]) return toast("Unblock this contact to call");
   const cfg = await getTurn();
@@ -3399,6 +3424,7 @@ let gcall = null; // {gid, id, video, stream, peers: Map(uid -> {pc}), joined:Se
 const gSig = async (uid, body) => { try { await post(await ensurePeer(uid), { k: "gcall", mid: rid(), ...body }); } catch {} };
 async function startGroupCall(video) {
   const g = conv(current); if (!g || !g.gid || call || gcall) return;
+  if (TOR_ON() && !IS_ONION) return torCallOffer(video);
   if (!CALL_OK()) return toast(CALL_OFF_MSG());
   if (!hasPlus()) return upsell("Group calls are part of Raazdar Plus and Work.");
   const max = video ? GCALL_MAX.video : GCALL_MAX.voice;
@@ -3524,7 +3550,7 @@ function renderCalls() {
     el.onclick = (e) => { const cid = el.dataset.cid; setTab("chats"); openChat(cid); if (e.target.closest(".cb-again")) callNow(el.dataset.v === "1"); };
   });
 }
-function callNow(video) { if (!CALL_OK()) return toast(CALL_OFF_MSG()); startCall(video); }
+function callNow(video) { if (TOR_ON() && !IS_ONION) return torCallOffer(video); if (!CALL_OK()) return toast(CALL_OFF_MSG()); startCall(video); }
 function clearCallLog() {
   modal("Clear call log?", `<p class="muted">Removes every call from your history and chats on this device.</p>`, [["Clear", () => { for (const id of Object.keys(S.msgs)) S.msgs[id] = S.msgs[id].filter((m) => m.kind !== "call"); persist(); renderCalls(); renderList(); }, "danger"], ["Cancel", () => {}]]);
 }
@@ -3655,7 +3681,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.9 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.9.1 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions

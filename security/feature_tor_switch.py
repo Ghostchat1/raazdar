@@ -27,7 +27,7 @@ async def main():
         chk("Security shows 'Hide my IP (Tor)' row", "Hide my IP (Tor)" in html)
         chk("check list offers 'Turn on' for the connection", 'data-act="tor"' in html)
         await pg.evaluate("ACTIONS.tor()")
-        chk("dialog explains calls are off", "Calls are off while this is on" in await pg.inner_text("#modal-body"))
+        chk("dialog explains calls are off", "Calls can't go through Tor" in await pg.inner_text("#modal-body"))
         await pg.click("#modal-actions button:has-text('Turn on')")
         chk("bridge torSet(true) called", "torSet:true" in await pg.evaluate("__calls"))
         chk("calls blocked as soon as the switch is on", not await pg.evaluate("CALL_OK()"))
