@@ -98,6 +98,13 @@ elif once_a_day upgrades; then
 fi
 [ -f /var/run/reboot-required ] && { CHECKS+=("restart-needed:yes"); once_a_day reboot && notify "Server restart recommended" "Security updates were installed that need a restart. Restart at a quiet time (it takes about a minute): reboot" 2; }
 
+# 6b. Standby server copies (deploy/standby.sh), if set up
+if [ -f "$STATE/standby.json" ]; then
+  SB=$(python3 -c 'import json,sys,time;d=json.load(open(sys.argv[1]));print(int((time.time()*1000-d.get("t",0))/3600000))' "$STATE/standby.json" 2>/dev/null || echo 999)
+  if [ "$SB" -le 30 ]; then CHECKS+=("standby:copied ${SB}h ago")
+  else CHECKS+=("standby:last copy ${SB}h ago"); PROB+=("Standby server hasn't received a copy for ${SB} hours"); once_a_day standby && notify "Standby copy failing" "The standby server hasn't received a copy for ${SB} hours. Run: bash /root/ghostchat/deploy/standby.sh status" 3; fi
+fi
+
 # 7. Daily copy of the business file (used codes, removed IDs, invoices, invites; no users, no messages)
 if [ -f "$STATE/plans.json" ]; then
   DAYF="$STATE/backups/plans-$(date +%Y%m%d).json"

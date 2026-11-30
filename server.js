@@ -412,6 +412,14 @@ function privMark() { try { if (isPrivate()) fs.writeFileSync(PRIV_MARK, "1"); e
 const invHash = (code) => createHash("sha256").update("rz-invite:" + String(code || "").trim().toUpperCase()).digest("hex");
 function inviteFor(code) { const h = invHash(code), v = plans && plans.invites && plans.invites[h]; return v && !v.used && !v.revoked && v.exp > Date.now() ? [h, v] : null; }
 const inviteTries = new Map(); setInterval(() => inviteTries.clear(), 3600e3).unref();
+// Membership survives reboots and a move to a standby server: the server keeps scrambled fingerprints of member
+// and staff IDs (on disk, in plans.json) so their apps can register again by themselves. Never names, never invites.
+const memHash = (id) => createHash("sha256").update("rz-member:" + (plans && plans.mac || "") + ":" + id).digest("base64url").slice(0, 22);
+function memberAdd(id, staff) { plans.priv = plans.priv || { on: false, name: "" }; const h = memHash(id); plans.priv.members = [...new Set([...(plans.priv.members || []), h])]; if (staff) plans.priv.staff = [...new Set([...(plans.priv.staff || []), h])]; }
+function memberDrop(id) { if (!plans.priv) return; const h = memHash(id); plans.priv.members = (plans.priv.members || []).filter((x) => x !== h); plans.priv.staff = (plans.priv.staff || []).filter((x) => x !== h); }
+const famSeen = new Set(); setInterval(() => famSeen.clear(), 5 * 60e3).unref(); // signatures seen recently (no replays)
+const isMember = (id) => !!(plans.priv && (plans.priv.members || []).includes(memHash(id)));
+const wasStaff = (id) => !!(plans.priv && (plans.priv.staff || []).includes(memHash(id)));
 // ---- Legacy letters: sealed letters released to named heirs if the writer stops opening Raazdar ----
 // Each letter is encrypted on the writer's phone to one heir's identity key: this server can't read it and
 // doesn't know who wrote it. It keeps only: the sealed letters, the heirs' IDs, the check-in period, the last
@@ -524,6 +532,53 @@ const server = http.createServer(async (req, res) => {
       await plansReady;
       return sendJson(res, 200, { private: isPrivate(), name: isPrivate() ? String(plans.priv.name || "") : "" });
     }
+    if (req.method === "POST" && url.pathname === "/api/family") { // the in-app Family console (private servers only)
+      await plansReady;
+      let b; try { b = await readBody(req, 64 * 1024); } catch { return sendJson(res, 413, { error: "Too large" }); }
+      if (!isPrivate()) return sendJson(res, 404, { error: "Not a private server" });
+      const id = String(b.id || "").toUpperCase(), ts = +b.ts, op = String(b.op || ""), body = b.body && typeof b.body === "object" ? b.body : {}, u = validId(id) && db.users[id];
+      // every request is signed by the member's own identity key: no passwords on phones, and replays are refused
+      if (!u || !Number.isFinite(ts) || Math.abs(Date.now() - ts) > 120e3 || typeof b.sig !== "string" || famSeen.has(b.sig)) return sendJson(res, 401, { error: "Not signed in" });
+      if (!(await verify(unb64(u.sign), b.sig, new TextEncoder().encode(`rzfam1|${id}|${ts}|${op}|${JSON.stringify(body)}`)))) return sendJson(res, 401, { error: "Not signed in" });
+      famSeen.add(b.sig);
+      const P = plans.priv, admin = (P.admins || []).includes(id), now = Date.now();
+      if (op === "whoami") return sendJson(res, 200, { admin, name: P.name || "", admins: P.admins || [], notice: plans.notice || "", dir: P.dir || null, rule: P.rule || null, staff: !!u.staff });
+      if (!admin) return sendJson(res, 403, { error: "Only family admins can do this" });
+      const log = (what) => secLog("family console (" + id.slice(0, 4) + "…): " + what);
+      if (op === "status") {
+        let g = null; try { g = JSON.parse(fs.readFileSync(path.join(STATE_DIR, "guardian.json"), "utf8")); } catch {}
+        const inv = Object.entries(plans.invites || {}).map(([h, v]) => ({ h: h.slice(0, 12), label: v.label, role: v.role || "member", t: v.t, exp: v.exp, status: v.revoked ? "revoked" : v.used ? "used" : v.exp < now ? "expired" : "open" })).sort((a, c) => c.t - a.t).slice(0, 60);
+        return sendJson(res, 200, { members: (P.members || []).length, staff: (P.staff || []).length, online: online.size, invites: inv, legacy: Object.keys(plans.legacy || {}).length, removed: (plans.banned || []).length,
+          guardian: g ? { t: g.t, ok: g.ok, problems: g.problems || [], late: now - g.t > 15 * 60e3 } : null, version: VERSION });
+      }
+      if (op === "invite") {
+        const days = Math.min(30, Math.max(1, +body.days || 2)), raw = crypto.randomBytes(10).toString("hex").toUpperCase(), code = "RZI-" + raw.match(/.{4}/g).join("-");
+        plans.invites = plans.invites || {}; plans.invites[invHash(code)] = { label: String(body.label || "").replace(/[\r\n<>]/g, "").trim().slice(0, 60), t: now, exp: now + days * 864e5, ...(body.role === "staff" ? { role: "staff" } : {}), by: "app" };
+        savePlans(); log("invite made (" + (body.role === "staff" ? "staff" : "member") + ")"); return sendJson(res, 200, { code, days });
+      }
+      if (op === "revoke") { const e = Object.entries(plans.invites || {}).find(([h]) => h.startsWith(String(body.h || "x"))); if (!e) return sendJson(res, 404, { error: "Not found" }); e[1].revoked = true; savePlans(); log("invite cancelled"); return sendJson(res, 200, { ok: true }); }
+      if (op === "remove") { // a lost or stolen phone: the ID stops working at once and can't come back
+        const tid = String(body.target || "").toUpperCase().trim(); if (!validId(tid) || tid === id) return sendJson(res, 400, { error: "Not a Raazdar ID" });
+        if ((P.admins || []).includes(tid)) return sendJson(res, 403, { error: "Remove family admins from the web console" });
+        for (const d of Object.keys((db.users[tid] && db.users[tid].devs) || {})) dropQueue(tid + "." + d);
+        plans.banned = [...new Set([...(plans.banned || []), tid])]; delete db.users[tid]; dropQueue(tid); save(); memberDrop(tid);
+        for (const ws of wss.clients) if (ws.uid === tid) try { ws.close(4003, "removed"); } catch {}
+        if (P.dir && Array.isArray(P.dir.entries) && P.dir.entries.some((e) => e.id === tid)) P.dir.stale = true; // the directory still lists them until an admin re-signs it
+        savePlans(); log("removed an ID"); alert("A family ID was removed", "A family admin removed an ID from the app (lost or stolen phone).", { tag: "no_entry" }); return sendJson(res, 200, { ok: true });
+      }
+      if (op === "notice") { plans.notice = String(body.text || "").replace(/[\r\n]+/g, " ").trim().slice(0, 280); savePlans(); log("notice " + (plans.notice ? "set" : "removed")); return sendJson(res, 200, { ok: true }); }
+      if (op === "rule") { // family payment rule: payments of this amount or more need this many approvals
+        const over = Math.max(0, Math.round(+body.over || 0)), need = Math.max(1, Math.min(5, Math.floor(+body.need || 2)));
+        P.rule = over ? { over, need, by: id, t: now } : null; savePlans(); log("payment rule " + (over ? "set" : "removed")); return sendJson(res, 200, { ok: true, rule: P.rule });
+      }
+      if (op === "dir") { // family directory, signed on the admin's phone; members check the signature themselves
+        const d = body.dir; if (!d || !Array.isArray(d.entries) || d.entries.length > 300 || typeof d.sig !== "string" || d.by !== id || !Number.isFinite(+d.ts)) return sendJson(res, 400, { error: "bad request" });
+        const entries = d.entries.filter((e) => e && validId(String(e.id || "")) && typeof e.name === "string").map((e) => ({ id: e.id, name: e.name.replace(/[<>\r\n]/g, "").slice(0, 60), role: ["family", "adviser", "staff"].includes(e.role) ? e.role : "family" }));
+        if (!(await verify(unb64(u.sign), d.sig, new TextEncoder().encode(`rzdir1|${id}|${+d.ts}|${JSON.stringify(entries)}`)))) return sendJson(res, 400, { error: "Bad signature" });
+        P.dir = { entries, ts: +d.ts, by: id, sig: d.sig }; savePlans(); log("directory updated (" + entries.length + ")"); return sendJson(res, 200, { ok: true });
+      }
+      return sendJson(res, 400, { error: "Unknown action" });
+    }
     if (req.method === "POST" && url.pathname === "/api/legacy") {
       await plansReady; plans.legacy = plans.legacy || {};
       let b; try { b = await readBody(req, 1200 * 1024); } catch { return sendJson(res, 413, { error: "Too large" }); }
@@ -553,7 +608,7 @@ const server = http.createServer(async (req, res) => {
       const u = db.users[id];
       if (!u && (Object.keys(db.users).length >= MAX_USERS || memTight())) return sendJson(res, 503, { error: "server full" });
       let inv = null;
-      if (!u && isPrivate()) {
+      if (!u && isPrivate() && !isMember(id)) {
         const ip = String(req.socket.remoteAddress || ""), n = (inviteTries.get(ip) || 0) + 1; inviteTries.set(ip, n);
         if (n > 30) return sendJson(res, 429, { error: "Too many tries. Wait an hour." });
         inv = inviteFor(invite);
@@ -563,7 +618,8 @@ const server = http.createServer(async (req, res) => {
       const rec = consent && typeof consent.v === "string" && /^[\w.-]{1,20}$/.test(consent.v) && Number.isFinite(+consent.ts) ? { v: consent.v, ts: +consent.ts } : undefined;
       if (!u) { db.users[id] = { sign, ecdh, sig, spk: pubSpk(spk), ...(rec ? { consent: rec } : {}) }; if (plans) { dayRec().ids++; dailyDirty = true; } }
       else if (u.sign === sign) { u.ecdh = ecdh; u.sig = sig; u.spk = pubSpk(spk); if (rec) u.consent = rec; }
-      if (inv) { inv[1].used = Date.now(); if (inv[1].role === "staff") db.users[id].staff = true; savePlans(); save(); } // which ID used which invite is deliberately not recorded; only that a staff invite makes a staff ID
+      if (inv) { inv[1].used = Date.now(); if (inv[1].role === "staff") db.users[id].staff = true; memberAdd(id, inv[1].role === "staff"); savePlans(); save(); }
+      else if (isPrivate()) { if (!isMember(id)) { memberAdd(id, false); savePlans(); } if (wasStaff(id) && !db.users[id].staff) { db.users[id].staff = true; save(); } } // a member re-registering after a reboot or a move // which ID used which invite is deliberately not recorded; only that a staff invite makes a staff ID
       save();
       return sendJson(res, 200, { id });
     }
@@ -576,7 +632,7 @@ const server = http.createServer(async (req, res) => {
       const id = await idFromSignKey(signRaw);
       if ((plans.banned || []).includes(id)) return sendJson(res, 403, { error: "This ID was removed for breaking Raazdar's terms" });
       if (gone.has(id)) return sendJson(res, 403, { error: "unlinked" });
-      if (isPrivate() && !db.users[id]) return sendJson(res, 403, { error: "invite", message: "This is a private Raazdar server. Join with an invite first." });
+      if (isPrivate() && !db.users[id] && !isMember(id)) return sendJson(res, 403, { error: "invite", message: "This is a private Raazdar server. Join with an invite first." });
       if (!(await devListOk(signRaw, id, dl))) return sendJson(res, 400, { error: "bad request" });
       let u = db.users[id];
       if (u && u.sign !== sign) return sendJson(res, 400, { error: "bad request" });
@@ -791,11 +847,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (op === "private") { // invite-only mode on/off and the server's display name
         plans.priv = plans.priv || { on: false, name: "" };
-        if (typeof body.on === "boolean") plans.priv.on = body.on;
+        if (typeof body.on === "boolean") { plans.priv.on = body.on; if (body.on) for (const [id, u] of Object.entries(db.users)) memberAdd(id, !!u.staff); }
         if (typeof body.name === "string") plans.priv.name = body.name.replace(/[\r\n<>]/g, "").trim().slice(0, 60);
+        if (Array.isArray(body.admins)) { plans.priv.admins = [...new Set(body.admins.map((x) => String(x).toUpperCase().trim()).filter(validId))].slice(0, 10); savePlans(); secLog("owner panel: family admins set (" + plans.priv.admins.length + ")"); }
         if (typeof body.on === "boolean" || typeof body.name === "string") { savePlans(); privMark(); secLog("owner panel: private server " + (plans.priv.on ? "on" : "off")); }
         const now = Date.now(), list = Object.entries(plans.invites || {}).map(([h, v]) => ({ h: h.slice(0, 12), label: v.label, role: v.role || "member", t: v.t, exp: v.exp, used: v.used || 0, revoked: !!v.revoked, status: v.revoked ? "revoked" : v.used ? "used" : v.exp < now ? "expired" : "open" })).sort((a, b) => b.t - a.t);
-        return sendJson(res, 200, { on: plans.priv.on, name: plans.priv.name, members: Object.keys(db.users).length, staff: Object.values(db.users).filter((u) => u.staff).length, legacy: Object.keys(plans.legacy || {}).length, invites: list });
+        return sendJson(res, 200, { on: plans.priv.on, name: plans.priv.name, admins: plans.priv.admins || [], rule: plans.priv.rule || null, dirCount: plans.priv.dir ? plans.priv.dir.entries.length : 0, members: Object.keys(db.users).length, staff: Object.values(db.users).filter((u) => u.staff).length, legacy: Object.keys(plans.legacy || {}).length, invites: list });
       }
       if (op === "invite_make") {
         const n = Math.min(50, Math.max(1, +body.count || 1)), days = Math.min(90, Math.max(1, +body.days || 7)), label = String(body.label || "").replace(/[\r\n<>]/g, "").trim().slice(0, 60);
@@ -839,9 +896,10 @@ const server = http.createServer(async (req, res) => {
         plans.banned = (plans.banned || []).filter((x) => x !== id);
         if (op === "ban") {
           for (const d of Object.keys((db.users[id] && db.users[id].devs) || {})) dropQueue(id + "." + d);
-          plans.banned.push(id); delete db.users[id]; dropQueue(id); save();
+          plans.banned.push(id); delete db.users[id]; dropQueue(id); save(); memberDrop(id);
           for (const ws of wss.clients) if (ws.uid === id) try { ws.close(4003, "removed"); } catch {}
         }
+        if (op === "unban" && isPrivate()) memberAdd(id, false); // allowed back into the family server
         savePlans(); secLog(`owner panel: ${op} ${id}`); return sendJson(res, 200, { ok: true, banned: plans.banned.length });
       }
       if (op === "notice") { plans.notice = String(body.text || "").replace(/[<>]/g, "").slice(0, 280); savePlans(); return sendJson(res, 200, { ok: true, notice: plans.notice }); }

@@ -569,3 +569,15 @@ input.secret-in.shown { -webkit-text-security: none; text-security: none; }
 
 .legtext { white-space: pre-wrap; background: rgba(0,0,0,.25); border-radius: 12px; padding: 12px; max-height: 50vh; overflow: auto; font-size: 14.5px; }
 .leg-ok { color: #6fd3a2; }
+
+/* family console */
+.famp { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-bottom: 1px solid rgba(255,255,255,.06); border-radius: 12px; text-align: left; background: none; color: inherit; font: inherit; cursor: pointer; } .famp:hover { background: rgba(255,255,255,.04); } .famp .cav { border-radius: 10px; overflow: hidden; }
+.famp .cav { width: 34px; height: 34px; flex-shrink: 0; } .famp > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.famp .mono { overflow: hidden; text-overflow: ellipsis; }
+.tag.family { background: rgba(226,194,122,.15); color: #e2c27a; } .tag.adviser { background: rgba(111,211,162,.13); color: #6fd3a2; }
+.famgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.famgrid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); font-size: 22px; }
+.famgrid button span { font-size: 12.5px; color: var(--text, #eee); }
+.famrow2 { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.famedit { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin: 6px 0; } .famedit select, .famedit input { margin: 0; }
+.famrule { color: #e2c27a; }

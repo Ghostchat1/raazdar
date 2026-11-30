@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.11"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.12"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -634,8 +634,9 @@ const msgs = (id) => (S.msgs[id] = S.msgs[id] || []);
 const isGroup = (id) => typeof id === "string" && GID_RE.test(id);
 const conv = (id) => (isGroup(id) ? (S.groups || {})[id] : S.contacts[id]);
 const peer = (id) => S.contacts[id] || (S.hidden || {})[id];
-const displayName = (c) => (c.gid ? c.name || "Group" : c.customName || c.name || "Anonymous " + c.id.slice(0, 4));
-const memberName = (id) => (id === S.me.id ? "You" : peer(id) ? displayName(peer(id)) : "Anonymous " + id.slice(0, 4));
+const displayName = (c) => (c.gid ? c.name || "Group" : c.customName || c.name || dirName(c.id) || "Anonymous " + c.id.slice(0, 4));
+const memberName = (id) => (id === S.me.id ? "You" : peer(id) ? displayName(peer(id)) : dirName(id) || "Anonymous " + id.slice(0, 4));
+const dirName = (id) => { const e = FAM && FAM.dirOk && FAM.dir.entries.find((x) => x.id === id); return e ? e.name : ""; };
 const callTitle = (m) => (m.cst === "missed" ? "Missed " + (m.video ? "video" : "voice") + " call" : m.video ? "Video call" : "Voice call");
 const callSub = (m) => ({ ok: fmtCallDur(m.dur || 0), noanswer: "No answer", declined: "Declined", busy: "Busy", cancelled: "Cancelled", missed: "Tap to call back" }[m.cst] || "");
 const preview = (m) => (m.deleted ? "Message deleted" : m.kind === "call" ? (m.video ? "🎥 " : "📞 ") + callTitle(m) : m.kind === "img" ? (m.once ? "📷 View-once photo" : "📷 Photo") : m.kind === "file" ? "📄 " + (m.name || "File") : m.kind === "voice" ? "🎤 Voice message (" + fmtDur(m.dur || 0) + ")" : m.kind === "poll" ? "📊 Poll: " + m.q : m.kind === "pay" ? "💸 Payment approval: " + payAmt(m) + " to " + m.payee : m.kind === "contact" ? "👤 Contact: " + (m.cname || m.cid) : m.text);
@@ -1663,6 +1664,119 @@ function staffBanner() {
   b.textContent = "👔 Staff account" + (S.staffServer ? " · " + S.staffServer : "") + ". Forwarding, saving files and new chats are limited.";
 }
 
+// ---------------- Family console (private servers) ----------------
+// Family admins (chosen in the web console) run the family from their phone. Every request is signed with this
+// phone's identity key, so no admin password is ever stored here. Everyone on a private server sees the family
+// directory, which a family admin signs on their own phone; this app checks that signature itself.
+var FAM = null; // var: read by displayName() from anywhere
+async function famCall(op, body = {}) {
+  const ts = Date.now(), sig = b64(new Uint8Array(await subtle.sign(SIG, K.sign, enc.encode(`rzfam1|${S.me.id}|${ts}|${op}|${JSON.stringify(body)}`))));
+  const r = await fetch(BASE() + "/api/family", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: S.me.id, ts, op, body, sig }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || "Couldn't reach the server"); e.status = r.status; throw e; } return j;
+}
+async function famLoad() {
+  if (!S) return;
+  try {
+    const sv = await (await fetch(BASE() + "/api/server")).json(); if (!sv.private) { FAM = null; return; }
+    const w = await famCall("whoami"); w.dirOk = false;
+    if (w.dir && w.dir.entries && (w.admins || []).includes(w.dir.by)) {
+      try { const k = w.dir.by === S.me.id ? { sign: S.me.signPub } : await fetchVerifiedKeys(w.dir.by);
+        w.dirOk = await subtle.verify(SIG, await importPub(unb64(k.sign), ECDSA, ["verify"]), unb64(w.dir.sig), enc.encode(`rzdir1|${w.dir.by}|${+w.dir.ts}|${JSON.stringify(w.dir.entries)}`)); } catch {}
+    }
+    FAM = w; renderList();
+  } catch { /* not a member yet, or offline: try again next time */ }
+}
+const ROLE = { family: "Family", adviser: "Adviser", staff: "Staff" };
+function familyDialog() {
+  if (!FAM) return;
+  const d = FAM.dirOk ? FAM.dir.entries : [], me = S.me.id;
+  const group = (r) => d.filter((e) => e.role === r && e.id !== me);
+  const rows = (list) => list.map((e) => `<button class="famp" data-fdm="${esc(e.id)}"><span class="cav">${identicon(e.id)}</span><span><b>${esc(e.name)}</b><span class="muted small mono">${esc(e.id)}</span></span><span class="tag ${e.role}">${ROLE[e.role]}</span></button>`).join("");
+  const dirHtml = FAM.dir && !FAM.dirOk ? `<p class="mshield s-warn">⚠️ The family directory's signature didn't check out, so it isn't shown. Ask a family admin to sign it again.</p>`
+    : d.length ? ["family", "adviser", "staff"].map((r) => group(r).length ? `<h4 class="mt">${{ family: "Family", adviser: "Advisers", staff: "Staff" }[r]}</h4>${rows(group(r))}` : "").join("") + `<p class="muted small">✓ Signed by ${esc(memberName(FAM.dir.by))} on ${new Date(FAM.dir.ts).toLocaleDateString("en-IN")}</p>`
+    : `<p class="muted small">No family directory yet.${FAM.admin ? " Create it below." : " A family admin can create one."}</p>`;
+  const adm = FAM.admin ? `<h4 class="mt">Manage the family</h4><div class="famgrid">
+      <button data-fa="invite">📷<span>Invite in person</span></button><button data-fa="members">👥<span>Invites &amp; members</span></button>
+      <button data-fa="dir">📇<span>Family directory</span></button><button data-fa="remove">🚫<span>Lost phone</span></button>
+      <button data-fa="notice">📢<span>Family notice</span></button><button data-fa="rule">💸<span>Payment rule</span></button>
+      <button data-fa="health">🛡️<span>Server health</span></button></div>` : "";
+  modal("👨‍👩‍👧 " + (FAM.name || "Family"), `<p class="muted small">Private Raazdar server · only invited people can join.${FAM.rule ? ` Payments of ${esc(payAmt({ amt: FAM.rule.over, cur: "INR" }))} or more need ${FAM.rule.need} approvals.` : ""}</p>${FAM.notice ? `<div class="paystate">📢 ${esc(FAM.notice)}</div>` : ""}${dirHtml}${adm}`, [["Close", () => {}]]);
+  document.querySelectorAll("[data-fdm]").forEach((b) => (b.onclick = async () => { closeModal(); try { await addContact(b.dataset.fdm); } catch (e) { toast(e.message); } }));
+  const A = { invite: famInvite, members: famMembers, dir: famDirectory, remove: famRemove, notice: famNotice, rule: famRule, health: famHealth };
+  document.querySelectorAll("[data-fa]").forEach((b) => (b.onclick = () => A[b.dataset.fa]()));
+}
+const famErr = (e) => toast(e.status === 403 ? "Only family admins can do this" : e.message);
+function famInvite() {
+  modal("Invite in person", `<p class="small">Make a one-time invite and let the new person scan it from your screen. Nothing is sent anywhere.</p>
+    <input id="fi-label" maxlength="60" placeholder="Their name (only admins see it), e.g. Ravi" />
+    <select id="fi-role" class="mt"><option value="family">Family member</option><option value="adviser">Adviser (CA, lawyer, banker)</option><option value="staff">Staff (driver, house or office staff)</option></select>
+    <select id="fi-days" class="mt"><option value="1">Valid for 1 day</option><option value="2" selected>Valid for 2 days</option><option value="7">Valid for 7 days</option></select><p id="fi-err" class="err"></p>`,
+    [["Make invite", async () => {
+      try {
+        const role = $("#fi-role").value, j = await famCall("invite", { label: $("#fi-label").value.trim(), role: role === "staff" ? "staff" : "member", days: +$("#fi-days").value });
+        const link = BASE() + "/app#join=" + j.code;
+        modal("Scan to join " + (FAM.name || ""), `<div class="qr">${self.QR ? QR(link, "#141210") : ""}</div><p class="small center">Open the camera on the new person's phone and scan this. Works once, for ${j.days} day${j.days > 1 ? "s" : ""}.</p><p class="muted small center mono">${esc(j.code)}</p>${role === "staff" ? `<p class="small center">They'll join as <b>Staff</b>.</p>` : ""}`,
+          [["Copy link", () => { copy(link, "Link copied. Send it only to them, privately"); return true; }], ["Done", () => {}, "primary"]]);
+        return true; // keep the QR window open
+      } catch (e) { return err("#fi-err", e.status === 403 ? "Only family admins can invite" : e.message); }
+    }, "primary"], ["Cancel", () => {}]]);
+}
+async function famMembers() {
+  try {
+    const s = await famCall("status"), st = { open: "Waiting", used: "Joined", expired: "Expired", revoked: "Cancelled" };
+    modal("Invites & members", `<div class="paykv"><span>Members</span><b>${s.members}</b><span>Staff</span><b>${s.staff}</b><span>Online now</span><b>${s.online}</b><span>Removed IDs</span><b>${s.removed}</b></div>
+      <h4 class="mt">Recent invites</h4>${s.invites.length ? s.invites.map((i) => `<div class="famrow2"><span><b>${esc(i.label || "Invite")}</b> <span class="muted small">${i.role === "staff" ? "Staff · " : ""}${new Date(i.t).toLocaleDateString("en-IN")}</span></span><span class="small">${st[i.status]}${i.status === "open" ? ` <button class="linkish" data-frv="${esc(i.h)}">Cancel</button>` : ""}</span></div>`).join("") : `<p class="muted small">No invites yet.</p>`}`, [["Close", () => {}]]);
+    document.querySelectorAll("[data-frv]").forEach((b) => (b.onclick = async () => { try { await famCall("revoke", { h: b.dataset.frv }); toast("Invite cancelled"); famMembers(); } catch (e) { famErr(e); } }));
+  } catch (e) { famErr(e); }
+}
+function famRemove() {
+  const d = FAM.dirOk ? FAM.dir.entries.filter((e) => e.id !== S.me.id && !(FAM.admins || []).includes(e.id)) : [];
+  modal("Lost or stolen phone", `<p class="small">Removing an ID stops it at once on every device and it can never be used again. Then invite the person again on their new phone.</p>
+    ${d.length ? `<select id="fr-pick"><option value="">Choose a person…</option>${d.map((e) => `<option value="${esc(e.id)}">${esc(e.name)} · ${ROLE[e.role]}</option>`).join("")}</select><p class="muted small center">or</p>` : ""}
+    <input id="fr-id" maxlength="19" placeholder="Their Raazdar ID" class="mono" />
+    <input id="fr-ok" class="mt" placeholder="Type REMOVE to confirm" /><p id="fr-err" class="err"></p>`,
+    [["Remove ID", async () => {
+      const id = (($("#fr-pick") && $("#fr-pick").value) || $("#fr-id").value).toUpperCase().trim();
+      if (!ID_RE.test(id)) return err("#fr-err", "Choose a person or type their ID");
+      if ($("#fr-ok").value.trim().toUpperCase() !== "REMOVE") return err("#fr-err", "Type REMOVE to confirm");
+      try { await famCall("remove", { target: id }); toast("Removed. Invite them again on their new phone"); } catch (e) { return err("#fr-err", e.message); }
+    }, "danger"], ["Cancel", () => {}]]);
+}
+function famNotice() {
+  modal("Family notice", `<p class="small">A banner on everyone's Raazdar, e.g. “New numbers for the drivers from Monday”. Leave empty to remove it.</p><textarea id="fn-t" rows="3" maxlength="280">${esc(FAM.notice || "")}</textarea><p id="fn-err" class="err"></p>`,
+    [["Save", async () => { try { await famCall("notice", { text: $("#fn-t").value }); FAM.notice = $("#fn-t").value.trim(); toast(FAM.notice ? "Notice posted" : "Notice removed"); } catch (e) { return err("#fn-err", e.message); } }, "primary"], ["Cancel", () => {}]]);
+}
+function famRule() {
+  const r = FAM.rule || { over: 500000, need: 2 };
+  modal("Family payment rule", `<p class="small">Every payment approval of this amount or more must ask for this many approvals. Everyone's app shows the rule and won't send a request that breaks it.</p>
+    <label class="small">Amount (₹) and above</label><input id="fp-over" inputmode="numeric" value="${FAM.rule ? r.over : 500000}" />
+    <label class="small mt">Approvals needed</label><select id="fp-need">${[1, 2, 3, 4, 5].map((n) => `<option${n === r.need ? " selected" : ""}>${n}</option>`).join("")}</select><p id="fp-err" class="err"></p>`,
+    [["Save rule", async () => { try { const j = await famCall("rule", { over: +String($("#fp-over").value).replace(/[₹,\s]/g, ""), need: +$("#fp-need").value }); FAM.rule = j.rule; toast("Payment rule saved"); } catch (e) { return err("#fp-err", e.message); } }, "primary"],
+     ...(FAM.rule ? [["Remove rule", async () => { try { await famCall("rule", { over: 0 }); FAM.rule = null; toast("Rule removed"); } catch (e) { famErr(e); } }, "danger"]] : []), ["Cancel", () => {}]]);
+}
+function famDirectory() {
+  const cur = FAM.dirOk ? FAM.dir.entries : [], have = new Map(cur.map((e) => [e.id, e]));
+  const people = [...new Map([[S.me.id, { id: S.me.id, name: S.me.name || "Me" }], ...cur.map((e) => [e.id, e]), ...Object.values(S.contacts).filter((c) => !c.request).map((c) => [c.id, { id: c.id, name: c.customName || c.name || "" }])]).values()];
+  modal("Family directory", `<p class="small">Who's in the family, with their names and roles. You sign it on this phone; everyone's app checks your signature, so nobody can sneak in a fake “cousin”. People appear here once they're in your contacts.</p>
+    ${people.map((p, i) => { const e = have.get(p.id); return `<div class="famedit"><label class="opt"><input type="checkbox" data-fdi="${i}"${e || p.id === S.me.id ? " checked" : ""} /></label><input data-fdn="${i}" maxlength="60" value="${esc((e && e.name) || p.name || "")}" placeholder="Name" /><select data-fdr="${i}">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}"${(e ? e.role : contactStaff(p.id) ? "staff" : "family") === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>`; }).join("")}<p id="fd-err" class="err"></p>`,
+    [["Sign and publish", async () => {
+      const entries = people.map((p, i) => ({ on: $(`[data-fdi="${i}"]`).checked, id: p.id, name: $(`[data-fdn="${i}"]`).value.replace(/[<>\r\n]/g, "").trim().slice(0, 60), role: $(`[data-fdr="${i}"]`).value }))
+        .filter((e) => e.on && e.name).map(({ id, name, role }) => ({ id, name, role }));
+      if (!entries.length) return err("#fd-err", "Add at least one person with a name");
+      const ts = Date.now(), sig = b64(new Uint8Array(await subtle.sign(SIG, K.sign, enc.encode(`rzdir1|${S.me.id}|${ts}|${JSON.stringify(entries)}`))));
+      try { await famCall("dir", { dir: { entries, ts, by: S.me.id, sig } }); await famLoad(); toast("Family directory signed and published ✓"); } catch (e) { return err("#fd-err", e.message); }
+    }, "primary"], ["Cancel", () => {}]]);
+  $("#modal").classList.add("tall");
+}
+const contactStaff = (id) => !!((S.contacts[id] || (S.hidden || {})[id] || {}).staff);
+async function famHealth() {
+  try {
+    const s = await famCall("status"), g = s.guardian;
+    modal("Server health", `<div class="paystate">${!g ? "The Guardian isn't reporting yet. Ask your IT person to run ghostchat-update once." : g.late ? "⚠️ The server hasn't reported for a while. Is it switched on?" : g.ok ? "✓ All good. The Guardian checked the server " + Math.max(1, Math.round((Date.now() - g.t) / 60e3)) + " min ago." : "⚠️ Needs attention: " + esc(g.problems.join("; "))}</div>
+      <div class="paykv mt"><span>Members</span><b>${s.members}</b><span>Legacy letters waiting</span><b>${s.legacy}</b><span>Version</span><b>${esc(s.version || "")}</b></div><p class="muted small">The Guardian repairs the server by itself every 5 minutes and alerts your IT person about anything it can't fix.</p>`, [["Close", () => {}]]);
+  } catch (e) { famErr(e); }
+}
+
 // ---------------- legacy letters ----------------
 // A letter for named heirs, released only if you stop opening Raazdar for the period you choose. Each copy is
 // sealed on this phone to one heir's identity key and signed with yours, so the server can't read it and the heir
@@ -1763,7 +1877,7 @@ function payCard(m) {
   return `<div class="paycard pay-${st.k}"><b class="pq">💸 Payment approval</b><div class="payamt">${esc(payAmt(m))}</div>
     <div class="paykv"><span>To</span><b>${esc(m.payee)}</b>${m.acct ? `<span>Account</span><b>${esc(m.acct)}</b>` : ""}${m.why ? `<span>For</span><b>${esc(m.why)}</b>` : ""}<span>Asked by</span><b>${by === me ? "You" : esc(memberName(by))}</b><span>Approvers</span><b>${m.approvers.map((x) => (x === me ? "You" : esc(memberName(x)))).join(", ")}</b></div>
     <div class="paypics"><span class="muted small">Check pictures</span><b data-paypics="${esc(m.mid)}">…</b></div>
-    <div class="paystate">${esc(st.t)}</div>
+    <div class="paystate">${esc(st.t)}</div>${FAM && FAM.rule && m.amt >= FAM.rule.over && m.need < FAM.rule.need ? `<div class="mshield s-warn">⚠️ The family rule asks for ${FAM.rule.need} approvals at this amount; this request asks for ${m.need}.</div>` : ""}
     ${canAct ? `<div class="payacts"><button class="btn-sm" data-pay="${esc(m.mid)}" data-act="ok">Approve</button><button class="btn-sm danger" data-pay="${esc(m.mid)}" data-act="no">Reject</button></div>` : ""}
     <div class="payacts"><button class="linkish" data-pay="${esc(m.mid)}" data-act="rec">Record</button>${by === me && st.k === "wait" ? `<button class="linkish" data-pay="${esc(m.mid)}" data-act="cancel">Cancel request</button>` : ""}</div></div>`;
 }
@@ -1776,6 +1890,7 @@ function payDialog() {
     <input id="py-acct" class="mt" maxlength="60" placeholder="Bank account or UPI (e.g. HDFC ••4417)" />
     <input id="py-why" class="mt" maxlength="300" placeholder="What it's for" />
     <p class="small mt"><b>Who must approve?</b></p><div id="py-who">${members.map((x) => `<label class="opt"><input type="checkbox" value="${esc(x)}" checked /> ${esc(memberName(x))}</label>`).join("")}</div>
+    ${FAM && FAM.rule ? `<p class="small famrule">Family rule: payments of ${esc(payAmt({ amt: FAM.rule.over, cur: "INR" }))} or more need ${FAM.rule.need} approvals.</p>` : ""}
     <label class="small">Approvals needed <select id="py-need">${members.map((_, i) => `<option value="${i + 1}"${i + 1 === Math.min(2, members.length) ? " selected" : ""}>${i + 1}</option>`).join("")}</select></label>
     <p id="py-err" class="err"></p>`,
     [["Send for approval", () => {
@@ -1784,6 +1899,7 @@ function payDialog() {
       if (!payee) return err("#py-err", "Who is the payment to?");
       if (!who.length) return err("#py-err", "Choose at least one approver");
       if (need > who.length) return err("#py-err", "You need at least as many approvers as approvals");
+      if (FAM && FAM.rule && amt >= FAM.rule.over && need < FAM.rule.need) return err("#py-err", `The family rule needs ${FAM.rule.need} approvals for this amount. Choose more approvers${isGroup(current) ? "" : " (ask in a family group)"}`);
       const clean = (v, n) => v.replace(/[<>]/g, "").slice(0, n); // exactly as every receiving phone stores it, so the pictures match
       sendKind(current, "pay", { amt: Math.round(amt * 100) / 100, cur: "INR", payee: clean(payee, 80), acct: clean($("#py-acct").value.trim(), 60), why: clean($("#py-why").value.trim(), 300), approvers: who, need, by: S.me.id, dec: {} });
     }, "primary"], ["Cancel", () => {}]]);
@@ -2373,7 +2489,7 @@ function panicSettings() {
     ["Cancel", () => {}]]);
 }
 function mainMenu() {
-  menu("Menu", "", [
+  menu("Menu", "", [...(FAM ? [["👨‍👩‍👧  " + (FAM.name || "Family"), familyDialog]] : []),
     ["🪪  My ID & invite link", myIdDialog], ["✏️  Nickname", renameSelf], ["💾  Encrypted backup", backupDialog],
     ["✦  Raazdar Plus", planDialog], ["🏢  Organisation (Work)", ACTIONS.org],
     ["🔑  Change passcode", passDialog], ["📜  Legacy letters", legacyDialog], ["🔓  Unlock & auto-lock", unlockDialog], ["🕵️  Stealth (disguise, decoy)", stealthDialog], ["🚨  Panic settings", panicSettings],
@@ -3087,7 +3203,7 @@ async function enter(v) {
 }
 let started = false;
 async function start() {
-  setTimeout(staffBanner, 0); setTimeout(legacyCheckin, 4000);
+  setTimeout(staffBanner, 0); setTimeout(legacyCheckin, 4000); setTimeout(famLoad, 1500);
   if (!K) await loadKeys();
   show("main"); applyTheme(); renderList(); await maintainKeys(); connect(); connectDrop(); sweep(); fetchNotice(); renewalBanner();
   if (!started) setInterval(runDue, 20e3); setTimeout(runDue, 3000);

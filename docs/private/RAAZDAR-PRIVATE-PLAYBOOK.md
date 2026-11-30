@@ -59,6 +59,9 @@ Indian law: the DPDP Act allows personal data to go to any country unless the go
 - [ ] `ghostchat-update` once: the Guardian is switched on automatically.
 - [ ] Owner panel: change the admin key, turn on two-step sign-in, turn on phone alerts.
 - [ ] Private & continuity: turn on **invite-only**, name it (e.g. "K Family"), add the **backup person**.
+- [ ] Add the family head (and one deputy) as **family admins**: owner panel → Members & continuity → Family admins. They then run the family from their phone (Menu → family name).
+- [ ] With the family head: sign the **family directory** (names and roles), set the **payment rule**, and post a welcome notice. Do this from their phone, together.
+- [ ] Sovereign and Dynasty: set up the **standby server** (`deploy/standby.sh`, about 10 minutes) and check the owner panel's Guardian shows "Standby server: copied …".
 - [ ] Make one invite per person, labelled with their first name and role. Drivers, house and office staff get **Staff** invites.
 
 **With each person (in person, phone in their hand)**
@@ -127,6 +130,12 @@ Give this to the family on handover day:
 4. **Guardian** running (owner panel shows "All good").
 5. **The code** is public at github.com/raazdarapp/raazdar (AGPL). Any competent engineer can update or rebuild the server from the handover pack.
 6. **Optional escrow:** a dated copy of the release they run (the `ghostchat.zip` from the repo) on the same USB drive.
+
+### If the main server is lost (Sovereign and Dynasty)
+1. On the standby: `bash /root/ghostchat/deploy/standby.sh takeover` (it shows how old the latest copy is; type YES).
+2. In the family's DNS, point the domain's A record to the standby's IP.
+3. Within minutes everyone's app reconnects and registers again by itself: no new invites, staff keep their label, the directory, rules and legacy letters are all there. Messages that were in transit at that moment are lost; chats on phones are not.
+4. Build a new standby, so there are two again.
 
 ## 6. Independent audit (to arrange)
 

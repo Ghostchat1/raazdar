@@ -284,6 +284,12 @@
         <div id="pvstats" class="tiny muted"></div>
       </div>
       <div class="card">
+        <div class="card-h"><h3>Family admins (in the app)</h3><span id="faCount" class="pill"></span></div>
+        <p class="muted">People who can run the family from their phone: Menu → Family in the Raazdar app. They can invite people in person with a QR code, remove a lost phone's ID, post a notice, set the payment rule, sign the family directory and see the server's health. They can't change server settings. Their phone proves it's them with its own key; no password is stored on it.</p>
+        <div class="row"><label class="field"><span>Raazdar ID of a family admin</span><input id="faId" class="sens" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" autocomplete="off" spellcheck="false"></label><button class="btn gold" id="faAdd">Add admin</button></div>
+        <div id="faList" class="sens"></div>
+      </div>
+      <div class="card">
         <div class="card-h"><h3>Invite someone</h3></div>
         <p class="muted">Each invite works once. Send the link privately (in person, or on a call). The server keeps only your label and whether it was used, never which ID used it.</p>
         <div class="grid2">

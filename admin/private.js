@@ -12,6 +12,9 @@ async function loadPrivate() {
     $("#pvpill").textContent = PV.on ? "On" : "Off"; $("#pvpill").className = "pill " + (PV.on ? "ok" : "");
     $("#pvon").textContent = PV.on ? "Save name" : "Turn on invite-only"; $("#pvoff").classList.toggle("hidden", !PV.on);
     if (document.activeElement !== $("#pvname")) $("#pvname").value = PV.name || "";
+    $("#faCount").textContent = (PV.admins || []).length + " admin" + ((PV.admins || []).length === 1 ? "" : "s");
+    $("#faList").innerHTML = (PV.admins || []).map((x) => `<div class="row famrow"><code>${esc(x)}</code><button class="btn ghost sm" data-farm="${esc(x)}">Remove</button></div>`).join("") || `<p class="muted tiny">No family admins yet. Add the family head's ID (they find it in the app: Menu → My ID).</p>`;
+    $$("#faList [data-farm]").forEach((b) => (b.onclick = async () => { if (!(await confirmBox("Remove this family admin?", "They stay a member, but can no longer manage the family from the app.", "Remove"))) return; try { await api("private", { admins: PV.admins.filter((x) => x !== b.dataset.farm) }); loadPrivate(); } catch (e) { handle(e); } }));
     const open = PV.invites.filter((i) => i.status === "open").length, used = PV.invites.filter((i) => i.status === "used").length;
     $("#pvstats").textContent = `${nf(PV.members)} IDs on this server${PV.staff ? " (" + nf(PV.staff) + " staff)" : ""} · ${open} invite${open === 1 ? "" : "s"} waiting · ${used} used`;
     $("#ivtable").innerHTML = PV.invites.map((i) => `<tr><td class="sens">${esc(i.label || "–")}</td><td>${i.role === "staff" ? "Staff" : "Member"}</td><td>${fmtD(i.t)}</td><td>${fmtD(i.exp)}</td><td><span class="st ${i.status}">${IVST[i.status]}${i.status === "used" ? " " + fmtD(i.used) : ""}</span></td><td>${i.status === "open" ? `<button class="btn ghost sm" data-rv="${esc(i.h)}">Cancel</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No invites yet.</td></tr>`;
@@ -52,7 +55,7 @@ async function loadGuardian() {
     if (!g.installed) { $("#gdpill").textContent = "Starts after the next update"; $("#gdpill").className = "pill warn"; $("#gdbody").innerHTML = `<b>Status</b><span>Run <code>ghostchat-update</code> on the server once; the Guardian then runs every 5 minutes by itself.</span>`; $("#gdhist").innerHTML = ""; return; }
     const age = Date.now() - g.t, late = age > 15 * 60e3;
     $("#gdpill").textContent = late ? "Not reporting" : g.ok ? "All good" : "Needs attention"; $("#gdpill").className = "pill " + (late || !g.ok ? "bad" : "ok");
-    const label = { app: "Raazdar", caddy: "Website (Caddy)", coturn: "Calls (TURN)", tor: "Tor", disk: "Disk used", memory: "Memory", certificate: "HTTPS certificate", "security-updates": "Security updates", "restart-needed": "Restart needed", backups: "Daily backups kept", "private-server": "Private server" };
+    const label = { app: "Raazdar", caddy: "Website (Caddy)", coturn: "Calls (TURN)", tor: "Tor", disk: "Disk used", memory: "Memory", certificate: "HTTPS certificate", "security-updates": "Security updates", "restart-needed": "Restart needed", backups: "Daily backups kept", "private-server": "Private server", standby: "Standby server" };
     $("#gdbody").innerHTML = `<b>Last check</b><span>${new Date(g.t).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}${late ? " (late: is the server on?)" : ""}</span>`
       + (g.checks || []).map((c) => { const [k, v] = c.split(/:(.*)/); return `<b>${esc(label[k] || k)}</b><span>${esc(v === "ok" ? "✓ running" : v === "on" ? "✓ on" : v === "restarted" ? "✓ restarted by the Guardian" : v === "down" ? "✗ down" : v)}</span>`; }).join("")
       + (g.problems && g.problems.length ? `<b>Problems</b><span class="neg">${g.problems.map(esc).join("; ")}</span>` : "");
@@ -98,4 +101,10 @@ $("#hodl").onclick = async () => {
   await lrLogo(); const html = (await handoverHtml()).replace(/src="\/icon\.svg"/g, `src="${LR.logo}"`);
   download(new Blob([`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Raazdar handover pack · ${esc(location.host)}</title><style>${await lrStyles()}</style></head><body><div class="letter">${html}</div></body></html>`], { type: "text/html" }), "Raazdar-handover-" + location.host + ".html");
   toast("Downloaded. Print it and keep a copy with the family and one with your lawyer", "ok");
+};
+
+$("#faAdd").onclick = async () => {
+  const v = $("#faId").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), id = v.length === 16 ? v.match(/.{4}/g).join("-") : "";
+  if (!id) return toast("That doesn't look like a Raazdar ID", "bad");
+  try { await api("private", { admins: [...new Set([...(PV.admins || []), id])] }); $("#faId").value = ""; toast("Family admin added. They'll see Menu → Family in the app", "ok"); loadPrivate(); } catch (e) { handle(e); }
 };

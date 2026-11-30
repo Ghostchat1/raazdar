@@ -231,3 +231,4 @@ input.secret-in.shown { -webkit-text-security: none; text-security: none; }
 .ivitem .qrbox { width: 112px; height: 112px; padding: 6px; } .ivitem .qrbox svg { width: 100px; height: 100px; }
 .ivitem code { word-break: break-all; display: block; margin-top: 4px; }
 .st.open { color: var(--ok); } .st.used { color: var(--muted); } .st.expired, .st.revoked { color: var(--faint); }
+.famrow { justify-content: space-between; border-bottom: 1px solid var(--line); padding: 6px 0; }
