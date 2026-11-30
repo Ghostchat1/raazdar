@@ -337,11 +337,36 @@ async function skipKeys(st, until) {
   while (st.Nr < until) { const [ck, mk] = await kdfCK(st.CKr); st.CKr = ck; st.skipped[st.DHr + "|" + st.Nr] = b64(mk); st.Nr++; }
   const ks = Object.keys(st.skipped); if (ks.length > 500) for (const k of ks.slice(0, ks.length - 500)) delete st.skipped[k];
 }
-async function ratchetStep(st, theirDh) {
+// ---- Sparse post-quantum ratchet (the "triple ratchet") ----
+// About once an hour (or every 50 messages) in an active chat, each phone advertises a fresh ML-KEM-768
+// key in its message headers. The other phone encapsulates a new secret to it at its next ratchet step and
+// mixes that secret into the root key, together with the Diffie-Hellman output. So even a future quantum
+// computer that breaks every P-384 key can't follow the chat, and a stolen session "heals" against it too.
+// Only used once the other side has advertised a key, so older apps keep working unchanged.
+const PQ_EVERY_MS = 60 * 60e3, PQ_EVERY_MSGS = 50;
+function pqDue(st) { return !st.kemAd && (Date.now() - (st.pqAt || st.created || 0) > PQ_EVERY_MS || (st.pqN || 0) >= PQ_EVERY_MSGS); }
+function pqAdvertise(st) { // start offering a fresh KEM key in our headers
+  const kp = PQ.kem.keygen();
+  st.kemS = { id: rid(6), ek: b64(kp.publicKey), dk: b64(kp.secretKey) }; st.kemAd = true;
+}
+function pqNoteHeader(st, h) { // remember the peer's newest advertised KEM key
+  if (h.kek && typeof h.kek.id === "string" && typeof h.kek.ek === "string" && (!st.kemR || st.kemR.id !== h.kek.id)) st.kemR = { id: h.kek.id, ek: h.kek.ek, used: false };
+}
+async function ratchetStep(st, theirDh, kctIn) {
   st.PN = st.Ns; st.Ns = 0; st.Nr = 0; st.DHr = theirDh;
-  [st.RK, st.CKr] = await kdfRK(st.RK, await dhJ(st.DHs.priv, st.DHr));
+  let ssIn = new Uint8Array(0);
+  if (kctIn && st.kemS && kctIn.id === st.kemS.id && st.kemS.dk) { // they mixed a PQ secret into this chain
+    ssIn = PQ.kem.decapsulate(unb64(kctIn.ct), unb64(st.kemS.dk));
+    delete st.kemS.dk; st.kemAd = false; st.pqAt = Date.now(); st.pqN = 0; // key used once, then destroyed
+  } else if (kctIn) { const e = new Error("unknown pq key"); e.pq = true; throw e; }
+  [st.RK, st.CKr] = await kdfRK(st.RK, concat(await dhJ(st.DHs.priv, st.DHr), ssIn));
   st.DHs = await genDH();
-  [st.RK, st.CKs] = await kdfRK(st.RK, await dhJ(st.DHs.priv, st.DHr));
+  let ssOut = new Uint8Array(0); st.kemCt = null;
+  if (st.kemR && !st.kemR.used) { // they offered a fresh KEM key: mix a new PQ secret into our sending chain
+    const { cipherText, sharedSecret } = PQ.kem.encapsulate(unb64(st.kemR.ek));
+    ssOut = sharedSecret; st.kemCt = { id: st.kemR.id, ct: b64(cipherText) }; st.kemR.used = true; st.pqAt = Date.now(); st.pqN = 0;
+  }
+  [st.RK, st.CKs] = await kdfRK(st.RK, concat(await dhJ(st.DHs.priv, st.DHr), ssOut));
 }
 const x3dhSK = (dh1, dh2, ss, ephRaw) => hkdfBits(concat(dh1, dh2, ss), ephRaw, "gc4-x3dh", 256);
 
@@ -371,7 +396,10 @@ async function seal(c, body) {
         ss_.s[st.sid] = st; ss_.active = st.sid;
       }
       const [ck, mk] = await kdfCK(st.CKs); st.CKs = ck;
-      const h = { sid: st.sid, dh: st.DHs.pub, n: st.Ns, pn: st.PN, ...(st.init ? { init: st.init } : {}) };
+      if (pqDue(st)) pqAdvertise(st);
+      st.pqN = (st.pqN || 0) + 1;
+      const h = { sid: st.sid, dh: st.DHs.pub, n: st.Ns, pn: st.PN, ...(st.init ? { init: st.init } : {}),
+        ...(st.kemAd && st.kemS ? { kek: { id: st.kemS.id, ek: st.kemS.ek } } : {}), ...(st.kemCt ? { kct: st.kemCt } : {}) };
       st.Ns++;
       const iv = rand(12);
       const ct = await aesEnc(await mkKey(mk), iv, enc.encode(JSON.stringify(body)), enc.encode(route + JSON.stringify(h)));
@@ -417,7 +445,8 @@ async function unseal(envStr) {
     let mk = null; const sk = h.dh + "|" + h.n;
     if (st.skipped[sk]) { mk = unb64(st.skipped[sk]); delete st.skipped[sk]; }
     else {
-      if (h.dh !== st.DHr) { await skipKeys(st, h.pn); await ratchetStep(st, h.dh); }
+      pqNoteHeader(st, h);
+      if (h.dh !== st.DHr) { await skipKeys(st, h.pn); await ratchetStep(st, h.dh, h.kct); }
       await skipKeys(st, h.n);
       const [ck, m2] = await kdfCK(st.CKr); st.CKr = ck; st.Nr++; mk = m2;
     }
@@ -520,7 +549,7 @@ const displayName = (c) => (c.gid ? c.name || "Group" : c.customName || c.name |
 const memberName = (id) => (id === S.me.id ? "You" : peer(id) ? displayName(peer(id)) : "Anonymous " + id.slice(0, 4));
 const callTitle = (m) => (m.cst === "missed" ? "Missed " + (m.video ? "video" : "voice") + " call" : m.video ? "Video call" : "Voice call");
 const callSub = (m) => ({ ok: fmtCallDur(m.dur || 0), noanswer: "No answer", declined: "Declined", busy: "Busy", cancelled: "Cancelled", missed: "Tap to call back" }[m.cst] || "");
-const preview = (m) => (m.deleted ? "Message deleted" : m.kind === "call" ? (m.video ? "🎥 " : "📞 ") + callTitle(m) : m.kind === "img" ? (m.once ? "📷 View-once photo" : "📷 Photo") : m.kind === "file" ? "📄 " + (m.name || "File") : m.kind === "voice" ? "🎤 Voice message (" + fmtDur(m.dur || 0) + ")" : m.text);
+const preview = (m) => (m.deleted ? "Message deleted" : m.kind === "call" ? (m.video ? "🎥 " : "📞 ") + callTitle(m) : m.kind === "img" ? (m.once ? "📷 View-once photo" : "📷 Photo") : m.kind === "file" ? "📄 " + (m.name || "File") : m.kind === "voice" ? "🎤 Voice message (" + fmtDur(m.dur || 0) + ")" : m.kind === "poll" ? "📊 Poll: " + m.q : m.kind === "contact" ? "👤 Contact: " + (m.cname || m.cid) : m.text);
 async function ensurePeer(id) {
   if (id === S.me.id || peer(id)) return peer(id);
   S.hidden = S.hidden || {};
@@ -555,7 +584,8 @@ async function sendText(text) { return sendTextTo(current, text, takeReply()); }
 async function sendTextTo(id, text, re = {}) {
   const c = conv(id); if (!c) return;
   const ts = Date.now(), local = rid(12), timer = timerFor(c);
-  await sendBody(id, local, { k: "text", mid: local, text, name: S.me.name, ts, timer, ...re }, { mid: local, me: true, text, ts, status: "sending", exp: timer ? ts + timer : 0, ...re });
+  const men = c.gid ? mentionsIn(c, text) : [];
+  await sendBody(id, local, { k: "text", mid: local, text, name: S.me.name, ts, timer, ...re, ...(men.length ? { men } : {}) }, { mid: local, me: true, text, ts, status: "sending", exp: timer ? ts + timer : 0, ...re });
 }
 async function sendKind(id, kind, fields) { // files and voice messages
   const c = conv(id); if (!c) return;
@@ -603,6 +633,10 @@ async function onEnvelope(m, viaMesh) {
   if ((S.blocked || {})[from] && k !== "burn") return; // blocked: silently discard
   const groupish = ["gstate", "gleave"].includes(k) || (body.gid && isGroup(body.gid));
   let c = peer(from);
+  // someone we only know from a group writes to us directly: give them a (request) chat instead of dropping it
+  if (c && !groupish && !S.contacts[from] && S.hidden && S.hidden[from]) {
+    c = S.contacts[from] = { ...S.hidden[from], name: S.hidden[from].name || "", request: true, timer: 0, unread: 0, added: Date.now() }; delete S.hidden[from];
+  }
   if (!c) {
     if (groupish) { S.hidden = S.hidden || {}; c = S.hidden[from] = { id: from, ...keys, name: "" }; }
     else c = S.contacts[from] = { id: from, ...keys, name: "", request: true, timer: 0, unread: 0, added: Date.now() };
@@ -655,7 +689,7 @@ async function onEnvelope(m, viaMesh) {
   const target = conv(cid);
   if (!target) return;
   if (isGroup(cid) && !target.members.includes(from)) return; // not a member: ignore
-  if (target.ann && from !== target.admin && !(target.admins || []).includes(from) && k !== "react") return; // announcement channel: only the admin posts
+  if (target.ann && from !== target.admin && !(target.admins || []).includes(from) && k !== "react" && k !== "vote") return; // announcement channel: only the admin posts
   const list = msgs(cid), mid = safeMid(body.mid);
   if (list.some((x) => x.mid === mid)) return;
   if (k === "pin") { const ref = String(body.ref || ""); if (list.some((x) => x.mid === ref)) { target.pinMsg = body.on ? ref : target.pinMsg === ref ? null : target.pinMsg; persist(); if (current === cid) renderMessages(true); } return; }
@@ -663,6 +697,12 @@ async function onEnvelope(m, viaMesh) {
     const ref = String(body.ref || ""), m = list.find((x) => x.mid === ref);
     if (m && !m.me && m.from === from && typeof m.text === "string" && !m.deleted && Date.now() - m.ts < EDIT_MS + 5 * 60e3) { m.text = String(body.text || "").slice(0, 4000); m.edited = true; persist(); renderList(); if (current === cid) renderMessages(true); }
     return;
+  }
+  if (k === "vote") { // poll answer: a control message, no bubble
+    const ref = String(body.ref || ""), m = list.find((x) => x.mid === ref); if (!m || m.kind !== "poll") return;
+    const sel = [...new Set([].concat(body.sel || []).map((x) => Math.floor(+x)).filter((x) => x >= 0 && x < m.opts.length))].slice(0, m.multi ? 10 : 1);
+    m.votes = m.votes || {}; if (sel.length) m.votes[from] = sel; else delete m.votes[from];
+    persist(); if (current === cid) renderMessages(true); return;
   }
   if (k === "react" || k === "del") {
     const ref = String(body.ref || ""), m = list.find((x) => x.mid === ref); if (!m) return;
@@ -682,7 +722,10 @@ async function onEnvelope(m, viaMesh) {
   if (k === "timer" && !isGroup(cid)) {
     target.timer = TIMERS.some((t) => t[0] === +body.timer) ? +body.timer : 0;
     list.push({ mid, sys: true, text: target.timer ? `${displayName(c)} turned on disappearing messages (${timerLabel(target.timer)})` : `${displayName(c)} turned off disappearing messages`, ts });
-  } else if (k === "text") msg = { mid, from, me: false, text: String(body.text || "").slice(0, 4000), ts, exp, ...re };
+  } else if (k === "text") msg = { mid, from, me: false, text: String(body.text || "").slice(0, 4000), ts, exp, ...re, ...(Array.isArray(body.men) && body.men.includes(S.me.id) ? { men: true } : {}) };
+  else if (k === "poll" && typeof body.q === "string" && Array.isArray(body.opts) && body.opts.length >= 2 && body.opts.length <= 10)
+    msg = { mid, from, me: false, kind: "poll", q: body.q.slice(0, 200), opts: body.opts.map((o) => String(o).slice(0, 100)), multi: !!body.multi, votes: {}, ts, exp, ...re };
+  else if (k === "contact" && ID_RE.test(String(body.cid || ""))) msg = { mid, from, me: false, kind: "contact", cid: body.cid, cname: String(body.cname || "").replace(/[<>]/g, "").slice(0, 40), ts, exp, ...re };
   else if (k === "img" && typeof body.data === "string" && body.data.length < 700000) msg = { mid, from, me: false, kind: "img", data: cleanImg, once: !!body.once, w: +body.w || 0, h: +body.h || 0, ts, exp, ...re };
   else if (k === "file" && body.blob && typeof body.blob === "object" && /^[A-Za-z0-9]{16,40}$/.test(body.blob.id) && unb64(String(body.blob.k || "")).length === 32 && unb64(String(body.blob.iv || "")).length === 12 && /^[0-9a-f]{64}$/.test(body.blob.h))
     msg = { mid, from, me: false, kind: "file", blob: { id: body.blob.id, k: body.blob.k, iv: body.blob.iv, h: body.blob.h }, name: String(body.fname || "file").replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 80), mime: String(body.mime || "").slice(0, 80), size: Math.min(+body.size || 0, BIG_MAX), ts, exp, ...re };
@@ -692,7 +735,10 @@ async function onEnvelope(m, viaMesh) {
   if (msg && msg.kind === "file" && msg.blob && !msg.verdict) { const v = fileVerdict(null, msg.name); if (v.level !== "ok") msg.verdict = v; } // name check now, full check after download
   if (msg) {
     list.push(msg); target.last = { text: (isGroup(cid) ? displayName(c) + ": " : "") + preview(msg), ts, me: false };
-    if (current !== cid || document.hidden) { target.unread = (target.unread || 0) + 1; notify(); }
+    if (current !== cid || document.hidden) {
+      target.unread = (target.unread || 0) + 1; if (msg.men) target.mention = true;
+      if (!isMuted(target) || msg.men) notify(msg.men ? displayName(c) + " mentioned you" : undefined);
+    }
     post(c, { k: "rcpt", mids: [mid], ...(isGroup(cid) ? { gid: cid } : {}) }, null, cid).catch(() => {});
   }
   persist(); renderList(); if (current === cid) renderMessages(true);
@@ -852,6 +898,20 @@ function setTab(t) {
   if (t === "you") renderYou(); else if (t === "security") renderSecurity(); else if (t === "calls") { renderCalls(); S.settings.callsSeen = Date.now(); persist(); renderList(); } else renderList();
 }
 const chatKey = (c) => c.gid || c.id;
+// ---- mute & archive ----
+const isMuted = (c) => !!(c && c.muteUntil && c.muteUntil > Date.now());
+let showArchived = false;
+function muteDialog(c) {
+  if (isMuted(c)) { delete c.muteUntil; persist(); renderList(); return toast("Notifications on"); }
+  menu("Mute notifications", `<p class="muted small">Messages still arrive; your phone just stays quiet. @mentions still notify you.</p>`, [
+    ["8 hours", () => setMute(c, 8 * 3600e3)], ["1 week", () => setMute(c, 7 * 864e5)], ["Always", () => setMute(c, 1e15)]]);
+}
+function setMute(c, ms) { c.muteUntil = ms >= 1e15 ? 9e15 : Date.now() + ms; persist(); renderList(); toast("Muted"); }
+function toggleArchive(c) {
+  c.archived = !c.archived; persist();
+  if (c.archived && current === chatKey(c)) closeChat();
+  renderList(); toast(c.archived ? "Chat archived" : "Chat unarchived");
+}
 function renderList() {
   if (!S) return;
   const q = $("#search").value.trim().toLowerCase();
@@ -862,7 +922,9 @@ function renderList() {
   const missed = allCalls().filter((x) => x.m.cst === "missed" && x.m.ts > (S.settings.callsSeen || 0)).length, cbd = $("#calls-badge");
   if (cbd) { cbd.textContent = missed; cbd.classList.toggle("hidden", !missed || tab === "calls"); }
   $("#tab-av").innerHTML = identicon(S.me.id);
-  const items = all.filter((c) => (!q || displayName(c).toLowerCase().includes(q) || (c.id || "").toLowerCase().includes(q)) &&
+  const archived = all.filter((c) => c.archived);
+  if (showArchived && !archived.length) showArchived = false;
+  const items = all.filter((c) => (q ? true : !!c.archived === showArchived) && (!q || displayName(c).toLowerCase().includes(q) || (c.id || "").toLowerCase().includes(q)) &&
       (listFilter === "all" || (listFilter === "unread" && c.unread) || (listFilter === "groups" && c.gid) || (listFilter === "pinned" && c.pinned) || (listFilter.startsWith("f:") && inFolder(listFilter.slice(2), chatKey(c)))))
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.pinned || 0) - (a.pinned || 0) || (b.last?.ts || b.added || 0) - (a.last?.ts || a.added || 0));
   $("#empty-list").classList.toggle("hidden", all.length > 0);
@@ -872,17 +934,21 @@ function renderList() {
       <div class="meta">
         <div class="row"><span class="name">${esc(displayName(c))}${(S.blocked || {})[c.id] ? '<span class="tag">BLOCKED</span>' : c.request ? '<span class="tag">NEW</span>' : c.guest ? '<span class="tag">GUEST</span>' : ""}</span><span class="time">${c.last ? fmtTime(c.last.ts) : ""}</span></div>
         <div class="row"><span class="last ${c.last && /^(📞|🎥) Missed/.test(c.last.text) ? "miss" : ""}">${c.last ? (c.last.me && !/^(📞|🎥) /.test(c.last.text) ? "You: " : "") + esc(c.last.text) : '<span class="muted">' + (c.gid ? c.members.length + " members" : esc(c.id)) + "</span>"}</span>
-          <span class="icons">${c.timer ? IC.timer : ""}${c.pinned ? IC.pin : ""}${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</span></div>
+          <span class="icons">${isMuted(c) ? '<span class="mut" title="Muted">🔕</span>' : ""}${c.timer ? IC.timer : ""}${c.pinned ? IC.pin : ""}${c.unread && c.mention ? '<span class="badge at">@</span>' : ""}${c.unread ? `<span class="badge ${isMuted(c) ? "dim" : ""}">${c.unread}</span>` : ""}</span></div>
       </div>
     </div>`; }).join("");
-  $("#chat-list").innerHTML = html || (all.length ? `<div class="list-empty">Nothing here${listFilter !== "all" ? " — try “All”" : ""}.</div>` : "");
+  const archRow = q ? "" : showArchived ? `<button class="arch-row" data-arch="0">← Back to chats</button>`
+    : archived.length && listFilter === "all" ? `<button class="arch-row" data-arch="1">🗄️ Archived <span class="muted">${archived.length}</span>${archived.some((c) => c.unread) ? '<span class="badge">' + archived.filter((c) => c.unread).length + "</span>" : ""}</button>` : "";
+  $("#chat-list").innerHTML = archRow + (html || (all.length ? `<div class="list-empty">Nothing here${listFilter !== "all" ? " — try “All”" : ""}.</div>` : ""));
 }
 function chatItemMenu(id) {
   const c = conv(id); if (!c) return;
   menu(displayName(c), "", [
     [c.pinned ? "📌  Unpin chat" : "📌  Pin chat", () => togglePin(c)],
     ["🗂  Add to folder", () => pickFolder(id)],
-    [c.unread ? "✓  Mark as read" : "●  Mark as unread", () => { c.unread = c.unread ? 0 : 1; persist(); renderList(); }],
+    [c.unread ? "✓  Mark as read" : "●  Mark as unread", () => { c.unread = c.unread ? 0 : 1; if (!c.unread) c.mention = false; persist(); renderList(); }],
+    [isMuted(c) ? "🔔  Unmute" : "🔕  Mute", () => muteDialog(c)],
+    [c.archived ? "🗄️  Unarchive" : "🗄️  Archive", () => toggleArchive(c)],
     [c.gid ? "🚪  Leave group" : "🗑️  Delete chat", () => { current = id; c.gid ? leaveGroup(c) : deleteChat(); }, "danger"],
   ]);
 }
@@ -1025,7 +1091,7 @@ function openChat(id) {
   if (current !== id) { endSelect(); cancelReply(); closeFind(); seen = new Set(); seenFor = null; }
   const c = conv(id);
   if (current !== id) { const real = msgs(id).filter((m) => !m.sys && !m.me); unreadN = Math.min(c.unread || 0, real.length); unreadMark = unreadN ? real[real.length - unreadN].mid : null; }
-  current = id; c.unread = 0; persist();
+  current = id; c.unread = 0; c.mention = false; persist();
   $("#main").classList.add("in-chat"); $("#no-chat").classList.add("hidden"); $("#chat").classList.remove("hidden");
   renderMessages(); renderList();
   const ud = $("#unread-div"); if (ud) ud.scrollIntoView({ block: "start" });
@@ -1125,9 +1191,16 @@ function bubbleBody(m) {
     const act = m.verdict && m.verdict.block ? "blocked" : from ? "accept the chat to open" : m.blob && !m.got ? "tap to download and check" : "tap to save";
     return `<button class="filecard ${lvl ? "f-" + lvl : ""}" data-file="${esc(m.mid)}"><span class="fi">${esc(ext)}</span><span><span class="fn">${esc((m.name || "file").replace(BIDI, "�"))}</span><span class="fs">${fmtSize(m.size || 0)} · ${act}</span></span></button>${shieldLine(m)}`;
   }
-  if (m.kind === "voice") return `<div class="voice" data-voice="${esc(m.mid)}"><button class="play" data-play="${esc(m.mid)}" aria-label="Play">${playing === m.mid ? IC.pause : IC.play}</button><div class="wave">${waveBars(m)}</div><span class="vd">${fmtDur(m.dur || 0)}</span></div>`;
+  if (m.kind === "voice") return `<div class="voice" data-voice="${esc(m.mid)}"><button class="play" data-play="${esc(m.mid)}" aria-label="Play">${playing === m.mid ? IC.pause : IC.play}</button><div class="wave">${waveBars(m)}</div><span class="vd">${fmtDur(m.dur || 0)}</span><button class="spd" data-spd="1" aria-label="Playback speed">${voiceRate}×</button></div>`;
+  if (m.kind === "poll") {
+    const votes = m.votes || {}, mine = votes[S.me.id] || [], tally = m.opts.map((_, i) => Object.values(votes).filter((v) => v.includes(i)).length);
+    const voters = Object.keys(votes).length, top = Math.max(1, ...tally);
+    return `<div class="poll"><b class="pq">📊 ${esc(m.q)}</b><span class="muted small">${m.multi ? "Select one or more" : "Select one"}</span>${m.opts.map((o, i) =>
+      `<button class="popt ${mine.includes(i) ? "on" : ""}" data-poll="${esc(m.mid)}" data-i="${i}"><span class="pbar" data-w="${Math.round((tally[i] / top) * 100)}"></span><span class="pck">${mine.includes(i) ? "✓" : ""}</span><span class="pt">${esc(o)}</span><span class="pc">${tally[i] || ""}</span></button>`).join("")}<span class="muted small pv">${voters} ${voters === 1 ? "vote" : "votes"}${voters ? ` · <button class="linkish" data-pollwho="${esc(m.mid)}">See votes</button>` : ""}</span></div>`;
+  }
+  if (m.kind === "contact") return `<div class="ccard"><span class="cav">${identicon(m.cid)}</span><span class="cinfo"><b>${esc(m.cname || "Raazdar contact")}</b><span class="mono small muted">${esc(m.cid)}</span></span><button class="btn-sm" data-addc="${esc(m.cid)}">${m.cid === S.me.id ? "You" : "Message"}</button></div>`;
   if (m.kind !== "img" && !m.me && m.text && !m.revealed && (m.scam === undefined ? (m.scam = scamCheck(m.text).level === "danger") : m.scam)) return esc(m.text) + `<button class="mshield s-danger scam-tag" data-scam="${esc(m.mid)}">🛑 This looks like a scam. Tap to see why.</button>`;
-  if (m.kind !== "img") return esc(m.text) + (!m.me && conv(current) && conv(current).request && RISKY_LINK.test(m.text || "") ? `<div class="mshield s-warn">⚠️ This message from someone you haven't added contains a link. Scammers use fake invitations, prizes and bank alerts. Don't open it or share codes.</div>` : "");
+  if (m.kind !== "img") return mentionHtml(esc(m.text)) + (!m.me && conv(current) && conv(current).request && RISKY_LINK.test(m.text || "") ? `<div class="mshield s-warn">⚠️ This message from someone you haven't added contains a link. Scammers use fake invitations, prizes and bank alerts. Don't open it or share codes.</div>` : "");
   if (!m.me && !m.revealed && conv(current) && conv(current).request && m.data && !m.once) return `<button class="once open" data-reveal="${esc(m.mid)}">🛡️ Photo from someone you haven't added · tap to view</button>`;
   if (m.data && !m.once) return `<img class="photo" src="${esc(photoUrl(m.mid, m.data))}" data-mid="${esc(m.mid)}" alt="Photo" />`;
   if (m.me) return `<span class="once">📷 View-once photo</span>`;
@@ -1172,7 +1245,7 @@ function renderMessages(keepScroll) {
     const who = grp && !m.me && m.from ? `<span class="who ${colorClass(m.from)}t">${esc(memberName(m.from))}</span>` : "";
     const quote = m.re && !m.deleted ? `<span class="quote" data-jump="${esc(m.re.mid)}"><b>${esc(m.re.who === S.me.id ? "You" : memberName(m.re.who))}</b>${esc(m.re.text)}</span>` : "";
     const fresh = seenFor === current && !seen.has(m.mid); seen.add(m.mid);
-    html += `<div class="msg ${m.me ? "me" : "them"} ${m.kind === "img" && !m.deleted ? "img" : ""} ${fresh ? "pop" : ""} ${selecting && selected.has(m.mid) ? "picked" : ""}" data-m="${esc(m.mid)}">${who}${m.fwd && !m.deleted ? `<div class="fwd">${m.fwd >= 5 ? "↪↪ Forwarded many times" : "↪ Forwarded"}</div>` : ""}${quote}${bubbleBody(m)}<span class="foot">${m.edited && !m.deleted ? `<span class="edited">Edited</span>` : ""}${m.star ? `<span class="star-ico">${IC.star}</span>` : ""}${m.exp ? "⏱" : ""}${new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${tick}</span></div>`;
+    html += `<div class="msg ${m.me ? "me" : "them"} ${m.men && !m.me ? "ment-me" : ""} ${m.kind === "img" && !m.deleted ? "img" : ""} ${fresh ? "pop" : ""} ${selecting && selected.has(m.mid) ? "picked" : ""}" data-m="${esc(m.mid)}">${who}${m.fwd && !m.deleted ? `<div class="fwd">${m.fwd >= 5 ? "↪↪ Forwarded many times" : "↪ Forwarded"}</div>` : ""}${quote}${bubbleBody(m)}<span class="foot">${m.edited && !m.deleted ? `<span class="edited">Edited</span>` : ""}${m.star ? `<span class="star-ico">${IC.star}</span>` : ""}${m.exp ? "⏱" : ""}${new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${tick}</span></div>`;
     const rx = Object.entries(m.rx || {});
     if (rx.length) {
       const counts = {}; for (const [, e] of rx) counts[e] = (counts[e] || 0) + 1;
@@ -1182,6 +1255,7 @@ function renderMessages(keepScroll) {
   seenFor = current;
   if (q) $("#find-n").textContent = hits ? hits + " found" : "No matches";
   box.innerHTML = html;
+  box.querySelectorAll(".pbar[data-w]").forEach((b) => (b.style.width = b.dataset.w + "%"));
   if (box.querySelector("video[data-vid]")) hydrateVideos();
   box.scrollTop = keepScroll && !atBottom ? prev : box.scrollHeight;
   if (keepScroll && !atBottom) { const n = msgs(current).length; if (n > lastCount && lastCount) newBelow += n - lastCount; } else newBelow = 0;
@@ -1203,6 +1277,10 @@ $("#messages").addEventListener("click", (e) => {
   if (selecting) { const mm = e.target.closest(".msg"); if (mm) { e.preventDefault(); e.stopPropagation(); toggleSel(mm.dataset.m); } return; }
   const j = e.target.closest("[data-jump]"); if (j) return jumpTo(j.dataset.jump);
   const p = e.target.closest("[data-play]"); if (p) return toggleVoice(p.dataset.play);
+  if (e.target.closest("[data-spd]")) { voiceRate = voiceRate === 1 ? 1.5 : voiceRate === 1.5 ? 2 : 1; $("#player").playbackRate = voiceRate; document.querySelectorAll("[data-spd]").forEach((b) => (b.textContent = voiceRate + "×")); return; }
+  const pl = e.target.closest("[data-poll]"); if (pl) return votePoll(pl.dataset.poll, +pl.dataset.i);
+  const pw = e.target.closest("[data-pollwho]"); if (pw) return pollVotesDialog(pw.dataset.pollwho);
+  const ad = e.target.closest("[data-addc]"); if (ad) { const id = ad.dataset.addc; if (id === S.me.id) return; if (S.contacts[id]) return openChat(id); return addContact(id).catch((er) => toast(er.message)); }
   const sc = e.target.closest("[data-scam]"); if (sc) { const m = msgs(current).find((x) => x.mid === sc.dataset.scam); if (m) scamDialog(m); return; }
   const cb = e.target.closest("[data-callback]"); if (cb) { const c = conv(current); if (c && !c.gid) { if (!CALL_OK()) return toast(IS_ONION ? "Calls need the normal address, not Tor" : "Calls aren't supported in this browser"); startCall(cb.dataset.callback === "video"); } return; }
   const rv = e.target.closest("[data-reveal]"); if (rv) { const m = msgs(current).find((x) => x.mid === rv.dataset.reveal); if (m) { m.revealed = true; renderMessages(true); } return; }
@@ -1404,6 +1482,60 @@ function cancelReply() { replyTo = null; const r = $("#reply-bar"); if (r) r.cla
 function openFind() { $("#find-bar").classList.remove("hidden"); $("#find-input").value = ""; $("#find-n").textContent = ""; $("#find-input").focus(); }
 function closeFind() { findQ = ""; const f = $("#find-bar"); if (f) f.classList.add("hidden"); if (current && S) renderMessages(); }
 
+// ---------------- polls, contact cards, @mentions ----------------
+let voiceRate = 1;
+function pollDialog() {
+  const c = conv(current); if (!c) return;
+  modal("Create poll", `<input id="pl-q" maxlength="200" placeholder="Ask a question" />
+    <div id="pl-opts">${[1, 2, 3].map((i) => `<input class="pl-o" maxlength="100" placeholder="Option ${i}" />`).join("")}</div>
+    <button type="button" class="linkish" id="pl-add">+ Add option</button>
+    <label class="opt"><input type="checkbox" id="pl-multi" /> Allow more than one answer</label><p id="pl-err" class="err"></p>`,
+    [["Send poll", () => {
+      const q = $("#pl-q").value.trim(), opts = [...document.querySelectorAll(".pl-o")].map((i) => i.value.trim()).filter(Boolean);
+      if (!q) return err("#pl-err", "Write a question");
+      if (opts.length < 2) return err("#pl-err", "Add at least two options");
+      sendKind(current, "poll", { q, opts: [...new Set(opts)].slice(0, 10), multi: $("#pl-multi").checked, votes: {} });
+    }, "primary"], ["Cancel", () => {}]]);
+  $("#pl-add").onclick = () => { const n = document.querySelectorAll(".pl-o").length; if (n >= 10) return; const i = document.createElement("input"); i.className = "pl-o"; i.maxLength = 100; i.placeholder = "Option " + (n + 1); $("#pl-opts").appendChild(i); i.focus(); };
+  $("#pl-q").focus();
+}
+function votePoll(mid, i) {
+  const m = msgs(current).find((x) => x.mid === mid); if (!m || m.kind !== "poll") return;
+  m.votes = m.votes || {}; const cur = m.votes[S.me.id] || [];
+  const sel = m.multi ? (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]) : cur.includes(i) ? [] : [i];
+  if (sel.length) m.votes[S.me.id] = sel; else delete m.votes[S.me.id];
+  persist(); renderMessages(true); sendCtl(current, { k: "vote", mid: rid(), ref: mid, sel });
+}
+function pollVotesDialog(mid) {
+  const m = msgs(current).find((x) => x.mid === mid); if (!m) return;
+  const v = m.votes || {};
+  modal("Votes", m.opts.map((o, i) => { const who = Object.keys(v).filter((id) => v[id].includes(i)); return `<p class="small"><b>${esc(o)}</b> · ${who.length}<br><span class="muted">${who.map((id) => esc(id === S.me.id ? "You" : memberName(id))).join(", ") || "No votes"}</span></p>`; }).join(""), [["Close", () => {}]]);
+}
+function shareContactDialog() {
+  const list = Object.values(S.contacts).filter((c) => c.id !== current);
+  menu("Share a contact", `<p class="muted small">Sends their Raazdar ID and the nickname you gave them. Nothing else.</p>`,
+    [["👤  My own ID", () => sendKind(current, "contact", { cid: S.me.id, cname: S.me.name || "" })],
+     ...list.slice(0, 50).map((c) => [displayName(c), () => sendKind(current, "contact", { cid: c.id, cname: displayName(c) })])]);
+}
+const memberLabel = (id) => (id === S.me.id ? S.me.name : memberName(id)) || id.slice(0, 4);
+function mentionsIn(g, text) { // which members were @mentioned by name
+  return (g.members || []).filter((id) => id !== S.me.id && new RegExp("(^|\\s)@" + memberLabel(id).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?=\\s|$|[,.!?])", "i").test(text));
+}
+function mentionHtml(h) { return h.replace(/(^|\s)(@[^\s@,.!?]{1,30}(?: [^\s@,.!?]{1,20})?)/g, (x, a, b) => a + '<b class="mention">' + b + "</b>"); }
+function mentionBar() { // suggest group members while typing "@…"
+  const c = conv(current), inp = $("#msg-input"); let bar = $("#mention-bar");
+  const mm = c && c.gid && inp.value.slice(0, inp.selectionStart).match(/(^|\s)@([^\s@]{0,20})$/);
+  if (!mm) { if (bar) bar.remove(); return; }
+  const q = mm[2].toLowerCase(), opts = c.members.filter((id) => id !== S.me.id && memberLabel(id).toLowerCase().includes(q)).slice(0, 6);
+  if (!opts.length) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement("div"); bar.id = "mention-bar"; bar.className = "mention-bar"; $("#composer").before(bar); }
+  bar.innerHTML = opts.map((id) => `<button type="button" data-men="${esc(id)}">${identicon(id)}<span>${esc(memberLabel(id))}</span></button>`).join("");
+  bar.querySelectorAll("[data-men]").forEach((b) => (b.onclick = () => {
+    const pos = inp.selectionStart, before = inp.value.slice(0, pos).replace(/@([^\s@]{0,20})$/, "@" + memberLabel(b.dataset.men) + " ");
+    inp.value = before + inp.value.slice(pos); inp.focus(); inp.selectionStart = inp.selectionEnd = before.length; bar.remove(); syncComposer();
+  }));
+}
+
 // ---------------- attach: photo, camera, file ----------------
 function attachSheet() {
   modal("", `<div class="attach-grid">
@@ -1412,9 +1544,11 @@ function attachSheet() {
       <button data-a="video"><span class="ai">${IC.play}</span>Video</button>
       <button data-a="file"><span class="ai">${IC.doc}</span>Document</button>
       <button data-a="sched"><span class="ai">${IC.timer}</span>Schedule</button>
+      <button data-a="poll"><span class="ai">📊</span>Poll</button>
+      <button data-a="contact"><span class="ai">👤</span>Contact</button>
     </div><p class="muted small center mt">Photos are cleaned of location and camera data. Files and videos up to ${fmtSize(BIG_MAX)}.</p>`, [["Cancel", () => {}]]);
   document.querySelectorAll(".attach-grid button").forEach((b) => b.onclick = () => {
-    closeModal(); if (b.dataset.a === "sched") return scheduleDialog(); const f = $("#file");
+    closeModal(); if (b.dataset.a === "sched") return scheduleDialog(); if (b.dataset.a === "poll") return pollDialog(); if (b.dataset.a === "contact") return shareContactDialog(); const f = $("#file");
     const d = $("#file-doc");
     if (b.dataset.a === "file" || b.dataset.a === "video") { if (b.dataset.a === "video") d.setAttribute("accept", "video/*"); else d.removeAttribute("accept"); return d.click(); }
     if (b.dataset.a === "camera") f.setAttribute("capture", "environment"); else f.removeAttribute("capture");
@@ -1546,7 +1680,7 @@ function toggleVoice(mid) {
   stopVoice();
   const m = msgs(current).find((x) => x.mid === mid); if (!m || !m.data) return;
   if (!audioUrls.has(mid)) audioUrls.set(mid, URL.createObjectURL(new Blob([unb64(m.data)], { type: m.mime || "audio/mp4" })));
-  p.src = audioUrls.get(mid); playing = mid;
+  p.src = audioUrls.get(mid); playing = mid; p.playbackRate = voiceRate;
   p.play().catch(() => { toast("This device can't play that recording"); stopVoice(); });
   p.ontimeupdate = () => {
     const el = document.querySelector(`[data-voice="${CSS.escape(mid)}"]`); if (!el || !p.duration) return;
@@ -1681,6 +1815,7 @@ function groupMenu(g) {
   const admin = g.admin === S.me.id;
   menu(displayName(g), `<p class="muted small">${g.members.length} members${admin ? " · you're the admin" : ""}</p>`, [
     ["👥  Members", () => membersDialog(g)], ["📤  Export chat  ✦", exportChat],
+    [isMuted(g) ? "🔔  Unmute" : "🔕  Mute notifications", () => muteDialog(g)], [g.archived ? "🗄️  Unarchive" : "🗄️  Archive group", () => toggleArchive(g)],
     ["🚩  Report a member", () => { const o = others(g); if (!o.length) return; menu("Report which member?", "", o.map((id) => [memberName(id), () => reportDialog(id)])); }],
     ...(admin && !g.removed ? [["➕  Add members", () => addMembersDialog(g)], ["✏️  Rename group", () => renameGroup(g)], ["⏱  Disappearing messages", timerDialog]] : []),
     [g.removed ? "🗑️  Delete group" : "🚪  Leave group", () => leaveGroup(g), "danger"],
@@ -1893,6 +2028,7 @@ function chatMenu() {
     ...((S.orgInvites || {})[c.id] ? [["🏢  Answer organisation invite", () => orgInviteDialog(c.id)]] : []),
     ["⏱  Disappearing messages", timerDialog], [S.contacts[current] && S.contacts[current].verified ? "✅  Safety number (verified)" : "🛡️  Verify safety number", safetyDialog],
     ["✏️  Rename contact", renameContact],
+    [isMuted(c) ? "🔔  Unmute" : "🔕  Mute notifications", () => muteDialog(c)], [c.archived ? "🗄️  Unarchive" : "🗄️  Archive chat", () => toggleArchive(c)],
     [(S.blocked || {})[c.id] ? "✅  Unblock" : "⛔  Block", () => toggleBlock(c.id)],
     ["📤  Export chat  ✦", exportChat],
     ["🚩  Report", () => reportDialog(c.id)], ["🗑️  Delete chat", deleteChat, "danger"],
@@ -1951,7 +2087,8 @@ function showCall(status, incoming) {
   el.classList.toggle("cvid", call.video); el.classList.toggle("ringing", !!incoming); el.classList.remove("hidden", "live"); $("#call-pill").classList.add("hidden");
   $("#call-btns-in").classList.toggle("hidden", !incoming); $("#call-btns-live").classList.toggle("hidden", !!incoming);
   $("#cb-flip").classList.toggle("hidden", !call.video);
-  if (call.stream) $("#call-local").srcObject = call.stream;
+  if (call.stream) $("#call-local").srcObject = call.screen || call.stream;
+  $("#cbl-screen").classList.toggle("hidden", !(call.video && SCREEN_OK()));
 }
 let ringT = null, ringCtx = null;
 // Ringing. Phones only let a web page make sound after the user has touched it once, so the audio
@@ -2083,6 +2220,8 @@ function callLog(c, f) {
 function endCall(text, missed) {
   if (!call) return;
   const k = call; call = null;
+  try { k.screen && k.screen.getTracks().forEach((t) => t.stop()); } catch {}
+  $("#cb-screen").classList.remove("on");
   ringStop(); ringBackStop(); clearTimeout(k.timeout); clearInterval(k.tick);
   try { k.stream && k.stream.getTracks().forEach((t) => t.stop()); } catch {}
   try { k.pc && k.pc.close(); } catch {}
@@ -2131,6 +2270,23 @@ function toggleTrack(kind, btn) {
   if (!call || !call.stream) return;
   const tr = call.stream.getTracks().filter((t) => t.kind === kind); const on = !tr.every((t) => !t.enabled);
   tr.forEach((t) => (t.enabled = !on)); btn.classList.toggle("off", on);
+}
+// Screen sharing (desktop browsers and the desktop app): replaces the camera picture, still end-to-end encrypted
+const SCREEN_OK = () => !NATIVE && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad/.test(navigator.userAgent);
+async function toggleScreen() {
+  if (!call || !call.pc || !call.video) return;
+  const sender = call.pc.getSenders().find((x) => x.track && x.track.kind === "video") || call.pc.getSenders().find((x) => x.track === null);
+  if (!sender) return toast("Screen sharing isn't available in this call");
+  if (call.screen) {
+    const ds = call.screen; call.screen = null; ds.getTracks().forEach((t) => t.stop());
+    await sender.replaceTrack(call.stream.getVideoTracks()[0] || null).catch(() => {});
+    $("#call-local").srcObject = call.stream; $("#cb-screen").classList.remove("on"); return;
+  }
+  try {
+    const ds = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }), t = ds.getVideoTracks()[0];
+    await sender.replaceTrack(t); call.screen = ds; $("#call-local").srcObject = ds; $("#cb-screen").classList.add("on");
+    t.onended = () => { if (call && call.screen === ds) toggleScreen(); };
+  } catch { toast("Screen sharing cancelled"); }
 }
 async function flipCamera() {
   if (!call || !call.video || !call.pc) return;
@@ -3254,7 +3410,11 @@ $("#btn-attach").onclick = () => $("#file").click();
 $("#file").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) photoDialog(f); };
 $("#file-doc").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) (f.type.startsWith("image/") && /\.(jpe?g|png|heic|webp)$/i.test(f.name) ? photoDialog(f) : fileDialog(f)); };
 $("#search").oninput = renderList;
-$("#chat-list").onclick = (e) => { if (longFired) return; const it = e.target.closest(".chat-item"); if (it) openChat(it.dataset.id); };
+$("#chat-list").onclick = (e) => {
+  if (longFired) return;
+  const ar = e.target.closest("[data-arch]"); if (ar) { showArchived = ar.dataset.arch === "1"; renderList(); return; }
+  const it = e.target.closest(".chat-item"); if (it) openChat(it.dataset.id);
+};
 onLongPress($("#chat-list"), ".chat-item", (el) => chatItemMenu(el.dataset.id));
 onLongPress($("#chips"), ".chip.fold:not(.add)", (el) => { const f = (S.folders || []).find((x) => "f:" + x.id === el.dataset.f); if (f) folderDialog(f); });
 onLongPress($("#messages"), ".msg", (el) => msgMenu(el.dataset.m));
@@ -3266,13 +3426,14 @@ $("#cb-min").onclick = () => minimiseCall();
 $("#cb-chat").onclick = () => { if (!call) return; const id = call.peer; minimiseCall(); setTab("chats"); if (conv(id)) openChat(id); };
 $("#call-pill").onclick = () => { $("#call").classList.remove("hidden"); $("#call-pill").classList.add("hidden"); };
 $("#cb-code").onclick = () => { const e = document.querySelector("#call .call-e2e"); if (e) { e.classList.toggle("has-code"); toast(call && call.t0 ? "Compare the pictures out loud with the other person" : "The code appears when the call connects"); } };
-$("#cb-mute").onclick = (e) => toggleTrack("audio", e.currentTarget); $("#cb-cam").onclick = (e) => toggleTrack("video", e.currentTarget); $("#cb-flip").onclick = flipCamera; $("#cb-spk").onclick = toggleSpeaker; $("#find-close").onclick = closeFind;
+$("#cb-screen").onclick = toggleScreen; $("#cb-mute").onclick = (e) => toggleTrack("audio", e.currentTarget); $("#cb-cam").onclick = (e) => toggleTrack("video", e.currentTarget); $("#cb-flip").onclick = flipCamera; $("#cb-spk").onclick = toggleSpeaker; $("#find-close").onclick = closeFind;
 $("#find-input").oninput = (e) => { findQ = e.target.value.trim(); renderMessages(); };
 $("#rb-close").onclick = cancelReply;
 if (!CAN_RECORD) $("#composer").classList.add("no-mic");
 $("#btn-mic").onclick = () => { if (conv(current)?.removed) return toast("You're no longer in this group"); startRecording(); };
 $("#rec-cancel").onclick = () => stopRecording(false); $("#rec-send").onclick = () => stopRecording(true);
 const input = $("#msg-input");
+input.addEventListener("input", mentionBar); input.addEventListener("blur", () => setTimeout(() => { const b = $("#mention-bar"); if (b && !b.matches(":hover")) b.remove(); }, 200));
 const syncComposer = () => $("#composer").classList.toggle("has-text", !!input.value.trim());
 input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; syncComposer(); });
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(min-width: 800px)").matches) { e.preventDefault(); $("#composer").requestSubmit(); } });
@@ -3281,7 +3442,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.6.2 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.7 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions

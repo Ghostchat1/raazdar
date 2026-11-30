@@ -78,6 +78,7 @@ SK       = HKDF-SHA-384(ikm = dh1 ‖ dh2 ‖ ss, salt = e_pub, info = "gc4-x3dh
 <li>Each message is AES-256-GCM encrypted with its own message key; the additional data binds the sender ID, recipient ID and the ratchet header.</li>
 <li>A new ECDH P-384 ratchet key is used on every turn of the conversation, giving forward secrecy and recovery after a compromise. Up to 300 skipped message keys are kept for out-of-order delivery; at most 3 sessions per contact.</li>
 <li>A message that fails to decrypt is dropped silently. It never resets the session, so forged or replayed messages can't disrupt a chat.</li>
+<li><b>Post-quantum ratchet.</b> About once an hour (or every 50 messages) in an active chat, each phone advertises a fresh ML-KEM-768 key in its ratchet header. At its next ratchet step the other phone encapsulates a new secret to that key and mixes it into the root key together with the ECDH output: <code>RK, CK = HKDF-SHA-384(salt = RK, ikm = ECDH ‖ ML-KEM secret, info = "gc4-ratchet")</code>. The KEM private key is destroyed once used. So the conversation keeps forward secrecy and recovers after a compromise even against an attacker who can break P-384. It is only used once the other phone has advertised a key, so older apps keep working.</li>
 </ul>
 
 <h2 id="sealed">6. Sealed sender envelope</h2>
@@ -139,7 +140,7 @@ Code:                 RZP- ‖ base32(version ‖ plan ‖ t ‖ y)</pre>
 <li><b>No independent audit yet.</b> Our own tests (32 server, 11 user and 23 hostile-server attacks) run on every change; an external audit is planned and will be published.</li>
 <li><b>Code delivery on the web and desktop.</b> The web app is loaded from our server, and the desktop apps currently load it too; a hostile server could change that code. The Android app (and the upcoming iPhone app) carries its code inside.</li>
 <li><b>Metadata the server still sees:</b> which IDs are online, the recipient of each envelope, approximate sizes and timing, and IP addresses unless you use Tor (not logged).</li>
-<li><b>Identity signatures are not post-quantum.</b> Key exchange is hybrid post-quantum; signatures (ECDSA P-384) are classical.</li>
+<li><b>Identity signatures are not post-quantum.</b> Key exchange, every envelope and the ratchet are hybrid post-quantum; signatures (ECDSA P-384) are classical.</li>
 <li><b>No one-time prekeys.</b> Session start relies on the sender's fresh ephemeral key and the identity DH. A replayed message fails to decrypt and is dropped (this is in our tests).</li>
 </ul>
 <p>Found a problem? Write to <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> (see also <a href="/.well-known/security.txt">security.txt</a>). We answer every report.</p>

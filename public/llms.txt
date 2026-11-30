@@ -58,6 +58,15 @@ Yes. On iPhone, open Raazdar in Safari and add it to your Home Screen. On Androi
 ### What does the panic button do?
 Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from this device instantly. It cannot be undone.If Remote erase is on, Raazdar also sends your contacts' Raazdar apps an encrypted instruction to delete your conversations. Their app carries it out the next time it is online. No app can undo a screenshot, a photo of the screen or a file someone already saved outside Raazdar, so for very sensitive chats also use disappearing messages and view-once photos.
 
+### Does Raazdar need a VPN?
+No. Your messages are already end-to-end encrypted, and calls already hide your IP address from the other person. A VPN only moves the question of who sees your IP address to the VPN company, and VPN companies serving India must keep users' names and IP addresses for five years under CERT-In's 2022 directions. If you need to hide that you use Raazdar at all, use our Tor (.onion) address instead: it hides your IP address from everyone, including us, and keeps no records.
+
+### Is it safe to use Raazdar on public Wi-Fi?
+Yes, for what you say. On café, airport or hotel Wi-Fi, the network owner can only see that you connect to raazdar.app, not your messages, contacts or calls. Even someone controlling the network can't read or change messages: we test exactly this attack, and your safety number would expose any interference.Still, on public Wi-Fi: install Raazdar from our site or app store only (never from a link someone sends), ignore pop-ups asking you to install a "certificate" or "update", and use the Tor address if you don't want the network to know you use Raazdar.
+
+### Does Raazdar work without internet?
+Partly. In the Android app, Raazdar can pass your already-encrypted messages phone to phone over Bluetooth when there is no internet (menu → Offline Bluetooth). Phones in between can carry messages for others but can't read them. It works over short distances (roughly the same room or building), for text messages, not calls or large files. On iPhone and computers you need an internet connection.
+
 ### Who can see that I use Raazdar?
 On the normal web address, your internet provider can see you connect to raazdar.app (not what you send). For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. See Security.
 

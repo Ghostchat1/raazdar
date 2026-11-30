@@ -1,4 +1,4 @@
-Alice WPJR-YGPH-4V7F-TR65 · Bob 2SM3-WFWQ-KEUJ-DC74 · agency accounts 2WPC-6DR4-QMBA-AFXY, EZ3U-FWGQ-B6TT-CSHJ
+Alice 4YAH-88KW-F5DV-YBWV · Bob 2VDH-3WF3-GB79-BA9J · agency accounts G9WS-68MR-A4ZY-4HVB, JZ62-QJ5A-4PTA-MDFB
 
 [PASS] K1 Agency serves its own keys under Bob's ID → rejected
         Alice's app said: Key mismatch — possible tampering
@@ -30,20 +30,46 @@ Alice WPJR-YGPH-4V7F-TR65 · Bob 2SM3-WFWQ-KEUJ-DC74 · agency accounts 2WPC-6DR
         copies shown: 1
 [PASS] I1 Agency sends a message claiming to be from Alice's ID → Bob rejects it
         agency send: sent · shown in Alice's chat: 0 · stored anywhere on Bob's phone: False
-[PASS] M1 Agency tricks both sides into adding its accounts and relays the chat (attack set up)
-        content flows, so the next tests must catch it
-[PASS] S1 Safety numbers, real chat: Alice and Bob see the SAME 60 digits
-        05441 20681 27881 57017 24465 15536 06316 51176 36002 08863 11050 28111
-[PASS] S2 Safety numbers, agency in the middle: Alice and Bob see DIFFERENT digits
-        Alice sees 06807…  Bob sees 35011…
-[PASS] S3 Alice's 'Bob' also shows a different ID from Bob's real one
-        2WPC-6DR4-QMBA-AFXY vs real 2SM3-WFWQ-KEUJ-DC74
-[PASS] C1 Call code, direct call: both phones show the same 4 pictures
-        📚 🧸 🥕 🎲 | 📚 🧸 🥕 🎲
-[PASS] C2 Call code, agency relaying the call: pictures DIFFER (the tap is exposed)
-        Alice sees 📚 📚 ☂️ ⏰ | Bob sees 🍒 🏀 🔔 💎
-[PASS] C3 Call audio is DTLS-SRTP encrypted end to end
-        {'dtls': 'connected', 'cipher': 'SRTP_AES128_CM_HMAC_SHA1_80', 'tls': 'FEFC'}
-[PASS] E No crashes on any phone during the attacks
-
-23/23 passed
+Traceback (most recent call last):
+  File "/home/claude/ghostchat/security/mitm_agency.py", line 197, in <module>
+    asyncio.run(main())
+    ~~~~~~~~~~~^^^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/claude/ghostchat/security/mitm_agency.py", line 167, in main
+    await opn(A, m1); await send(A, "relay test via agency"); await M1.wait_for_timeout(2500)
+    ^^^^^^^^^^^^^^^^
+  File "/home/claude/ghostchat/security/mitm_agency.py", line 69, in opn
+    async def opn(pg, i): await pg.evaluate("id => openChat(id)", i); await pg.wait_for_timeout(400)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/async_api/_generated.py", line 9421, in evaluate
+    await self._impl_obj.evaluate(
+        expression=expression, arg=mapping.to_impl(arg)
+    )
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_page.py", line 478, in evaluate
+    return await self._main_frame.evaluate(expression, arg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_frame.py", line 346, in evaluate
+    await self._channel.send(
+    ...<6 lines>...
+    )
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 76, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 632, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.Error: Page.evaluate: TypeError: Cannot read properties of undefined (reading 'unread')
+    at openChat (http://localhost:3999/app.js:1093:100)
+    at eval (eval at evaluate (:311:30), <anonymous>:1:7)
+    at UtilityScript.evaluate (<anonymous>:318:18)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
