@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.6"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.7"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2858,7 +2858,25 @@ function eyeMask(box) {
   parts.forEach((p) => p.addEventListener("click", () => { if (p.classList.contains("masked")) flip(false); }));
   flip(true); box.insertAdjacentElement("afterend", b);
 }
-new MutationObserver(() => document.querySelectorAll("textarea.keybox[readonly]:not([data-eye])").forEach(eyeMask)).observe(document.documentElement, { childList: true, subtree: true });
+var NATIVE_APP = !!window.GhostNative;
+// Passcodes and keys must never end up in the browser's password manager (and from there in a
+// synced Google/Apple account). Browsers offer to save any type="password" field, so on computers
+// and in our own apps they become plain text boxes that are drawn as dots instead. On phone
+// browsers we keep type="password", because there it also stops the keyboard learning what you type.
+var SECRET_SEL = "input[type=password]:not([data-sec]), input[data-secret-in]:not([data-sec])";
+function hardenSecret(i) {
+  var wasPwd = i.type === "password"; i.setAttribute("data-sec", "1");
+  ["autocomplete", "off", "autocorrect", "off", "autocapitalize", "off", "spellcheck", "false", "data-lpignore", "true", "data-1p-ignore", "true", "data-bwignore", "true", "data-form-type", "other"].forEach(function (v, k, a) { if (k % 2 === 0) i.setAttribute(v, a[k + 1]); });
+  i.name = "x" + Math.random().toString(36).slice(2, 8);
+  var dots = window.CSS && CSS.supports && CSS.supports("-webkit-text-security", "disc");
+  var keepPwd = !dots || (typeof NATIVE_APP === "undefined" || !NATIVE_APP) && matchMedia("(pointer: coarse)").matches && wasPwd;
+  if (keepPwd) i.type = "password"; else { i.type = "text"; i.classList.add("secret-in"); }
+}
+function hardenAll(root) { Array.prototype.forEach.call((root || document).querySelectorAll(SECRET_SEL), hardenSecret); }
+function secretShown(i) { return i.type === "text" && !i.classList.contains("secret-in") || i.classList.contains("shown"); }
+function toggleSecret(i) { if (i.classList.contains("secret-in") || i.classList.contains("shown")) i.classList.toggle("shown"); else i.type = i.type === "password" ? "text" : "password"; }
+hardenAll();
+new MutationObserver(() => { document.querySelectorAll("textarea.keybox[readonly]:not([data-eye])").forEach(eyeMask); hardenAll(); }).observe(document.documentElement, { childList: true, subtree: true });
 
 // Safety is never paywalled: encryption, safety numbers, Safe Media, panic, disguise and disappearing
 // messages stay free for everyone. Plus adds capacity and convenience. Work adds an organisation layer.

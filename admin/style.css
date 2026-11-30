@@ -220,3 +220,7 @@ details.sign { margin: 6px 0 12px; } details.sign summary { cursor: pointer; col
   .letter .pb-screen { border: 0; margin: 0; }
   .letter th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .letter .idh, .letter .box { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* secret boxes drawn as dots without being password fields (so browsers never offer to save them) */
+input.secret-in { -webkit-text-security: disc; text-security: disc; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; }
+input.secret-in.shown { -webkit-text-security: none; text-security: none; }

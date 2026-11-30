@@ -136,13 +136,31 @@ document.addEventListener("DOMContentLoaded", function () {
   if (hp.get("t") && hp.get("k")) { st.value = hp.get("t"); sk.value = hp.get("k"); history.replaceState(null, "", location.pathname + location.search); st.scrollIntoView({ block: "center" }); document.getElementById("status-form").requestSubmit(); }
 });
 
+// Passcodes and keys must never end up in the browser's password manager (and from there in a
+// synced Google/Apple account). Browsers offer to save any type="password" field, so on computers
+// and in our own apps they become plain text boxes that are drawn as dots instead. On phone
+// browsers we keep type="password", because there it also stops the keyboard learning what you type.
+var SECRET_SEL = "input[type=password]:not([data-sec]), input[data-secret-in]:not([data-sec])";
+function hardenSecret(i) {
+  var wasPwd = i.type === "password"; i.setAttribute("data-sec", "1");
+  ["autocomplete", "off", "autocorrect", "off", "autocapitalize", "off", "spellcheck", "false", "data-lpignore", "true", "data-1p-ignore", "true", "data-bwignore", "true", "data-form-type", "other"].forEach(function (v, k, a) { if (k % 2 === 0) i.setAttribute(v, a[k + 1]); });
+  i.name = "x" + Math.random().toString(36).slice(2, 8);
+  var dots = window.CSS && CSS.supports && CSS.supports("-webkit-text-security", "disc");
+  var keepPwd = !dots || (typeof NATIVE_APP === "undefined" || !NATIVE_APP) && matchMedia("(pointer: coarse)").matches && wasPwd;
+  if (keepPwd) i.type = "password"; else { i.type = "text"; i.classList.add("secret-in"); }
+}
+function hardenAll(root) { Array.prototype.forEach.call((root || document).querySelectorAll(SECRET_SEL), hardenSecret); }
+function secretShown(i) { return i.type === "text" && !i.classList.contains("secret-in") || i.classList.contains("shown"); }
+function toggleSecret(i) { if (i.classList.contains("secret-in") || i.classList.contains("shown")) i.classList.toggle("shown"); else i.type = i.type === "password" ? "text" : "password"; }
+document.addEventListener("DOMContentLoaded", function () { hardenAll(); });
+
 // Eye buttons: private keys stay hidden until you tap Show, so screenshots don't leak them
 document.addEventListener("DOMContentLoaded", function () {
   Array.prototype.forEach.call(document.querySelectorAll("[data-eye-for]"), function (b) {
     var el = document.getElementById(b.getAttribute("data-eye-for")); if (!el) return;
-    var isIn = el.tagName === "INPUT", hidden = function () { return isIn ? el.type === "password" : el.classList.contains("masked"); };
+    var isIn = el.tagName === "INPUT", hidden = function () { return isIn ? !secretShown(el) : el.classList.contains("masked"); };
     var set = function () { b.textContent = hidden() ? (isIn ? "Show" : "Show key") : (isIn ? "Hide" : "Hide key"); };
-    b.onclick = function () { if (isIn) el.type = hidden() ? "text" : "password"; else el.classList.toggle("masked"); set(); };
+    b.onclick = function () { if (isIn) toggleSecret(el); else el.classList.toggle("masked"); set(); };
     if (!isIn) el.onclick = function () { if (hidden()) { el.classList.remove("masked"); set(); } };
     set();
   });

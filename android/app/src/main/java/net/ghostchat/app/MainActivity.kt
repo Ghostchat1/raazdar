@@ -13,6 +13,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.PowerManager
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -357,6 +358,9 @@ class MainActivity : Activity() {
 
 /** Tells the keyboard not to learn or remember anything typed in Raazdar (VAPT fix A4). */
 class SecureWebView(ctx: Context) : WebView(ctx) {
+    // Never offer to save or fill passcodes, keys or IDs (Google autofill / password managers)
+    init { importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS }
+    override fun autofill(values: android.util.SparseArray<android.view.autofill.AutofillValue>) {}
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val ic = super.onCreateInputConnection(outAttrs)
         outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING

@@ -332,3 +332,7 @@ html[lang="hi"] .hero h1, html[lang="hi"] .s-head h2, html[lang="hi"] .final h2,
 .eyebtn{background:none;border:1px solid rgba(226,194,122,.35);color:var(--gold,#e2c27a);border-radius:10px;padding:6px 12px;font:600 13px inherit;font-family:inherit;cursor:pointer}
 .eyewrap{position:relative;display:block;flex:1}.eyewrap input{width:100%;padding-right:64px}
 .eyebtn.in{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;padding:6px 8px}
+
+/* secret boxes drawn as dots without being password fields (so browsers never offer to save them) */
+input.secret-in { -webkit-text-security: disc; text-security: disc; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; }
+input.secret-in.shown { -webkit-text-security: none; text-security: none; }

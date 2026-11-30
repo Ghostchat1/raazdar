@@ -545,3 +545,7 @@ textarea.keybox { width: 100%; resize: none; -webkit-user-select: text; user-sel
 /* secrets hidden behind an eye */
 .masked { filter: blur(8px); user-select: none !important; -webkit-user-select: none !important; cursor: pointer; transition: filter .15s; }
 .eyebtn { margin: 8px 0 4px; font-size: 13px; padding: 8px 14px; }
+
+/* secret boxes drawn as dots without being password fields (so browsers never offer to save them) */
+input.secret-in { -webkit-text-security: disc; text-security: disc; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; }
+input.secret-in.shown { -webkit-text-security: none; text-security: none; }

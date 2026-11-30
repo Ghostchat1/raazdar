@@ -397,9 +397,26 @@ function secret(el, label = "") {
 function remask(el) { if (el) { el.classList.add("masked"); if (el._eye) el._eye(); } }
 secret($("#newkeyval"), "key"); secret($("#codelist"), "codes"); secret($("#tssecret"), "key"); secret($("#tsqr"), "QR"); secret($("#alurl"), "address"); secret($("#alqr"), "QR");
 // password-style fields get an eye too
+// Passcodes and keys must never end up in the browser's password manager (and from there in a
+// synced Google/Apple account). Browsers offer to save any type="password" field, so on computers
+// and in our own apps they become plain text boxes that are drawn as dots instead. On phone
+// browsers we keep type="password", because there it also stops the keyboard learning what you type.
+var SECRET_SEL = "input[type=password]:not([data-sec]), input[data-secret-in]:not([data-sec])";
+function hardenSecret(i) {
+  var wasPwd = i.type === "password"; i.setAttribute("data-sec", "1");
+  ["autocomplete", "off", "autocorrect", "off", "autocapitalize", "off", "spellcheck", "false", "data-lpignore", "true", "data-1p-ignore", "true", "data-bwignore", "true", "data-form-type", "other"].forEach(function (v, k, a) { if (k % 2 === 0) i.setAttribute(v, a[k + 1]); });
+  i.name = "x" + Math.random().toString(36).slice(2, 8);
+  var dots = window.CSS && CSS.supports && CSS.supports("-webkit-text-security", "disc");
+  var keepPwd = !dots || (typeof NATIVE_APP === "undefined" || !NATIVE_APP) && matchMedia("(pointer: coarse)").matches && wasPwd;
+  if (keepPwd) i.type = "password"; else { i.type = "text"; i.classList.add("secret-in"); }
+}
+function hardenAll(root) { Array.prototype.forEach.call((root || document).querySelectorAll(SECRET_SEL), hardenSecret); }
+function secretShown(i) { return i.type === "text" && !i.classList.contains("secret-in") || i.classList.contains("shown"); }
+function toggleSecret(i) { if (i.classList.contains("secret-in") || i.classList.contains("shown")) i.classList.toggle("shown"); else i.type = i.type === "password" ? "text" : "password"; }
+hardenAll();
 $$("input[data-eye]").forEach((i) => {
   const b = document.createElement("button"); b.type = "button"; b.className = "eye in"; b.innerHTML = EYE; b.setAttribute("aria-label", "Show or hide");
-  b.onclick = () => { const show = i.type === "password"; i.type = show ? "text" : "password"; b.innerHTML = show ? EYE_OFF : EYE; i.focus(); };
+  b.onclick = () => { toggleSecret(i); b.innerHTML = secretShown(i) ? EYE_OFF : EYE; i.focus(); };
   i.parentElement.classList.add("eyewrap"); i.insertAdjacentElement("afterend", b);
 });
 function setPriv(on) {
