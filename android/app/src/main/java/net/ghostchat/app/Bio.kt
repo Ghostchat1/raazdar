@@ -33,7 +33,7 @@ class Bio(private val act: Activity, private val send: (String) -> Unit) {
         if (Build.VERSION.SDK_INT < 29) return false
         val bm = act.getSystemService(BiometricManager::class.java) ?: return false
         return if (Build.VERSION.SDK_INT >= 30) bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
-        else @Suppress("DEPRECATION") bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
+        else bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
     }
 
     fun enabled(): Boolean = prefs.contains("ct") && available()
