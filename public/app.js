@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.12"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.13"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -30,7 +30,7 @@ const PBKDF2_ITER = 600000;
 const SPK_ROTATE = 24 * 3600e3, SPK_KEEP = 9 * 24 * 3600e3;
 const PAD_BUCKETS = [1024, 4096, 16384, 65536, 262144, 524288, 1048576, 2097152, 3145728, 4194304];
 const VAULT_BUCKET = 65536;
-const autoLockMs = () => { const m = S && S.settings ? S.settings.autolock : undefined; return m === 0 ? Infinity : (m || 3) * 60e3; }; // chosen in Menu → Unlock & auto-lock
+const autoLockMs = () => { const m = S && S.settings ? S.settings.autolock : undefined; return m === 0 ? Infinity : (m || 3) * 60e3; }; // chosen in You → Unlock & auto-lock
 const MAX_FAILS = 10;
 const MIN_PASS = 10;
 // VAPT fix K2: a stolen vault can be attacked offline, so refuse passcodes that are short or trivially guessable
@@ -1096,6 +1096,7 @@ function renderYou() {
         <button id="you-copy">${IC.copy}Copy ID</button>
       </div>
     </div>
+    ${FAM ? `<div class="card-h">Family</div><div class="card">${rowItem("group", FAM.name || "Family", FAM.admin ? "Directory, notice · manage the family" : "Family directory and notices", 'data-act="family"')}</div>` : ""}
     ${S.guest ? `<div class="notice">👤 Guest account on this device. It erases itself after 30 days without use and has no passcode. <a href="#" data-act="pass">Set a passcode</a> to make it a full account.</div>` : ""}
     ${STORAGE_MODE !== "indexeddb" ? `<div class="notice">⚠️ This browser may erase Raazdar when it closes. Keep an encrypted backup.</div>` : ""}
     <div class="card-h">Plan</div>
@@ -1110,6 +1111,8 @@ function renderYou() {
       ${rowItem("phone", "Linked devices", myDev() ? "This is a linked device" : S.dl && S.dl.devs.length ? S.dl.devs.length + " linked · use Raazdar on a computer too" : "Use Raazdar on a computer or tablet too", 'data-act="devices"')}
       ${myDev() ? "" : rowItem("phone", "Move to a new device", "One-time QR link, works once, 10 minutes", 'data-act="move"')}
       ${rowItem("key", "Change passcode", "", 'data-act="pass"')}
+      ${rowItem("lock", "Unlock & auto-lock", (bioIsOn() ? "Fingerprint on · " : "") + "Locks after " + (S.settings.autolock === 0 ? "you close Raazdar" : (S.settings.autolock || 3) + " min in the background"), 'data-act="unlock"')}
+      ${rowItem("save", "Legacy letters", S.legacy && !S.legacy.gone ? "Sealed for " + S.legacy.heirs.length + (S.legacy.heirs.length === 1 ? " person" : " people") : (S.legacyIn || []).length ? "📜 " + S.legacyIn.length + " left for you" : "A sealed letter for the people who matter", 'data-act="legacy"')}
       ${rowItem("user", "My ID & invite link", "", 'data-act="myid"')}
     </div>
     <div class="card-h">Messages</div>
@@ -1207,7 +1210,7 @@ function renderSecurity() {
     </div>
     <div class="card">${rowItem("fire", "Erase everything", "Instantly destroys this account and all chats", 'data-act="wipe"', "danger")}</div>`;
 }
-const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(), signout: () => signOutDialog(), a2hs: () => a2hsDialog(), devices: () => devicesDialog(),
+const ACTIONS = { family: () => familyDialog(), unlock: () => unlockDialog(), legacy: () => legacyDialog(), backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(), signout: () => signOutDialog(), a2hs: () => a2hsDialog(), devices: () => devicesDialog(),
   secinfo: () => securityDialog(), privacy: () => privacyDialog(), move: () => moveDialog(), invite: () => shareInvite(), panic: () => panicSettings(), stealth: () => stealthDialog(), lock: () => lockNow(), wipe: () => wipeDialog(),
   broadcast: () => broadcastDialog(), check: () => checkTextDialog(), guestlink: () => guestLinkDialog(), storage: () => storageDialog(), help: () => helpDialog(),
   plus: () => planDialog(), org: () => { const inv = Object.keys(S.orgInvites || {}); if (!S.org && inv.length) return orgInviteDialog(inv[0]); orgDialog(); }, theme: () => themeDialog() };
@@ -1683,7 +1686,7 @@ async function famLoad() {
       try { const k = w.dir.by === S.me.id ? { sign: S.me.signPub } : await fetchVerifiedKeys(w.dir.by);
         w.dirOk = await subtle.verify(SIG, await importPub(unb64(k.sign), ECDSA, ["verify"]), unb64(w.dir.sig), enc.encode(`rzdir1|${w.dir.by}|${+w.dir.ts}|${JSON.stringify(w.dir.entries)}`)); } catch {}
     }
-    FAM = w; renderList();
+    FAM = w; renderList(); renderYou();
   } catch { /* not a member yet, or offline: try again next time */ }
 }
 const ROLE = { family: "Family", adviser: "Adviser", staff: "Staff" };
@@ -1821,11 +1824,11 @@ async function legacyReceive(items) {
   const got = [];
   for (const it of items) {
     try { const p = await legacyOpen(it.blob); S.legacyIn = S.legacyIn || []; if (!S.legacyIn.some((x) => x.at === p.at && x.from === p.from)) S.legacyIn.push({ from: p.from, name: p.name, text: p.text, at: p.at, ok: p.ok, got: Date.now() }); got.push(it.lid);
-      const c = S.contacts[p.from]; if (c) sysMsg(p.from, "📜 " + (c.name || p.name || "They") + " left you a legacy letter. Open it from Menu → Legacy letters.");
+      const c = S.contacts[p.from]; if (c) sysMsg(p.from, "📜 " + (c.name || p.name || "They") + " left you a legacy letter. Open it from You → Legacy letters.");
     } catch { got.push(it.lid); } // not for this key: drop it
   }
   persist(); if (got.length) try { inbox.send(JSON.stringify({ t: "legacyack", lids: got })); } catch {}
-  if (S.legacyIn && S.legacyIn.length) toast("📜 You received a legacy letter. Open Menu → Legacy letters");
+  if (S.legacyIn && S.legacyIn.length) toast("📜 You received a legacy letter. Open You → Legacy letters");
 }
 function legacyDialog() {
   const L = S.legacy, inn = S.legacyIn || [], people = Object.values(S.contacts).filter((c) => !c.request);
@@ -2130,7 +2133,7 @@ function newChatDialog() {
 }
 const inviteLink = () => BASE() + "/app?add=" + S.me.id;
 function myIdDialog() {
-  modal("Your anonymous ID", `<div class="idbox">${S.me.id}</div><p class="muted small">Share this ID or your invite link. It isn't linked to your phone, email or name.</p>${STORAGE_MODE !== "indexeddb" ? `<p class="small warn">⚠️ This browser may erase Raazdar when it closes. Save a backup now: Menu → 💾 Encrypted backup.</p>` : ""}<p class="small">Nickname: <b>${esc(S.me.name || "(none)")}</b></p>`,
+  modal("Your anonymous ID", `<div class="idbox">${S.me.id}</div><p class="muted small">Share this ID or your invite link. It isn't linked to your phone, email or name.</p>${STORAGE_MODE !== "indexeddb" ? `<p class="small warn">⚠️ This browser may erase Raazdar when it closes. Save a backup now: You → 💾 Encrypted backup.</p>` : ""}<p class="small">Nickname: <b>${esc(S.me.name || "(none)")}</b></p>`,
     [["Copy ID", () => { copy(S.me.id); return true; }, "primary"], ["Copy invite link", () => { copy(inviteLink(), "Invite link copied"); return true; }], ["Close", () => {}]]);
 }
 function renameSelf() {
@@ -2188,7 +2191,7 @@ function passDialog() {
       err("#npe", "Checking…");
       if (await openVault(await IDB.get(otherSlot()), p).then(() => true, () => false)) return err("#npe", "Choose a different passcode");
       vaultSalt = rand(16); vaultKey = await deriveVaultKey(p, vaultSalt, vaultKdf.iter, vaultKdf.h); await flush(); toast("Passcode changed");
-      if (bioIsOn()) { bioOff(); setTimeout(() => toast("Fingerprint unlock was turned off. Turn it on again in Menu → Unlock & auto-lock"), 2500); }
+      if (bioIsOn()) { bioOff(); setTimeout(() => toast("Fingerprint unlock was turned off. Turn it on again in You → Unlock & auto-lock"), 2500); }
       if (S.guest) { delete S.guest; LS.del("gpass"); LS.set("autoerase", "0"); persist(); renderYou(); toast("You now have a full, passcode-protected account"); }
     }, "primary"], ["Cancel", () => {}]]);
 }
@@ -3080,7 +3083,7 @@ async function bioOffer(auto) {
   b.classList.toggle("hidden", !on); if (!on || (auto && bioAsked) || bioWait) return; bioAsked = true;
   const r = await bioCall(() => NATIVE.bioUnlock());
   if (r.kind === "pass") { bioTry = true; $("#unlock-pass").value = r.pass; $("#unlock-form").requestSubmit(); }
-  else if (r.kind === "changed" || r.kind === "off") { b.classList.add("hidden"); if (r.kind === "changed") err("#unlock-err", "The fingerprints on this phone changed, so fingerprint unlock was turned off for safety. Unlock with your passcode, then turn it on again in Menu → Unlock & auto-lock."); }
+  else if (r.kind === "changed" || r.kind === "off") { b.classList.add("hidden"); if (r.kind === "changed") err("#unlock-err", "The fingerprints on this phone changed, so fingerprint unlock was turned off for safety. Unlock with your passcode, then turn it on again in You → Unlock & auto-lock."); }
   else if (r.kind === "error") err("#unlock-err", "Fingerprint didn't work. Use your passcode, or try again.");
 }
 $("#unlock-bio").onclick = () => bioOffer(false);

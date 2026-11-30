@@ -59,7 +59,7 @@ Indian law: the DPDP Act allows personal data to go to any country unless the go
 - [ ] `ghostchat-update` once: the Guardian is switched on automatically.
 - [ ] Owner panel: change the admin key, turn on two-step sign-in, turn on phone alerts.
 - [ ] Private & continuity: turn on **invite-only**, name it (e.g. "K Family"), add the **backup person**.
-- [ ] Add the family head (and one deputy) as **family admins**: owner panel → Members & continuity → Family admins. They then run the family from their phone (Menu → family name).
+- [ ] Add the family head (and one deputy) as **family admins**: owner panel → Members & continuity → Family admins. They then run the family from their phone (You → family name).
 - [ ] With the family head: sign the **family directory** (names and roles), set the **payment rule**, and post a welcome notice. Do this from their phone, together.
 - [ ] Sovereign and Dynasty: set up the **standby server** (`deploy/standby.sh`, about 10 minutes) and check the owner panel's Guardian shows "Standby server: copied …".
 - [ ] Make one invite per person, labelled with their first name and role. Drivers, house and office staff get **Staff** invites.
@@ -68,7 +68,7 @@ Indian law: the DPDP Act allows personal data to go to any country unless the go
 - [ ] Phone safety check (section 4).
 - [ ] Install the Android app (or add the web app to the iPhone home screen).
 - [ ] Open their invite link and create their ID. Help them choose a strong passcode of four random words, and never write it down for them.
-- [ ] Android: turn on fingerprint unlock (Menu → Unlock & auto-lock).
+- [ ] Android: turn on fingerprint unlock (You → Unlock & auto-lock).
 - [ ] Set a **duress passcode** and explain it.
 - [ ] Explain panic wipe and disappearing messages; set the family default.
 - [ ] Add them to the right groups.
@@ -77,7 +77,7 @@ Indian law: the DPDP Act allows personal data to go to any country unless the go
 **Training (30 minutes, family together)**
 - [ ] How to verify a safety number in person.
 - [ ] **Payment approvals:** agree a family rule (e.g. any payment over ₹5 lakh needs two approvals). Show how to send one (+ → Payment approval), how approvers must call the requester and compare the 4 check pictures, and the "Record" button for the accounts file. Raazdar never moves money; payments still go through the bank.
-- [ ] **Legacy letters** (for the elders, privately, one at a time): Menu → Legacy letters. Explain that the letter is released only if they stop opening Raazdar for the period they choose, so they should choose a period longer than any holiday or illness (90 days or more).
+- [ ] **Legacy letters** (for the elders, privately, one at a time): You → Legacy letters. Explain that the letter is released only if they stop opening Raazdar for the period they choose, so they should choose a period longer than any holiday or illness (90 days or more).
 - [ ] **Staff accounts:** show the family the blue "Staff" label, and tell them staff can't forward, save files or start new chats. These limits live in the app, so give staff only the access they need.
 - [ ] What to do if a phone is lost: call the IT person, who removes the ID in the owner panel; then a new invite.
 - [ ] Never share a passcode, never send an invite link in a group.

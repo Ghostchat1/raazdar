@@ -34,7 +34,13 @@ async def main():
     await A.evaluate("famLoad()"); await B.evaluate("famLoad()")
     rep(await until(A,"FAM&&FAM.admin===true"),"Family admin recognised in the app")
     rep(await until(B,"FAM&&FAM.admin===false&&FAM.name==='Kapoor Family'"),"Members see the family, without admin tools")
-    await A.evaluate("mainMenu()"); rep("Kapoor Family" in await A.inner_text("#modal-actions"),"Menu shows the family"); await A.evaluate("closeModal()")
+    # tap through the real screens, the way a person would
+    await A.click("#btn-menu"); await A.wait_for_timeout(500)
+    rep("Kapoor Family" in await A.inner_text("#you-body"),"You tab shows the family card")
+    await A.click("#you-body [data-act=family]"); await A.wait_for_timeout(500); rep("Manage the family" in await A.inner_text("#modal-body"),"Tapping it opens the Family console"); await A.evaluate("closeModal()")
+    await A.click("#you-body [data-act=legacy]"); await A.wait_for_timeout(400); rep("Legacy letters" in await A.inner_text("#modal-title"),"You → Legacy letters opens"); await A.evaluate("closeModal()")
+    await A.click("#you-body [data-act=unlock]"); await A.wait_for_timeout(400); rep("Unlock & auto-lock" in await A.inner_text("#modal-title"),"You → Unlock & auto-lock opens"); await A.evaluate("closeModal()")
+    await A.screenshot(path="/tmp/you_tab.png", full_page=True)
     await B.evaluate("familyDialog()"); rep(await B.locator("[data-fa]").count()==0,"No management buttons for members"); await B.evaluate("closeModal()")
     try: await B.evaluate("famCall('status')"); denied=False
     except Exception as e: denied="Only family admins" in str(e)

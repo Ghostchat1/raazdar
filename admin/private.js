@@ -13,7 +13,7 @@ async function loadPrivate() {
     $("#pvon").textContent = PV.on ? "Save name" : "Turn on invite-only"; $("#pvoff").classList.toggle("hidden", !PV.on);
     if (document.activeElement !== $("#pvname")) $("#pvname").value = PV.name || "";
     $("#faCount").textContent = (PV.admins || []).length + " admin" + ((PV.admins || []).length === 1 ? "" : "s");
-    $("#faList").innerHTML = (PV.admins || []).map((x) => `<div class="row famrow"><code>${esc(x)}</code><button class="btn ghost sm" data-farm="${esc(x)}">Remove</button></div>`).join("") || `<p class="muted tiny">No family admins yet. Add the family head's ID (they find it in the app: Menu → My ID).</p>`;
+    $("#faList").innerHTML = (PV.admins || []).map((x) => `<div class="row famrow"><code>${esc(x)}</code><button class="btn ghost sm" data-farm="${esc(x)}">Remove</button></div>`).join("") || `<p class="muted tiny">No family admins yet. Add the family head's ID (they find it in the app: You → My ID).</p>`;
     $$("#faList [data-farm]").forEach((b) => (b.onclick = async () => { if (!(await confirmBox("Remove this family admin?", "They stay a member, but can no longer manage the family from the app.", "Remove"))) return; try { await api("private", { admins: PV.admins.filter((x) => x !== b.dataset.farm) }); loadPrivate(); } catch (e) { handle(e); } }));
     const open = PV.invites.filter((i) => i.status === "open").length, used = PV.invites.filter((i) => i.status === "used").length;
     $("#pvstats").textContent = `${nf(PV.members)} IDs on this server${PV.staff ? " (" + nf(PV.staff) + " staff)" : ""} · ${open} invite${open === 1 ? "" : "s"} waiting · ${used} used`;
@@ -106,5 +106,5 @@ $("#hodl").onclick = async () => {
 $("#faAdd").onclick = async () => {
   const v = $("#faId").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), id = v.length === 16 ? v.match(/.{4}/g).join("-") : "";
   if (!id) return toast("That doesn't look like a Raazdar ID", "bad");
-  try { await api("private", { admins: [...new Set([...(PV.admins || []), id])] }); $("#faId").value = ""; toast("Family admin added. They'll see Menu → Family in the app", "ok"); loadPrivate(); } catch (e) { handle(e); }
+  try { await api("private", { admins: [...new Set([...(PV.admins || []), id])] }); $("#faId").value = ""; toast("Family admin added. They'll see You → Family in the app", "ok"); loadPrivate(); } catch (e) { handle(e); }
 };
