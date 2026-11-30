@@ -287,10 +287,11 @@ const inr = (n) => (n < 0 ? "−₹" : "₹") + Math.abs(Math.round(n)).toLocale
 const PLAN_NAME = { "plus-1": "Plus · 1 month", "plus-12": "Plus · 12 months", "work-1": "Work · 1 month", "work-12": "Work · 12 months" };
 const dayKey = (t) => new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10);
 function last30() { const out = []; for (let i = 29; i >= 0; i--) out.push(dayKey(Date.now() - i * 864e5)); return out; }
+let CHART_N = 0;
 function bars(days, vals, fmt = nf) {
-  const w = 600, h = 150, pad = 18, max = Math.max(1, ...vals.map(Math.abs)), bw = (w - 10) / days.length, mid = vals.some((v) => v < 0) ? (h - pad) / 2 : h - pad;
-  let g = `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dc9b"/><stop offset="1" stop-color="#a7843c"/></linearGradient></defs><line x1="0" x2="${w}" y1="${mid}" y2="${mid}"/>`;
-  vals.forEach((v, i) => { const bh = Math.max(v ? 2 : 0, (Math.abs(v) / max) * (mid - 6)); g += `<rect class="b${v < 0 ? " neg" : ""}" x="${5 + i * bw + 1.5}" y="${v < 0 ? mid : mid - bh}" width="${Math.max(2, bw - 3)}" height="${bh}" rx="2"><title>${days[i]}: ${fmt(v)}</title></rect>`; });
+  const gid = "bg" + ++CHART_N, w = 600, h = 150, pad = 18, max = Math.max(1, ...vals.map(Math.abs)), bw = (w - 10) / days.length, mid = vals.some((v) => v < 0) ? (h - pad) / 2 : h - pad;
+  let g = `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dc9b"/><stop offset="1" stop-color="#a7843c"/></linearGradient></defs><line x1="0" x2="${w}" y1="${mid}" y2="${mid}"/>`;
+  vals.forEach((v, i) => { const bh = Math.max(v ? 2 : 0, (Math.abs(v) / max) * (mid - 6)); g += `<rect class="b${v < 0 ? " neg" : ""}" fill="${v < 0 ? "#e5484d" : `url(#${gid})`}" x="${5 + i * bw + 1.5}" y="${v < 0 ? mid : mid - bh}" width="${Math.max(2, bw - 3)}" height="${bh}" rx="2"><title>${days[i]}: ${fmt(v)}</title></rect>`; });
   [0, 14, 29].forEach((i) => (g += `<text x="${5 + i * bw}" y="${h - 4}">${days[i].slice(5)}</text>`));
   const total = vals.reduce((a, b) => a + b, 0);
   return g + `</svg><div class="chart-foot"><span>30-day total: <b>${fmt(total)}</b></span><span>Best day: ${fmt(Math.max(...vals))}</span></div>`;

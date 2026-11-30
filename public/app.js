@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.4"; // keep in step with the "can't start here" message and sw.js
+const APP_VER = "Raazdar 7.9.5"; // keep in step with the "can't start here" message and sw.js
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);

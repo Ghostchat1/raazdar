@@ -105,16 +105,33 @@ document.addEventListener("DOMContentLoaded", function () {
     e.preventDefault(); var err = document.getElementById("r-err"); err.textContent = "";
     var btn = f.querySelector("button"); btn.disabled = true;
     post("/api/report", { cat: cat.value, about: document.getElementById("r-about").value, text: document.getElementById("r-text").value, contact: document.getElementById("r-contact").value, website: document.getElementById("r-web").value, src: "web" })
-      .then(function (j) { f.classList.add("hidden"); document.getElementById("r-ticket").textContent = j.ticket; document.getElementById("r-key").textContent = j.token; document.getElementById("r-done").classList.remove("hidden"); })
+      .then(function (j) { f.classList.add("hidden"); document.getElementById("r-ticket").textContent = j.ticket; document.getElementById("r-key").textContent = j.token; document.getElementById("r-done").classList.remove("hidden");
+        var link = location.origin + location.pathname + "#t=" + encodeURIComponent(j.ticket) + "&k=" + encodeURIComponent(j.token);
+        document.getElementById("r-link").href = link;
+        document.getElementById("r-copy").onclick = function () { var b = this, txt = "Raazdar report\nTicket: " + j.ticket + "\nPrivate key: " + j.token + "\nCheck status: " + link;
+          (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { b.textContent = "Copied ✓"; }, function () { b.textContent = "Select and copy the text above"; }); }; })
       .catch(function (x) { err.textContent = x.message; }).then(function () { btn.disabled = false; });
   };
+  var st = document.getElementById("s-ticket"), sk = document.getElementById("s-key"), TK = /\bRZ-[0-9A-F]{6}\b/i;
+  // Accept the ticket and key in either box, both pasted into one box, or the whole copied note
+  var tidy = function () {
+    var all = (st.value + " " + sk.value).trim(), m = all.match(TK), ticket = "", key = "";
+    if (m) { ticket = m[0].toUpperCase(); all = all.replace(m[0], " "); }
+    var k = all.replace(/(raazdar report|ticket|private key|key|check status)\s*:?/gi, " ").split(/\s+/).filter(function (w) { return /^[A-Za-z0-9_-]{16}$/.test(w); });
+    key = k[0] || sk.value.trim(); st.value = ticket || st.value.trim(); sk.value = key;
+    return { ticket: st.value, token: sk.value };
+  };
   document.getElementById("status-form").onsubmit = function (e) {
-    e.preventDefault(); var out = document.getElementById("s-out");
+    e.preventDefault(); var out = document.getElementById("s-out"), b0 = tidy();
+    var hint = !TK.test(b0.ticket) ? "The ticket starts with RZ- (for example RZ-1A2B3C). Put it in the first box." : !b0.token ? "Put your private key (16 letters and numbers) in the second box." : "";
+    if (hint) { out.innerHTML = ""; var h = document.createElement("p"); h.className = "err"; h.textContent = hint; out.appendChild(h); return; }
     var names = { new: "Received, waiting for review", ack: "Acknowledged, we're working on it", resolved: "Resolved", closed: "Closed" };
-    post("/api/report/status", { ticket: document.getElementById("s-ticket").value, token: document.getElementById("s-key").value })
+    post("/api/report/status", b0)
       .then(function (j) { out.innerHTML = ""; var d = document.createElement("div"); d.className = "stbox"; var b = document.createElement("b"); b.textContent = names[j.status] || j.status; d.appendChild(b);
         var p = document.createElement("p"); p.className = "small muted"; p.textContent = "Sent " + new Date(j.at).toLocaleString("en-IN"); d.appendChild(p);
         if (j.reply) { var r = document.createElement("p"); r.textContent = "Our reply: " + j.reply; d.appendChild(r); } out.appendChild(d); })
       .catch(function (x) { out.innerHTML = ""; var d = document.createElement("p"); d.className = "err"; d.textContent = x.message; out.appendChild(d); });
   };
+  var hp = new URLSearchParams(location.hash.slice(1));
+  if (hp.get("t") && hp.get("k")) { st.value = hp.get("t"); sk.value = hp.get("k"); history.replaceState(null, "", location.pathname + location.search); st.scrollIntoView({ block: "center" }); document.getElementById("status-form").requestSubmit(); }
 });

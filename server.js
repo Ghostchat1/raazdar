@@ -530,8 +530,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/report") { // reports & grievances from the website or the app
       await plansReady;
-      const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), n = (reportRate.get(ip) || 0) + 1; reportRate.set(ip, n);
-      if (n > 6) return sendJson(res, 429, { error: "Too many reports from here. Please try again in an hour, or email us." });
+      // Behind our own proxy (Caddy) client IPs are deliberately removed, so everyone arrives as 127.0.0.1.
+      // There we use one shared hourly bucket with a higher cap instead of a per-person one. Nothing is logged.
+      const ra = String(req.socket.remoteAddress || ""), proxied = /^(127\.|::1$|::ffff:127\.)/.test(ra);
+      const ip = proxied ? "proxy" : ra, n = (reportRate.get(ip) || 0) + 1; reportRate.set(ip, n);
+      if (n > (proxied ? 60 : 6)) return sendJson(res, 429, { error: "Too many reports from here. Please try again in an hour, or email us." });
       let b; try { b = await readBody(req, 16384); } catch { return sendJson(res, 400, { error: "Too long" }); }
       if (b.website) return sendJson(res, 200, { ticket: "RZ-000000" }); // honeypot field: bots fill it, people never see it
       const cat = REPORT_CATS[b.cat] ? b.cat : "other", text = String(b.text || "").replace(/\r/g, "").trim().slice(0, 6000);

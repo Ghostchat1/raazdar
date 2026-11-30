@@ -125,8 +125,8 @@ nav a.on { background: linear-gradient(90deg, rgba(226,194,122,.14), rgba(226,19
 .check input { width: 17px; height: 17px; accent-color: var(--gold); margin: 0; }
 .tblwrap { max-height: 420px; overflow: auto; }
 .chart { width: 100%; height: 150px; display: block; }
-.chart rect.b { fill: url(#bg); } .chart rect.b.neg { fill: var(--danger); opacity: .7; }
-.chart text { fill: var(--faint); font-size: 9px; font-family: inherit; }
+.chart rect.b { stroke: none; } .chart rect.b.neg { opacity: .7; }
+.chart text { stroke: none; fill: var(--faint); font-size: 9px; font-family: inherit; }
 .chart line { stroke: var(--line); }
 .chart-foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px; }
 .pos { color: var(--ok); } .neg { color: var(--danger); }
