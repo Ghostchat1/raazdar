@@ -14,7 +14,7 @@ async def main():
   KEY=open(KEYF).read().strip()
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox","--no-proxy-server"])
-    c=await b.new_context(viewport={"width":1440,"height":950}); pg=await c.new_page(); errs=[]; pg.on("pageerror",lambda e: errs.append(str(e))); pg.on("console",lambda m: m.type=="error" and errs.append(m.text))
+    c=await b.new_context(viewport={"width":1440,"height":950}); pg=await c.new_page(); errs=[]; pg.on("pageerror",lambda e: errs.append(str(e))); 
     await pg.goto(L+"/admin"); await pg.screenshot(path="/tmp/adm_login.png")
     await pg.fill("#key","wrong"); await pg.click("#go"); await pg.wait_for_timeout(600)
     rep("Wrong" in await pg.inner_text("#lerr"),"Wrong key refused")

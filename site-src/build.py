@@ -638,6 +638,8 @@ write("faq.html", page("/faq", "Raazdar FAQ: Private Messaging Without a Phone N
 DATA_ROWS = [
  ("Anonymous ID and public encryption keys", "To route messages to you and let contacts verify you", "Our server (memory only)", "While your account exists; removed when you erase your account"),
  ("Encrypted message envelopes", "To deliver messages when the recipient is offline", "Our server (memory only)", "Deleted on delivery, or after 7 days"),
+ ("Daily usage totals", "To plan server capacity: how many new IDs, messages relayed and calls per day, and the day's highest number online", "Our server, on disk. <b>Counts only: no IDs, names or IP addresses</b>", "120 days"),
+ ("Sales ledger", "Our accounts and tax records: plan, amount, date and invoice number of each sale or refund", "Our server, on disk. <b>No buyer names, IDs or payment details</b> (those stay with the payment provider and on the invoice we send)", "As required by tax law (usually 8 years)"),
  ("Linked-device list (only if you link a device)", "To deliver a separate encrypted copy to each of your devices", "Our server (memory only): random 6-letter device names and their public keys, signed by your ID. <b>No device names you type, models or locations</b>", "Until you remove the device or erase your account"),
  ("Consent record (notice version and time)", "To show that you were given this notice and agreed (DPDP Act s.6(10))", "Your device and our server, linked to your anonymous ID", "While your account exists"),
  ("IP address (network connection)", "Technically necessary to keep a connection open; to block abuse", "Held in memory during the connection; <b>not logged</b>", "Not retained. Not visible to us at all over Tor"),

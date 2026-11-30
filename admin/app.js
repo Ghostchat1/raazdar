@@ -58,12 +58,14 @@ $("#login-form").onsubmit = signIn;
 $("#out").onclick = signOut;
 
 // ---------- navigation ----------
-const VIEWS = { overview: ["Overview", "Live server health. Refreshes every 15 seconds."], codes: ["Codes & plans", "Make, check and cancel voucher codes."], safety: ["Safety & notices", "Lawful requests, abuse removals and the in-app notice."], activity: ["Activity & logs", "Audit trail and CERT-In security logs."], settings: ["Security & server", "Two-step sign-in, admin key and backups."] };
+const VIEWS = { overview: ["Overview", "Live server health. Refreshes every 15 seconds."], money: ["Money", "Revenue, refunds, invoices and the ledger for your accountant."], analytics: ["Analytics", "Daily totals for the last 30 days. Counts only, never people."], codes: ["Codes & plans", "Make, check and cancel voucher codes."], safety: ["Safety & notices", "Lawful requests, abuse removals and the in-app notice."], activity: ["Activity & logs", "Audit trail and CERT-In security logs."], settings: ["Security & server", "Two-step sign-in, admin key and backups."] };
 function show(v) {
   $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
   $$(".view").forEach((s) => s.classList.toggle("hidden", s.dataset.view !== v));
   $("#vtitle").textContent = VIEWS[v][0]; $("#vsub").textContent = VIEWS[v][1];
   if (v === "activity") loadActivity();
+  if (v === "money") loadMoney();
+  if (v === "analytics") loadAnalytics();
   history.replaceState(null, "", "#" + v);
 }
 $$("#nav a").forEach((a) => (a.onclick = () => show(a.dataset.v)));
@@ -216,6 +218,103 @@ $("#rotate").onclick = async () => {
 };
 $("#copykey").onclick = () => navigator.clipboard.writeText($("#newkeyval").textContent).then(() => toast("Key copied", "ok"));
 $("#backup").onclick = async () => { try { download(await api("backup"), "raazdar-server-backup-" + new Date().toISOString().slice(0, 10) + ".json"); toast("Backup downloaded. Keep it private", "ok"); } catch (e) { handle(e); } };
+
+// ---------- charts ----------
+const inr = (n) => (n < 0 ? "−₹" : "₹") + Math.abs(Math.round(n)).toLocaleString("en-IN");
+const PLAN_NAME = { "plus-1": "Plus · 1 month", "plus-12": "Plus · 12 months", "work-1": "Work · 1 month", "work-12": "Work · 12 months" };
+const dayKey = (t) => new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10);
+function last30() { const out = []; for (let i = 29; i >= 0; i--) out.push(dayKey(Date.now() - i * 864e5)); return out; }
+function bars(days, vals, fmt = nf) {
+  const w = 600, h = 150, pad = 18, max = Math.max(1, ...vals.map(Math.abs)), bw = (w - 10) / days.length, mid = vals.some((v) => v < 0) ? (h - pad) / 2 : h - pad;
+  let g = `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dc9b"/><stop offset="1" stop-color="#a7843c"/></linearGradient></defs><line x1="0" x2="${w}" y1="${mid}" y2="${mid}"/>`;
+  vals.forEach((v, i) => { const bh = Math.max(v ? 2 : 0, (Math.abs(v) / max) * (mid - 6)); g += `<rect class="b${v < 0 ? " neg" : ""}" x="${5 + i * bw + 1.5}" y="${v < 0 ? mid : mid - bh}" width="${Math.max(2, bw - 3)}" height="${bh}" rx="2"><title>${days[i]}: ${fmt(v)}</title></rect>`; });
+  [0, 14, 29].forEach((i) => (g += `<text x="${5 + i * bw}" y="${h - 4}">${days[i].slice(5)}</text>`));
+  const total = vals.reduce((a, b) => a + b, 0);
+  return g + `</svg><div class="chart-foot"><span>30-day total: <b>${fmt(total)}</b></span><span>Best day: ${fmt(Math.max(...vals))}</span></div>`;
+}
+
+// ---------- money ----------
+let MONEY = null;
+async function loadMoney() {
+  try {
+    MONEY = await api("money"); const L = MONEY.ledger || [], now = Date.now(), d30 = last30(), td = dayKey(now), mon = td.slice(0, 7);
+    const net = (f) => L.filter(f).reduce((a, e) => a + e.amt, 0);
+    const monthNet = net((e) => dayKey(e.t).startsWith(mon)), todayNet = net((e) => dayKey(e.t) === td), all = net(() => true), refundsM = -net((e) => e.k === "refund" && dayKey(e.t).startsWith(mon));
+    const salesM = L.filter((e) => e.k !== "refund" && dayKey(e.t).startsWith(mon)).length;
+    $("#mkpis").innerHTML = [["This month (net)", inr(monthNet), salesM + " sales"], ["Today", inr(todayNet), new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" })], ["All time (net)", inr(all), L.length + " ledger entries"], ["Refunds this month", inr(refundsM), MONEY.payments ? "Razorpay connected" : "Razorpay not connected"]]
+      .map(([l, v, sub]) => `<div class="kpi"><div class="lbl">${esc(l)}</div><div class="val">${esc(v)}</div><div class="sub">${esc(sub)}</div></div>`).join("");
+    $("#mchart").innerHTML = bars(d30, d30.map((d) => net((e) => dayKey(e.t) === d)), inr);
+    const pl = {}; for (const e of L) { const p = (pl[e.plan] = pl[e.plan] || { gross: 0, ref: 0, n: 0 }); if (e.amt < 0) p.ref += -e.amt; else { p.gross += e.amt; p.n += e.n || 1; } }
+    $("#mplans").innerHTML = Object.keys(pl).length ? `<table class="tbl"><thead><tr><th>Plan</th><th>Sold</th><th>Gross</th><th>Refunds</th><th>Net</th></tr></thead><tbody>${Object.entries(pl).map(([k, p]) => `<tr><td>${esc(PLAN_NAME[k] || k)}</td><td>${nf(p.n)}</td><td>${inr(p.gross)}</td><td class="${p.ref ? "neg" : ""}">${p.ref ? inr(-p.ref) : "–"}</td><td><b>${inr(p.gross - p.ref)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="muted">No sales recorded yet. Online payments appear here automatically.</p>`;
+    $("#ledger").innerHTML = L.slice(-200).reverse().map((e) => `<tr><td>${new Date(e.t).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td><span class="tag ${e.k}">${e.k === "online" ? "Razorpay" : e.k === "refund" ? "Refund" : esc(e.via || "manual")}</span></td><td>${esc(PLAN_NAME[e.plan] || e.plan)}</td><td>${nf(e.n || 1)}${e.seats > 1 ? " · " + e.seats + " seats" : ""}</td><td class="${e.amt < 0 ? "neg" : ""}">${inr(e.amt)}</td><td>${esc(e.inv || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Nothing yet.</td></tr>`;
+    if (!$("#ramt").value) suggestAmt();
+  } catch (e) { handle(e); }
+}
+function suggestAmt() { const p = MONEY && MONEY.prices[$("#rplan").value]; if (p) $("#ramt").value = p * Math.max(1, +$("#rn").value || 1); }
+$("#rplan").onchange = $("#rn").oninput = suggestAmt;
+$("#rinv").onchange = () => $("#invf").classList.toggle("hidden", !$("#rinv").checked);
+$("#igst").onchange = () => $("#isgw").classList.toggle("hidden", !$("#igst").checked);
+try { $("#isgst").value = localStorage.getItem("rz-gstin") || ""; } catch {}
+$("#fmanual").onchange = () => $("#fman").classList.toggle("hidden", !$("#fmanual").checked);
+$("#record").onclick = async () => {
+  const plan = $("#rplan").value, n = +$("#rn").value, amt = +$("#ramt").value, inv = $("#rinv").checked;
+  if (inv && !$("#ibuyer").value.trim()) return toast("Enter who the invoice is for", "bad");
+  try {
+    const r = await api("record", { plan, n, amt, via: $("#rvia").value, invoice: inv });
+    toast(inv ? "Recorded · invoice " + r.inv : "Sale recorded", "ok");
+    if (inv) { try { localStorage.setItem("rz-gstin", $("#isgst").value.trim()); } catch {} printInvoice(r.inv, plan, n, amt); }
+    $("#ramt").value = ""; loadMoney();
+  } catch (e) { handle(e); }
+};
+$("#refund").onclick = async () => {
+  const manual = $("#fmanual").checked;
+  if (!(await confirmBox("Refund this payment?", manual ? "This records a refund you already paid outside Razorpay." : "Raazdar cancels what the payment bought, then asks Razorpay to return the money. This can't be undone.", "Refund"))) return;
+  try {
+    const r = await api("refund", { pid: $("#fpid").value.trim(), code: $("#fcode").value.trim(), force: $("#fforce").checked, manual, plan: $("#fplan").value, amt: +$("#famt").value, via: "manual" });
+    $("#fres").innerHTML = `<div class="result ok"><b>Refunded ${inr(r.amt)}</b> · ${esc(PLAN_NAME[r.plan] || r.plan)}${r.note ? " · " + esc(r.note) : ""}</div>`; toast("Refund done", "ok");
+    $("#fpid").value = $("#fcode").value = ""; $("#fforce").checked = false; loadMoney();
+  } catch (e) { $("#fres").innerHTML = `<div class="result bad">${esc(e.message)}</div>`; if (e.status === 401) handle(e); }
+};
+$("#ledcsv").onclick = () => {
+  if (!MONEY) return;
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["date", "type", "paid_by", "plan", "qty", "seats", "amount_inr", "invoice"].join(",")].concat((MONEY.ledger || []).map((e) => [new Date(e.t + 5.5 * 3600e3).toISOString().replace("T", " ").slice(0, 16), e.k, e.k === "online" ? "razorpay" : e.via || "", e.plan, e.n || 1, e.seats || "", e.amt, e.inv || ""].map(q).join(",")));
+  download(new Blob([rows.join("\n")], { type: "text/csv" }), "raazdar-ledger-" + dayKey(Date.now()) + ".csv");
+};
+function words(n) { // Indian numbering, for "amount in words" on invoices
+  const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"], b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const two = (x) => x < 20 ? a[x] : b[Math.floor(x / 10)] + (x % 10 ? " " + a[x % 10] : ""), three = (x) => (x >= 100 ? a[Math.floor(x / 100)] + " Hundred" + (x % 100 ? " " : "") : "") + (x % 100 ? two(x % 100) : "");
+  n = Math.round(n); if (!n) return "Zero"; let out = "";
+  for (const [v, l] of [[1e7, "Crore"], [1e5, "Lakh"], [1e3, "Thousand"]]) if (n >= v) { out += three(Math.floor(n / v)) + " " + l + " "; n %= v; }
+  return (out + three(n)).trim();
+}
+function printInvoice(no, plan, n, amt) {
+  const S = (MONEY && MONEY.seller) || {}, gst = $("#igst").checked, same = /punjab/i.test($("#istate").value), sg = $("#isgst").value.trim().toUpperCase();
+  const tax = gst ? Math.round(amt * 0.18 * 100) / 100 : 0, total = amt + tax, [tier, m] = plan.split("-");
+  const item = `Raazdar ${tier === "work" ? "Work" : "Plus"} subscription · ${m} month${m === "1" ? "" : "s"}${tier === "work" ? " · " + n + " seat" + (n > 1 ? "s" : "") : n > 1 ? " · " + n + " codes" : ""}`;
+  const money = (v) => "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $("#invoice").innerHTML = `<div class="hdr"><div><h1>${gst ? "Tax Invoice" : "Invoice"}</h1><div class="muted">No. ${esc(no)} · ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</div></div>
+    <div class="r"><b>${esc(S.name || "Hyperviz Labs")}</b><br>${esc(S.address || "")}<br>${esc(S.email || "")}${gst && sg ? "<br>GSTIN: " + esc(sg) : ""}</div></div>
+    <div class="two"><div><div class="muted">Bill to</div><b>${esc($("#ibuyer").value)}</b><br>${esc($("#iaddr").value)}<br>State: ${esc($("#istate").value)}${$("#ibgst").value.trim() ? "<br>GSTIN: " + esc($("#ibgst").value.trim().toUpperCase()) : ""}</div><div class="r"><div class="muted">Paid by</div>${esc($("#rvia").selectedOptions[0].textContent)}</div></div>
+    <table><thead><tr><th>Description</th><th></th><th class="r">Amount</th></tr></thead><tbody>
+    <tr><td>${esc(item)}</td><td></td><td class="r">${money(amt)}</td></tr>
+    ${gst ? (same ? `<tr><td>CGST @ 9%</td><td></td><td class="r">${money(tax / 2)}</td></tr><tr><td>SGST @ 9%</td><td></td><td class="r">${money(tax / 2)}</td></tr>` : `<tr><td>IGST @ 18%</td><td></td><td class="r">${money(tax)}</td></tr>`) : ""}
+    <tr class="tot"><td colspan="2">Total</td><td class="r">${money(total)}</td></tr></tbody></table>
+    <p><b>Amount in words:</b> Rupees ${words(Math.floor(total))}${Math.round((total % 1) * 100) ? " and " + words(Math.round((total % 1) * 100)) + " Paise" : ""} only.</p>
+    ${gst ? "" : `<p class="muted">The supplier is not registered under GST, so no GST is charged.</p>`}
+    <p class="muted">Thank you for choosing Raazdar. Questions: ${esc(S.email || "")}</p>`;
+  setTimeout(() => window.print(), 200);
+}
+
+// ---------- analytics ----------
+async function loadAnalytics() {
+  try {
+    const a = await api("analytics"), d = a.daily || {}, days = last30(), col = (k) => days.map((x) => (d[x] || {})[k] || 0);
+    const ids = col("ids"), peak = col("peak"), env = col("env"), calls = col("calls");
+    $("#aminis").innerHTML = mini("New IDs, 30 days", nf(ids.reduce((x, y) => x + y, 0))) + mini("Highest online", nf(Math.max(...peak))) + mini("Work offices active today", nf(a.orgs)) + mini("Work seats in use", nf(a.seats));
+    $("#ch-ids").innerHTML = bars(days, ids); $("#ch-peak").innerHTML = bars(days, peak); $("#ch-env").innerHTML = bars(days, env); $("#ch-calls").innerHTML = bars(days, calls);
+  } catch (e) { handle(e); }
+}
 
 // ---------- start ----------
 if (SESSION) enter().then(() => { const v = location.hash.slice(1); if (VIEWS[v]) show(v); });

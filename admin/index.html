@@ -36,6 +36,8 @@
     <div class="brand"><img src="/icon.svg" alt=""><div><b>Raazdar</b><span>Owner panel</span></div></div>
     <nav id="nav">
       <a data-v="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Overview</a>
+      <a data-v="money"><svg viewBox="0 0 24 24"><path d="M6 4h12M6 9h12M6 4c5 0 7 2.5 7 5s-2 5-7 5h-.5L14 21"/></svg>Money</a>
+      <a data-v="analytics"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analytics</a>
       <a data-v="codes"><svg viewBox="0 0 24 24"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>Codes &amp; plans</a>
       <a data-v="safety"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Safety &amp; notices</a>
       <a data-v="activity"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Activity &amp; logs</a>
@@ -56,6 +58,75 @@
       <div class="kpis" id="kpis"></div>
       <div class="cards4" id="minis"></div>
       <div class="card"><div class="card-h"><h3>Plans in use</h3><span class="muted tiny">Codes are anonymous: this shows plans, never people</span></div><div id="plans"></div></div>
+    </section>
+
+    <!-- MONEY -->
+    <section class="view hidden" data-view="money">
+      <div class="kpis" id="mkpis"></div>
+      <div class="grid2">
+        <div class="card"><div class="card-h"><h3>Revenue, last 30 days</h3><span class="muted tiny">Net of refunds · before GST</span></div><div id="mchart"></div></div>
+        <div class="card"><div class="card-h"><h3>By plan</h3><span class="muted tiny">All time</span></div><div id="mplans"></div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h"><h3>Record a sale or make an invoice</h3></div>
+          <p class="muted">For UPI, bank transfer, cash or cheque. Online Razorpay payments are recorded automatically.</p>
+          <div class="row">
+            <label class="field"><span>Plan</span><select id="rplan"><option value="plus-1">Plus · 1 month</option><option value="plus-12">Plus · 12 months</option><option value="work-1">Work · 1 month</option><option value="work-12" selected>Work · 12 months</option></select></label>
+            <label class="field"><span>Codes or seats</span><input id="rn" type="number" min="1" value="1" autocomplete="off"></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>Amount received (₹, before GST)</span><input id="ramt" type="number" min="1" autocomplete="off"></label>
+            <label class="field"><span>Paid by</span><select id="rvia"><option value="upi">UPI</option><option value="bank">Bank transfer</option><option value="cash">Cash</option><option value="cheque">Cheque</option></select></label>
+          </div>
+          <label class="check"><input type="checkbox" id="rinv"> Make a numbered invoice for this sale</label>
+          <div id="invf" class="hidden">
+            <label class="field"><span>Bill to (firm name)</span><input id="ibuyer" autocomplete="off"></label>
+            <label class="field"><span>Address</span><input id="iaddr" autocomplete="off"></label>
+            <div class="row">
+              <label class="field"><span>Their GSTIN (optional)</span><input id="ibgst" maxlength="15" autocomplete="off"></label>
+              <label class="field"><span>Their state</span><input id="istate" value="Punjab" autocomplete="off"></label>
+            </div>
+            <label class="check"><input type="checkbox" id="igst"> Charge GST at 18% (only if you're registered under GST)</label>
+            <label class="field hidden" id="isgw"><span>Your GSTIN</span><input id="isgst" maxlength="15" autocomplete="off"></label>
+            <p class="tiny muted">Buyer details stay in this browser and on the printed invoice; the server keeps only the invoice number and amount.</p>
+          </div>
+          <button class="btn gold" id="record">Record sale</button>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Refund a payment</h3><span class="pill tiny">7-day unused rule</span></div>
+          <p class="muted">Cancels what the payment bought, then returns the money through Razorpay. The buyer finds the payment ID (pay_…) on their Razorpay receipt.</p>
+          <label class="field"><span>Razorpay payment ID</span><input id="fpid" placeholder="pay_…" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Their code (needed for Plus codes already made)</span><input id="fcode" placeholder="RZP-… or RZD-…" autocomplete="off" spellcheck="false"></label>
+          <label class="check"><input type="checkbox" id="fforce"> Refund anyway (code already used, or order older than 7 days)</label>
+          <label class="check"><input type="checkbox" id="fmanual"> Refunded outside Razorpay (UPI, bank): just record it</label>
+          <div id="fman" class="row hidden">
+            <label class="field"><span>Plan</span><select id="fplan"><option value="plus-1">Plus · 1 month</option><option value="plus-12">Plus · 12 months</option><option value="work-1">Work · 1 month</option><option value="work-12">Work · 12 months</option></select></label>
+            <label class="field"><span>Amount (₹)</span><input id="famt" type="number" min="1" autocomplete="off"></label>
+          </div>
+          <button class="btn danger" id="refund">Refund</button>
+          <div id="fres"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Ledger</h3><button class="btn ghost sm" id="ledcsv">Download CSV for your accountant</button></div>
+        <div class="tblwrap"><table class="tbl"><thead><tr><th>Date</th><th>Type</th><th>Plan</th><th>Qty</th><th>Amount</th><th>Invoice</th></tr></thead><tbody id="ledger"></tbody></table></div>
+        <p class="tiny muted">Amounts and plans only. Raazdar keeps no buyer names, IDs or payment details here.</p>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section class="view hidden" data-view="analytics">
+      <div class="cards4" id="aminis"></div>
+      <div class="grid2">
+        <div class="card"><div class="card-h"><h3>New IDs per day</h3><span class="muted tiny">Last 30 days</span></div><div id="ch-ids"></div></div>
+        <div class="card"><div class="card-h"><h3>Peak online per day</h3></div><div id="ch-peak"></div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><div class="card-h"><h3>Messages relayed per day</h3><span class="muted tiny">Includes cover traffic</span></div><div id="ch-env"></div></div>
+        <div class="card"><div class="card-h"><h3>Calls started per day</h3></div><div id="ch-calls"></div></div>
+      </div>
+      <p class="tiny muted">Counts only, by day (India time), kept 120 days. No IDs, names or IP addresses are ever counted or stored.</p>
     </section>
 
     <!-- CODES -->
@@ -164,6 +235,7 @@
   </main>
 </div>
 
+<div id="invoice" class="invoice"></div>
 <div id="toasts" class="toasts"></div>
 <div id="confirm" class="modal hidden"><div class="modal-card"><h3 id="cf-t"></h3><p id="cf-b" class="muted"></p><div class="row end"><button class="btn ghost" id="cf-no">Cancel</button><button class="btn danger" id="cf-yes">Confirm</button></div></div></div>
 <script src="/qr.js"></script>

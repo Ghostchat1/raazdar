@@ -231,7 +231,9 @@ const LIMITS = {
 const TIERS = { 1: "plus", 2: "work" }, TIER_N = { plus: 1, work: 2 };
 let plans = null, licKey = null;
 function savePlans() {
-  const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], banned: plans.banned || [], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "" };
+  const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], banned: plans.banned || [], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "",
+    // fix: online orders (7 days) and paid counts were kept in memory only and lost on every restart
+    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {} };
   try { fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify(out), { mode: 0o600 }); fs.renameSync(STATE_FILE + ".tmp", STATE_FILE); } catch {}
 }
 async function loadPlans() {
@@ -268,6 +270,7 @@ function totpOk(secret, code) {
 const totpSecret = () => { try { return fs.readFileSync(TOTP_FILE, "utf8").trim() || null; } catch { return null; } };
 const adminHistory = []; // every 5 minutes for 24 h: counts only, nothing about any user
 const sampleHistory = () => {
+  if (plans) { const d = dayRec(); if (online.size > d.peak) { d.peak = online.size; dailyDirty = true; } if (dailyDirty) { dailyDirty = false; savePlans(); } }
   adminHistory.push({ t: Date.now(), users: Object.keys(db.users).length, online: online.size, queueMB: +(queueBytes / 1048576).toFixed(2), ramMB: Math.round(process.memoryUsage().rss / 1048576), load: +os.loadavg()[0].toFixed(2) });
   if (adminHistory.length > 288) adminHistory.shift();
   for (const [k, v] of adminSessions) if (v.exp < Date.now()) adminSessions.delete(k);
@@ -361,6 +364,15 @@ setInterval(() => { const now = Date.now(); for (const [k, v] of seatsInUse) if 
 const limitsOf = (tier) => (tier === "plus" || tier === "work" ? LIMITS.plus : LIMITS.free);
 // stats for the owner's admin panel: counts only
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+// ---- money ledger and daily totals: amounts and counts only, never an ID, name or payment detail ----
+const istDay = (t = Date.now()) => new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10);
+function ledger(e) { plans.ledger = plans.ledger || []; plans.ledger.push({ t: Date.now(), ...e }); if (plans.ledger.length > 20000) plans.ledger.splice(0, plans.ledger.length - 20000); }
+function dayRec() {
+  const d = (plans.daily = plans.daily || {}), k = istDay();
+  if (!d[k]) { d[k] = { ids: 0, peak: 0, env: 0, calls: 0 }; for (const old of Object.keys(d).sort().slice(0, -120)) delete d[old]; }
+  return d[k];
+}
+let dailyDirty = false;
 
 
 // ---------- automatic payments (Razorpay Payment Links) ----------
@@ -458,7 +470,7 @@ const server = http.createServer(async (req, res) => {
       if (!u && (Object.keys(db.users).length >= MAX_USERS || memTight())) return sendJson(res, 503, { error: "server full" });
       // DPDP Act s.6(10): keep a record of which privacy-notice version this anonymous ID consented to, and when
       const rec = consent && typeof consent.v === "string" && /^[\w.-]{1,20}$/.test(consent.v) && Number.isFinite(+consent.ts) ? { v: consent.v, ts: +consent.ts } : undefined;
-      if (!u) db.users[id] = { sign, ecdh, sig, spk: pubSpk(spk), ...(rec ? { consent: rec } : {}) };
+      if (!u) { db.users[id] = { sign, ecdh, sig, spk: pubSpk(spk), ...(rec ? { consent: rec } : {}) }; if (plans) { dayRec().ids++; dailyDirty = true; } }
       else if (u.sign === sign) { u.ecdh = ecdh; u.sig = sig; u.spk = pubSpk(spk); if (rec) u.consent = rec; }
       save();
       return sendJson(res, 200, { id });
@@ -536,6 +548,41 @@ const server = http.createServer(async (req, res) => {
       const op = op0;
       if (op === "logout") { adminSessions.delete(tok); return sendJson(res, 200, { ok: true }); }
       if (op === "history") return sendJson(res, 200, { points: adminHistory });
+      if (op === "analytics") { // daily totals (counts only) + Work organisations active today
+        const orgs = new Set(); for (const k of seatsInUse.keys()) orgs.add(k.split(":")[0]);
+        return sendJson(res, 200, { daily: plans.daily || {}, orgs: orgs.size, seats: seatsInUse.size });
+      }
+      if (op === "money") return sendJson(res, 200, { ledger: plans.ledger || [], prices: PRICE, payments: !!(RZP.id && RZP.secret), seller: (() => { const c = siteConfig(); return { name: c.COMPANY || "", address: c.ADDRESS || "", email: c.EMAIL || "", gstin: c.GSTIN || "" }; })() });
+      if (op === "refund") { // refund a payment: cancel what it bought first, then return the money
+        const pid = String(body.pid || "").trim(), code = String(body.code || "").trim(), force = body.force === true, manual = body.manual === true;
+        let o = null, ref = null;
+        for (const [k, v] of Object.entries(plans.orders || {})) if (pid && v.pid === pid) { o = v; ref = k; }
+        if (!manual && !/^pay_[A-Za-z0-9]{6,30}$/.test(pid)) return sendJson(res, 400, { error: "Enter the Razorpay payment ID (starts with pay_)" });
+        if (o && o.refunded) return sendJson(res, 409, { error: "Already refunded" });
+        let plan = o ? o.plan : String(body.plan || ""), amt = o ? o.amt : Math.round(+body.amt || 0), note = "";
+        if (!PRICE[plan]) return sendJson(res, 400, { error: o ? "Unknown plan" : "Order not found (older than 7 days or paid offline). Choose the plan and amount to record it" });
+        const v = code ? readCode(code) : null;
+        if (code && !v) return sendJson(res, 400, { error: "That code isn't valid" });
+        if (v && plans.spentSet.has(v.spent)) { if (!force) return sendJson(res, 409, { error: "That code was already used, so it isn't refundable under the 7-day unused rule. Tick 'refund anyway' to override" }); }
+        else if (v) { plans.spentSet.add(v.spent); note = "code cancelled"; }
+        else if (o && !o.blind && o.code) { const w = readCode(o.code); if (w && plans.spentSet.has(w.spent) && !force) return sendJson(res, 409, { error: "This Work code was already used. Tick 'refund anyway' to override" }); if (w) { plans.spentSet.add(w.spent); note = "code cancelled"; } }
+        else if (o && o.blind && !o.issued) note = "code never made";
+        else if (o && o.blind && o.issued && !force) return sendJson(res, 409, { error: "This Plus code was already made in the buyer's browser, and we can't see it (blind code). Ask the buyer to send the code so it can be cancelled, or tick 'refund anyway'" });
+        else if (!o && !force && !manual) return sendJson(res, 409, { error: "Order not found. Paste the buyer's code to cancel it, or tick 'refund anyway'" });
+        if (!manual) { if (!RZP.id || !RZP.secret) return sendJson(res, 400, { error: "Razorpay isn't connected; record it as a manual refund instead" });
+          try { await rzp("POST", "/payments/" + encodeURIComponent(pid) + "/refund", { speed: "normal", notes: { reason: "Raazdar refund" } }); } catch (e) { return sendJson(res, 502, { error: "Razorpay: " + e.message }); } }
+        if (o) o.refunded = true;
+        ledger({ k: "refund", plan, amt: -Math.abs(amt), n: 1, via: manual ? String(body.via || "manual").slice(0, 20) : "razorpay" });
+        savePlans(); return sendJson(res, 200, { ok: true, plan, amt, note: note || (force ? "refunded anyway" : "") });
+      }
+      if (op === "record") { // a sale paid outside Razorpay (UPI, bank transfer, cash) or an invoice, for the books
+        const plan = String(body.plan || ""), n = Math.max(1, Math.min(5000, Math.floor(+body.n || 1))), amt = Math.round(+body.amt || 0);
+        if (!PRICE[plan] || !(amt > 0 && amt < 1e8)) return sendJson(res, 400, { error: "Check the plan and amount" });
+        const e = { k: "manual", plan, amt, n, via: String(body.via || "upi").replace(/[^a-z ]/gi, "").slice(0, 20) };
+        if (body.invoice) { const now = new Date(Date.now() + 5.5 * 3600e3), fy = now.getUTCMonth() >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1, key = fy + "-" + String((fy + 1) % 100).padStart(2, "0");
+          plans.invoiceSeq = plans.invoiceSeq || {}; plans.invoiceSeq[key] = (plans.invoiceSeq[key] || 0) + 1; e.inv = `RZD/${key}/${String(plans.invoiceSeq[key]).padStart(4, "0")}`; }
+        ledger(e); savePlans(); return sendJson(res, 200, { ok: true, inv: e.inv || null });
+      }
       if (op === "activity") { // the owner panel's own audit trail and blocked logins (server events only, never users)
         let lines = []; try { lines = fs.readFileSync(path.join(SECLOG_DIR, "admin.log"), "utf8").trim().split("\n").slice(-60).reverse(); } catch {}
         return sendJson(res, 200, { lines });
@@ -561,7 +608,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(raw);
       }
       if (op === "seclogs") { secLog("owner panel: security logs downloaded"); res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename="raazdar-security-logs-${new Date().toISOString().slice(0, 10)}.txt"`, "Cache-Control": "no-store" }); return res.end(secLogsText()); }
-      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
+      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup", "analytics", "money"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
       if (op === "stats") {
         let plus = 0, work = 0, sockets = 0; for (const ws of wss.clients) { sockets++; if (ws.tier === "plus") (ws.org ? work++ : plus++); else if (ws.tier === "work") work++; }
         return sendJson(res, 200, {
@@ -621,6 +668,7 @@ const server = http.createServer(async (req, res) => {
       let body; try { body = await readBody(req, 2048); } catch { return sendJson(res, 400, { error: "bad request" }); }
       const o = plans.orders && typeof body.ref === "string" && plans.orders[body.ref];
       if (!o || !o.blind) return sendJson(res, 404, { error: "Unknown order" });
+      if (o.refunded) return sendJson(res, 410, { error: "This order was refunded" });
       if (o.issued) return sendJson(res, 409, { error: "This order's code was already issued" });
       if (typeof body.B !== "string" || !/^[0-9a-f]{98}$/.test(body.B)) return sendJson(res, 400, { error: "bad request" });
       let ev; try { ev = VOPRF.evaluate(plans.vk[o.plan].k, body.B, (k) => crypto.randomBytes(k)); } catch { return sendJson(res, 400, { error: "bad request" }); }
@@ -658,6 +706,8 @@ const server = http.createServer(async (req, res) => {
         // Plus: a blind code made in the buyer's browser (we never see it). Work: an invoiced office code.
         o = plans.orders[ref] = tier === "plus" ? { blind: true, issued: false, plan: info.plan, seats: 1, t: Date.now() }
           : { code: makeVoucher(tier, +m, info.seats), plan: info.plan, seats: info.seats, t: Date.now() };
+        o.pid = pid; o.amt = PRICE[info.plan] * (tier === "work" ? info.seats : 1); // for refunds within 7 days; deleted with the order
+        ledger({ k: "online", plan: info.plan, amt: o.amt, n: 1, seats: o.seats });
         plans.issued[`${tier}-${m}m`] = (plans.issued[`${tier}-${m}m`] || 0) + 1; bump(plans.paid = plans.paid || {}, info.plan); savePlans();
       }
       const work = o.plan.startsWith("work");
@@ -796,6 +846,7 @@ wss.on("connection", (ws) => {
         }
         dropRate.set(to, r);
         q.push({ mid: m.mid, env: m.env, exp: now + QUEUE_TTL }); queueBytes += m.env.length; save();
+        if (plans) { dayRec().env++; dailyDirty = true; }
         deliver(to, { t: "msg", mid: m.mid, env: m.env });
         if (!online.has(to) && !toDev) sendPush(to);
       }
@@ -814,6 +865,7 @@ wss.on("connection", (ws) => {
       return ws.send(JSON.stringify({ t: "uptoken", kind, token }));
     }
     if (m.t === "turn") { // short-lived relay credentials for calls, only for signed-in IDs
+      if (plans) { dayRec().calls++; dailyDirty = true; }
       const secret = process.env.TURN_SECRET, host = process.env.TURN_HOST;
       if (secret && host) {
         const username = Math.floor(Date.now() / 1000 + 6 * 3600) + ":gc";
