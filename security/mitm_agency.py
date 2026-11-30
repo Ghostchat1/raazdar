@@ -64,6 +64,9 @@ async def addc(pg, i):
         await pg.locator("#modal-actions button").last.click(); await pg.wait_for_timeout(300)
     await pg.click("#fab"); await pg.click("[data-nc=contact]"); await pg.fill("#add-id", i)
     await pg.click("#modal-actions button:has-text('Start chat')"); await pg.wait_for_timeout(1500)
+    for _ in range(20):
+        if await pg.evaluate("id => !!(S.contacts[id])", i): break
+        await pg.wait_for_timeout(500)
 
 async def send(pg, t): await pg.fill("#msg-input", t); await pg.click("#composer .send")
 async def opn(pg, i): await pg.evaluate("id => openChat(id)", i); await pg.wait_for_timeout(400)
