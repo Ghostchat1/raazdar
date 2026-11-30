@@ -5,7 +5,7 @@ SITE = "https://raazdar.app"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/public"
 PAGES = []  # (path, priority, changefreq) for the sitemap
 ORG = {"@type": "Organization", "@id": SITE + "/#org", "name": "Hyperviz Labs", "brand": {"@type": "Brand", "name": "Raazdar"}, "url": SITE, "logo": SITE + "/icon-192.png",
-       "address": {"@type": "PostalAddress", "addressLocality": "Ludhiana", "addressRegion": "Punjab", "addressCountry": "IN"}, "email": "privacy@raazdar.app", "contactPoint": {"@type": "ContactPoint", "email": "privacy@raazdar.app", "contactType": "customer support", "areaServed": "IN", "availableLanguage": ["en", "hi"]}, "founder": {"@type": "Person", "name": "Mohit Sharma"},
+       "address": {"@type": "PostalAddress", "addressLocality": "Ludhiana", "addressRegion": "Punjab", "addressCountry": "IN"}, "email": "privacy@raazdar.app", "contactPoint": {"@type": "ContactPoint", "email": "privacy@raazdar.app", "contactType": "customer support", "areaServed": "IN", "availableLanguage": ["en", "hi"]}, "founder": {"@type": "Person", "name": "Mohit Sharma"}, "alternateName": "Raazdar (Hyperviz Labs)", "knowsAbout": ["end-to-end encryption", "private messaging", "post-quantum cryptography"],
        "sameAs": ["https://github.com/Ghostchat1/raazdar", "https://www.instagram.com/raazdarapp/"]}
 def strip(h): return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", h)).replace("&nbsp;", " ").replace("&amp;", "&").strip()
 def faq_ld(items, lang="en"): return {"@type": "FAQPage", "inLanguage": lang, "mainEntity": [{"@type": "Question", "name": strip(q), "acceptedAnswer": {"@type": "Answer", "text": strip(a)}} for q, a in items]}
@@ -63,7 +63,8 @@ def page(path, title, desc, body, active="", lang="en", ld=None, crumb=None, pri
     if pair:
         en, hi = (path, pair) if lang == "en" else (pair, path)
         alts = f'<link rel="alternate" hreflang="en-IN" href="{SITE}{en}" />\n<link rel="alternate" hreflang="hi-IN" href="{SITE}{hi}" />\n<link rel="alternate" hreflang="x-default" href="{SITE}{en}" />\n'
-    graph = [ORG] + ([crumbs(path, crumb)] if crumb else []) + (ld or [])
+    base = [ORG] + ([] if any(isinstance(x, dict) and x.get("@id") in (SITE + "/#app", SITE + "/#site") for x in (ld or [])) else [WEBSITE_REF, APP_REF])
+    graph = base + ([crumbs(path, crumb)] if crumb else []) + (ld or [])
     ldjson = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False).replace("</", "<\\/")
     return f'''<!doctype html>
 <html lang="{"hi-IN" if lang == "hi" else "en-IN"}">
@@ -125,15 +126,17 @@ def page(path, title, desc, body, active="", lang="en", ld=None, crumb=None, pri
 </html>
 '''
 
+WEBSITE_REF = {"@type": "WebSite", "@id": SITE + "/#site", "name": "Raazdar", "url": SITE}
+APP_REF = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web", "url": SITE, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}}
 def write(name, content):
     with open(os.path.join(OUT, name), "w") as f: f.write(content)
 
-APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": "Raazdar private messenger", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
+APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.2", "datePublished": "2026-11-27", "sameAs": ["https://github.com/Ghostchat1/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
   "description": "Private messenger with no phone number, email or name. End-to-end and post-quantum encrypted chats, calls and files, sealed sender, scam checker and panic wipe.", "url": SITE, "downloadUrl": SITE + "/download", "inLanguage": ["en-IN", "hi-IN"],
   "publisher": {"@id": SITE + "/#org"}, "isAccessibleForFree": True,
   "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 month)", "price": "79", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 year)", "price": "699", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Work (per colleague, 1 month)", "price": "249", "priceCurrency": "INR"}],
   "featureList": ["No phone number or email", "End-to-end encryption", "Post-quantum encryption (ML-KEM-768 + P-384)", "Sealed sender", "Voice, video and group calls", "Disappearing messages", "Scam message checker", "Panic wipe and duress passcode", "Calculator disguise and decoy account", "Works over Tor"]}
-WEBSITE = {"@type": "WebSite", "@id": SITE + "/#site", "name": "Raazdar", "url": SITE, "inLanguage": "en-IN", "publisher": {"@id": SITE + "/#org"}}
+WEBSITE = {"@type": "WebSite", "@id": SITE + "/#site", "name": "Raazdar", "alternateName": ["Raazdar app", "raazdar.app", "Raazdar Messenger"], "about": {"@id": SITE + "/#app"}, "url": SITE, "inLanguage": "en-IN", "publisher": {"@id": SITE + "/#org"}}
 # ------------------------------------------------------------------ HOME
 FEATS = [
  ("id", "No phone, no email", "Sign up with nothing. You get a random 16-character ID that isn't linked to you in any way."),
@@ -172,6 +175,7 @@ def cmp_table():
 
 FAQ = [
  ("What is Raazdar?", "<p>Raazdar is a free, private messenger from India that works <b>without a phone number, email or name</b>. Messages, files and calls are end-to-end encrypted with post-quantum cryptography, and the server can't see who sent a message (sealed sender). It runs on iPhone, Android, Windows, Mac and Linux, and is built for India's DPDP Act, 2023. <i>Raazdar</i> means “keeper of secrets”.</p>"),
+ ("Is Raazdar the film or the novel “Raazdar Muhabbat”?", "<p>No. Raazdar (raazdar.app) is a private messaging app made by Hyperviz Labs in Ludhiana, India. The word “raazdar” means “keeper of secrets” in Hindi and Urdu, which is why it is also the name of a Hindi film, an Urdu novel and some songs, but the app has nothing to do with them.</p>"),
  ("Is Raazdar a good WhatsApp alternative?", "<p>Yes, if privacy matters to you. Like WhatsApp it has chats, groups, voice notes, files and voice and video calls. Unlike WhatsApp it needs no phone number, has no ads or Meta AI, and can't see who talks to whom. <a href=\"/whatsapp-alternative\">See the full comparison</a>.</p>"),
  ("Is Raazdar free?", "Yes. Messaging, calls, encryption and every safety feature are free, forever. <a href=\"/plus\">Raazdar Plus</a> adds bigger files and groups and a few extras; <b>Raazdar Work</b> adds an admin console for offices."),
  ("Does paying link my identity to my account?", "<p>No. After you pay for Plus, your own browser makes a secret code and our server signs it blind, without ever seeing it. When you redeem the code, the server can tell it's genuine but not which payment it came from. Your plan is then a signed pass stored inside your encrypted app. <a href=\"/whitepaper#codes\">How blind codes work</a>.</p>"),
@@ -320,7 +324,7 @@ home = f'''
 </section>
 '''
 home = home.replace(' style=""', "")
-write("index.html", page("/", "Raazdar: Private Messenger Without a Phone Number (India)", "Free private messenger with no phone number, email or name. End-to-end encrypted chats, calls and files, a scam checker and panic wipe. Made in India.", home, ld=[WEBSITE, APP, faq_ld(FAQ[:5])], prio=1.0, freq="weekly"))
+write("index.html", page("/", "Raazdar App: Private Messenger Without a Phone Number (India)", "Raazdar is a free private messenger app from India with no phone number, email or name. End-to-end encrypted chats, calls and files, a scam checker and panic wipe. Made in India.", home, ld=[WEBSITE, APP, faq_ld(FAQ[:5])], prio=1.0, freq="weekly"))
 
 # ------------------------------------------------------------------ FEATURES
 def split(eyebrow, title, text, bullets, img, alt, rev=False):
@@ -824,6 +828,16 @@ write("signin.html", page("/signin", "Sign In or Create Your Private ID | Raazda
 about = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">About</span><h1>Privacy is a right.<br><span class="gold-text">Not a premium feature.</span></h1><p>Raazdar is built in Ludhiana by {{{{COMPANY}}}} for anyone who needs to talk without being watched.</p></div></section>
 <div class="prose">
+<h2 id="facts">Raazdar at a glance</h2>
+<ul>
+<li><b>What it is:</b> a free private messaging app (chats, voice and video calls, files) that works without a phone number, email or name.</li>
+<li><b>Made by:</b> Hyperviz Labs, Ludhiana, Punjab, India. First released in 2026 (earlier name: GhostChat).</li>
+<li><b>Works on:</b> iPhone, Android, Windows, macOS, Linux, any web browser, and Tor.</li>
+<li><b>Security:</b> end-to-end encrypted with post-quantum keys (ML-KEM-768 + P-384), sealed sender, a server that keeps messages in memory only. <a href="/security">How it works</a>.</li>
+<li><b>Price:</b> free; Plus ₹79/month; Work ₹249 per colleague/month for law firms, CA firms and offices.</li>
+<li><b>Website:</b> raazdar.app · <b>Source code:</b> <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">GitHub</a> · <b>Contact:</b> privacy@raazdar.app</li>
+<li><b>The name:</b> “Raazdar” (राज़दार) means “keeper of secrets” in Hindi and Urdu. The app is not related to the Hindi film <i>Raazdar</i>, the Urdu novel <i>Raazdar Muhabbat</i> or songs of that name.</li>
+</ul>
 <h2>Why we built Raazdar</h2>
 <p>Almost every messenger starts by asking for your phone number, which in India is tied to your name, your ID documents and your bank. We think private conversation shouldn't require an identity at all. So we built a messenger that never asks who you are, can't read what you say, and can erase itself in two seconds.</p>
 <h2 id="promises">Our promises</h2>
@@ -1008,7 +1022,7 @@ changelog = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">Changelog</span><h1>What's new</h1><p>Every Raazdar release, in plain words.</p></div></section>
 <div class="prose">{"".join(f'<h2>Version {v} <span class="muted small">· {d}</span></h2><ul>' + "".join(f"<li>{x}</li>" for x in items) + "</ul>" for v, d, items in CHANGES)}</div>
 '''
-write("changelog.html", page("/changelog", "What's New in Raazdar: Release Notes", "Every Raazdar release in plain words: new features, security fixes and improvements.", changelog, crumb="What's new", prio=0.5, freq="weekly"))
+write("changelog.html", page("/changelog", "What's New in Raazdar: Release Notes", "Latest Raazdar release 7.9.2 (30 Nov 2026): linked devices, Hide my IP with Tor on Android, iPhone fixes. Every release in plain words.", changelog, crumb="What's new", prio=0.5, freq="weekly"))
 
 # ------------------------------------------------------------------ PRESS
 press = f'''
@@ -1305,6 +1319,8 @@ for path, prio, freq in PAGES:
     urls.append(f"  <url>\n    <loc>{SITE}{path}</loc>\n    <lastmod>{today}</lastmod>\n    <changefreq>{freq}</changefreq>\n    <priority>{prio:.1f}</priority>{alt}\n  </url>")
 with open(os.path.join(ROOT, "sitemap.xml"), "w") as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(urls) + "\n</urlset>\n")
+INDEXNOW_KEY = "76c17c2841511b502ef732c41e3be3a0"
+with open(os.path.join(ROOT, INDEXNOW_KEY + ".txt"), "w") as f: f.write(INDEXNOW_KEY)  # proves to Bing/IndexNow that we own the site
 def faq_md(items): return "\n".join(f"### {strip(q)}\n{strip(a)}\n" for q, a in items)
 with open(os.path.join(ROOT, "llms.txt"), "w") as f:
     f.write(f"""# Raazdar
@@ -1321,7 +1337,8 @@ Key facts:
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/Ghostchat1/raazdar (AGPL-3.0). Internal security assessment published November 2026; no independent audit yet.
-- "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu.
+- "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
+- Current version: 7.9.2 (30 November 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home]({SITE}/): what Raazdar is
@@ -1334,9 +1351,23 @@ Key facts:
 - [Raazdar Work]({SITE}/for-business): for law firms, CA firms and offices
 - [Download]({SITE}/download): install on any device
 - [FAQ]({SITE}/faq): answers to common questions
+- [Full text of the main pages]({SITE}/llms-full.txt)
+- [About Raazdar, fact sheet]({SITE}/about#facts)
 - [Privacy notice]({SITE}/privacy) · [Terms]({SITE}/terms) · [Transparency report]({SITE}/transparency) · [Law enforcement requests]({SITE}/law-enforcement) · [Child safety]({SITE}/child-safety) · [Hindi]({SITE}/hi)
 
 ## FAQ
 {faq_md(FAQ)}
 """)
+# llms-full.txt: the readable text of the main pages in one file, for AI assistants
+def page_text(fn):
+    t = open(os.path.join(OUT, fn)).read()
+    t = t.split("<main>", 1)[-1].split("</main>", 1)[0]
+    t = re.sub(r"(?s)<(script|style|svg)[^>]*>.*?</\\1>", "", t)
+    t = re.sub(r"<(h[1-3])[^>]*>", "\n\n## ", t); t = re.sub(r"<(li)[^>]*>", "\n- ", t); t = re.sub(r"<(p|tr|br)[^>]*>", "\n", t)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", t)); t = re.sub(r"[ \t]+", " ", t); t = re.sub(r"\n\s*\n\s*\n+", "\n\n", t)
+    return t.strip()
+with open(os.path.join(ROOT, "llms-full.txt"), "w") as f:
+    f.write("# Raazdar: full text of the main pages (https://raazdar.app)\n\n")
+    for fn, u in [("index.html", "/"), ("about.html", "/about"), ("features.html", "/features"), ("security.html", "/security"), ("plus.html", "/plus"), ("for-business.html", "/for-business"), ("whatsapp-alternative.html", "/whatsapp-alternative"), ("download.html", "/download"), ("faq.html", "/faq")]:
+        f.write(f"\n\n---\n# {SITE}{u}\n\n" + page_text(fn) + "\n")
 print("seo files:", len(PAGES), "pages in sitemap")
