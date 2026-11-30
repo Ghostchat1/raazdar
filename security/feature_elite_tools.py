@@ -49,7 +49,7 @@ async def main():
     rep(await until(A,"msgs(current).some(m=>m.sys&&/saw different payment details/.test(m.text))",5000),"A warning appears in the chat")
     await A.locator("[data-act=rec]").first.click(); rec=await A.input_value("#modal-body textarea"); rep("Sharma Builders" in rec and "approved on" in rec and "Fingerprint" in rec,"Approval record for the accounts file"); await A.evaluate("closeModal()")
     # ---------- legacy letter ----------
-    await A.click("#btn-menu"); await A.wait_for_timeout(400); await A.click("#you-body [data-act=legacy]"); await A.wait_for_timeout(300); await A.fill("#lg-text","The deeds are in locker 42 at the Mall Road branch. Love, Asha"); await A.check(f"#lg-who input[value='{B.id}']")
+    await A.evaluate("legacyDialog()"); await A.fill("#lg-text","The deeds are in locker 42 at the Mall Road branch. Love, Asha"); await A.check(f"#lg-who input[value='{B.id}']")
     await A.locator("#modal-actions button",has_text="Seal and save").click(); await A.wait_for_timeout(1500)
     rep(await A.evaluate("!!(S.legacy&&S.legacy.vid)"),"Legacy letter sealed and stored")
     plans=open(STATE+"/plans.json").read(); rep("locker 42" not in plans and "Asha" not in plans,"Server can't read the letter or see who wrote it")
