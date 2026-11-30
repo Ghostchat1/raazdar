@@ -40,7 +40,7 @@ systemctl daemon-reload
 systemctl restart ghostchat
 sleep 2
 if systemctl is-active --quiet ghostchat; then
-  echo "✅ Raazdar updated: $(grep -oE '(GhostChat|Raazdar) v[0-9.]*' $APP/public/app.js | tail -1)"
+  echo "✅ Raazdar updated: v$(grep -oE 'APP_VER = "Raazdar [0-9.]+' $APP/public/app.js | grep -oE '[0-9.]+$')"
   sleep 1
   APP="$APP" bash "$SRC/deploy/indexnow.sh" || true
   if [ -f /var/lib/raazdar/admin.key ]; then

@@ -287,7 +287,7 @@ const sampleHistory = () => {
 };
 setInterval(sampleHistory, 5 * 60e3).unref(); setTimeout(sampleHistory, 15e3).unref();
 function diskInfo() { try { const st = fs.statfsSync(STATE_DIR); return { freeGB: +(st.bavail * st.bsize / 1073741824).toFixed(1), totalGB: +(st.blocks * st.bsize / 1073741824).toFixed(1) }; } catch { return null; } }
-const VERSION = (() => { try { return (fs.readFileSync(path.join(PUBLIC_DIR, "app.js"), "utf8").match(/Raazdar v[0-9.]+/) || [""])[0]; } catch { return ""; } })();
+const VERSION = (() => { try { return (fs.readFileSync(path.join(PUBLIC_DIR, "app.js"), "utf8").match(/APP_VER = "Raazdar ([0-9.]+)/) || ["", ""])[1].replace(/^(?=.)/, "Raazdar v"); } catch { return ""; } })();
 // Crockford base32 (no I, L, O, U): easy to read aloud and type
 const CB32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 function cb32(buf) { let bits = 0, val = 0, out = ""; for (const b of buf) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += CB32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits) out += CB32[(val << (5 - bits)) & 31]; return out; }
