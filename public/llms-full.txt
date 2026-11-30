@@ -725,7 +725,7 @@ Every official APK is signed with the same Raazdar key. Make sure your copy is g
 
 - On a computer: sha256sum Raazdar.apk and apksigner verify --print-certs Raazdar.apk must match the values above. 
 
-The source code is public at github.com/Ghostchat1/raazdar under the AGPL-3.0 licence. Releases are built automatically from that code by GitHub, not on anyone's laptop.
+The source code is public at github.com/raazdarapp/raazdar under the AGPL-3.0 licence. Releases are built automatically from that code by GitHub, not on anyone's laptop.
 
 
 ---
@@ -769,4 +769,4 @@ Open Raazdar → You → Privacy & your data → Withdraw consent & erase accoun
 Long-press any message and tap Is this safe? , or paste a suspicious SMS or link in You → Check a message or link. Raazdar looks for the signs of common Indian scams (fake KYC updates, electricity-cut threats, “digital arrest”, parcel and lottery scams, task jobs, OTP and UPI-PIN tricks, fake bank links and disguised APK files) and explains what it found. Obvious scams are flagged automatically. The check runs on your phone; nothing is sent anywhere. Learn more . What is Raazdar Work? 
 Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats. See Raazdar Work . Can clients message me without setting up an account? 
 Yes. With Plus or Work, share your guest link . Your client taps it, types their name and can message you straight away, with no passcode or phone number. Guest accounts erase themselves after 30 days without use. Who makes Raazdar? 
-Raazdar is made by Hyperviz Labs in Ludhiana, Punjab, India. The code is public under the AGPL-3.0 licence at github.com/Ghostchat1/raazdar .
+Raazdar is made by Hyperviz Labs in Ludhiana, Punjab, India. The code is public under the AGPL-3.0 licence at github.com/raazdarapp/raazdar .

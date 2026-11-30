@@ -30,7 +30,7 @@ other trusted sites, which only you can create.
    - Also known as: `Raazdar app`, `Raazdar Messenger`
    - instance of (P31): `instant messaging client` · `mobile app`
    - developer (P178): Hyperviz Labs · country of origin (P495): India
-   - official website (P856): https://raazdar.app · source code repository (P1324): https://github.com/Ghostchat1/raazdar
+   - official website (P856): https://raazdar.app · source code repository (P1324): https://github.com/raazdarapp/raazdar
    - inception (P571): 2026 · operating system (P306): Android, iOS, Windows, macOS, Linux
    Google's Knowledge Graph and most AI models read Wikidata. This is the single biggest fix for the AI Overview.
 4. **GitHub**: repo description → "Raazdar: private messenger without a phone number · raazdar.app",

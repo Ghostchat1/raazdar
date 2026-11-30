@@ -53,7 +53,7 @@ FOR OFFICES: RAAZDAR WORK
   warns about fake-boss messages, and erasing the office's chats from a lost phone.
 
 No ads. No trackers. No selling of data. Built for India's Digital Personal Data Protection Act, 2023.
-Made by Hyperviz Labs, Ludhiana, India. Our code is public: github.com/Ghostchat1/raazdar
+Made by Hyperviz Labs, Ludhiana, India. Our code is public: github.com/raazdarapp/raazdar
 ```
 - **Graphics (ready in `docs/store/play/`):** `play-feature-graphic.png` (1024×500) and
   `play-screenshot-1.png` to `-5.png` (1080×1920). Icon: `public/icon-512.png`.

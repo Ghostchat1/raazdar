@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/public"
 PAGES = []  # (path, priority, changefreq) for the sitemap
 ORG = {"@type": "Organization", "@id": SITE + "/#org", "name": "Hyperviz Labs", "brand": {"@type": "Brand", "name": "Raazdar"}, "url": SITE, "logo": SITE + "/icon-192.png",
        "address": {"@type": "PostalAddress", "addressLocality": "Ludhiana", "addressRegion": "Punjab", "addressCountry": "IN"}, "email": "privacy@raazdar.app", "contactPoint": {"@type": "ContactPoint", "email": "privacy@raazdar.app", "contactType": "customer support", "areaServed": "IN", "availableLanguage": ["en", "hi"]}, "founder": {"@type": "Person", "name": "Mohit Sharma"}, "alternateName": "Raazdar (Hyperviz Labs)", "knowsAbout": ["end-to-end encryption", "private messaging", "post-quantum cryptography"],
-       "sameAs": ["https://github.com/Ghostchat1/raazdar", "https://www.instagram.com/raazdarapp/"]}
+       "sameAs": ["https://github.com/raazdarapp/raazdar", "https://www.instagram.com/raazdarapp/"]}
 def strip(h): return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", h)).replace("&nbsp;", " ").replace("&amp;", "&").strip()
 def faq_ld(items, lang="en"): return {"@type": "FAQPage", "inLanguage": lang, "mainEntity": [{"@type": "Question", "name": strip(q), "acceptedAnswer": {"@type": "Answer", "text": strip(a)}} for q, a in items]}
 def crumbs(path, name): return {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Raazdar", "item": SITE + "/"}, {"@type": "ListItem", "position": 2, "name": name, "item": SITE + path}]}
@@ -131,7 +131,7 @@ APP_REF = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazd
 def write(name, content):
     with open(os.path.join(OUT, name), "w") as f: f.write(content)
 
-APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.2", "datePublished": "2026-11-27", "sameAs": ["https://github.com/Ghostchat1/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
+APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.2", "datePublished": "2026-11-27", "sameAs": ["https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
   "description": "Private messenger with no phone number, email or name. End-to-end and post-quantum encrypted chats, calls and files, sealed sender, scam checker and panic wipe.", "url": SITE, "downloadUrl": SITE + "/download", "inLanguage": ["en-IN", "hi-IN"],
   "publisher": {"@id": SITE + "/#org"}, "isAccessibleForFree": True,
   "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 month)", "price": "79", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 year)", "price": "699", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Work (per colleague, 1 month)", "price": "249", "priceCurrency": "INR"}],
@@ -206,7 +206,7 @@ FAQ = [
  ("How does the scam checker work?", "<p>Long-press any message and tap <b>Is this safe?</b>, or paste a suspicious SMS or link in You → Check a message or link. Raazdar looks for the signs of common Indian scams (fake KYC updates, electricity-cut threats, “digital arrest”, parcel and lottery scams, task jobs, OTP and UPI-PIN tricks, fake bank links and disguised APK files) and explains what it found. Obvious scams are flagged automatically. The check runs on your phone; nothing is sent anywhere. <a href=\"/scam-check\">Learn more</a>.</p>"),
  ("What is Raazdar Work?", "<p>Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats. <a href=\"/for-business\">See Raazdar Work</a>.</p>"),
  ("Can clients message me without setting up an account?", "<p>Yes. With Plus or Work, share your <b>guest link</b>. Your client taps it, types their name and can message you straight away, with no passcode or phone number. Guest accounts erase themselves after 30 days without use.</p>"),
- ("Who makes Raazdar?", "<p>Raazdar is made by Hyperviz Labs in Ludhiana, Punjab, India. The code is public under the AGPL-3.0 licence at <a href=\"https://github.com/Ghostchat1/raazdar\" rel=\"noopener\">github.com/Ghostchat1/raazdar</a>.</p>"),
+ ("Who makes Raazdar?", "<p>Raazdar is made by Hyperviz Labs in Ludhiana, Punjab, India. The code is public under the AGPL-3.0 licence at <a href=\"https://github.com/raazdarapp/raazdar\" rel=\"noopener\">github.com/raazdarapp/raazdar</a>.</p>"),
 ]
 def faq_html(items): return '<div class="faq">' + "".join(f"<details class=\"rv\"><summary>{q}</summary>{a}</details>" for q, a in items) + "</div>"
 
@@ -230,7 +230,7 @@ home = f'''
 
 <section class="tstrip" aria-label="Why you can trust Raazdar">
   <div class="wrap">
-    <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">{ic("code")}<span><b>Open source</b>Read every line on GitHub</span></a>
+    <a href="https://github.com/raazdarapp/raazdar" rel="noopener">{ic("code")}<span><b>Open source</b>Read every line on GitHub</span></a>
     <a href="/security#tested">{ic("shield")}<span><b>Attack-tested</b>23 interception attacks blocked</span></a>
     <a href="/whitepaper">{ic("atom")}<span><b>Published protocol</b>How the encryption works</span></a>
     <a href="/transparency">{ic("eye")}<span><b>Transparency report</b>What we hold, what we've been asked</span></a>
@@ -406,7 +406,7 @@ security = f'''
 <h2>How we test it</h2>
 <p>Every change runs three public test suites on GitHub:</p>
 <ul>
-<li><b>Hostile server and network (23 attacks).</b> We put a relay we control between two phones and play an agency that runs the server: it serves fake keys, swaps keys mid-chat, strips the post-quantum key, records all traffic, flips bits, replays messages, impersonates a contact and relays a whole chat and call. Every attack is refused, unreadable, or exposed by the safety number and call pictures. <a href="https://github.com/Ghostchat1/raazdar/blob/main/security/mitm_agency_result.txt" rel="noopener">Latest results</a>.</li>
+<li><b>Hostile server and network (23 attacks).</b> We put a relay we control between two phones and play an agency that runs the server: it serves fake keys, swaps keys mid-chat, strips the post-quantum key, records all traffic, flips bits, replays messages, impersonates a contact and relays a whole chat and call. Every attack is refused, unreadable, or exposed by the safety number and call pictures. <a href="https://github.com/raazdarapp/raazdar/blob/main/security/mitm_agency_result.txt" rel="noopener">Latest results</a>.</li>
 <li><b>The server, from outside (32 attacks):</b> forged sign-ups and logins, overload, oversized and malformed data, payments and admin access.</li>
 <li><b>A malicious user (11 attacks):</b> booby-trapped messages, fake group admins, disguised APK files and more.</li>
 </ul>
@@ -431,7 +431,7 @@ write("security.html", page("/security", "How Raazdar Encryption Works: Post-Qua
 whitepaper = """
 <section class="phead"><div class="wrap"><span class="eyebrow">Protocol</span><h1>The Raazdar protocol<br><span class="gold-text">in full</span></h1><p>Exactly how Raazdar encrypts, delivers and verifies, for security reviewers, auditors and the curious. Version 1, 29 November 2026.</p></div></section>
 <section class="s"><div class="wrap prose wp">
-<p>This document describes what the code on <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">GitHub</a> does. If the two ever disagree, the code is right and this page is a bug: please <a href="mailto:{{EMAIL}}">tell us</a>. Plain-language summaries are on the <a href="/security">Security page</a>.</p>
+<p>This document describes what the code on <a href="https://github.com/raazdarapp/raazdar" rel="noopener">GitHub</a> does. If the two ever disagree, the code is right and this page is a bug: please <a href="mailto:{{EMAIL}}">tell us</a>. Plain-language summaries are on the <a href="/security">Security page</a>.</p>
 <h2>Contents</h2>
 <ol class="toc"><li><a href="#goals">Goals</a></li><li><a href="#ids">Identity and IDs</a></li><li><a href="#prekeys">Prekeys</a></li><li><a href="#session">Starting a conversation</a></li><li><a href="#ratchet">Double ratchet</a></li><li><a href="#sealed">Sealed sender envelope</a></li><li><a href="#transport">Delivery</a></li><li><a href="#files">Files</a></li><li><a href="#calls">Calls</a></li><li><a href="#verify">Safety numbers and call codes</a></li><li><a href="#device">On the device</a></li><li><a href="#server">The server</a></li><li><a href="#codes">Blind Plus codes</a></li><li><a href="#limits">Known limitations</a></li></ol>
 
@@ -555,11 +555,11 @@ download = f'''
     <a class="btn gold" href="/signin" data-open>Open in Safari {ic("arrow")}</a></div>
   <div class="card rv" id="android"><div class="ico">{ic("android")}</div><h3>Android</h3><p>Install the app directly. Its code is bundled inside, it blocks screenshots, and it can work over Bluetooth without internet.</p>
     <ol><li>Tap <b>Download APK</b> below.</li><li>Open the file. If asked, allow <b>Install unknown apps</b> for your browser.</li><li>Open Raazdar and create your ID.</li></ol>
-    <a class="btn gold" href="https://github.com/Ghostchat1/raazdar/releases/latest/download/Raazdar.apk" rel="noopener">Download APK {ic("save")}</a>
+    <a class="btn gold" href="https://github.com/raazdarapp/raazdar/releases/latest/download/Raazdar.apk" rel="noopener">Download APK {ic("save")}</a>
     <p class="small muted">Installed a test version before 27 Nov 2026? Uninstall it once (after saving a backup). Official releases are signed with our permanent key, so future updates install over each other.</p></div>
   <div class="card rv" id="desktop"><div class="ico">{ic("desktop")}</div><h3>Windows, Mac &amp; Linux</h3><p>The desktop app blocks screenshots of its window and only ever opens Raazdar. Or simply use it in any modern browser.</p>
     <ol><li>Open the <b>latest desktop release</b> and download the file for your computer: <b>Setup .exe</b> (Windows), <b>.dmg</b> (Mac), <b>.AppImage</b> or <b>.deb</b> (Linux).</li><li><b>Windows:</b> if SmartScreen warns, choose <i>More info → Run anyway</i>. <b>Mac:</b> the first time, right-click the app and choose <i>Open</i>.</li></ol>
-    <div class="cta-row"><a class="btn gold" href="https://github.com/Ghostchat1/raazdar/releases?q=desktop" rel="noopener">Desktop downloads {ic("save")}</a> <a class="btn ghost" href="/signin" data-open>Use in browser {ic("arrow")}</a></div>
+    <div class="cta-row"><a class="btn gold" href="https://github.com/raazdarapp/raazdar/releases?q=desktop" rel="noopener">Desktop downloads {ic("save")}</a> <a class="btn ghost" href="/signin" data-open>Use in browser {ic("arrow")}</a></div>
     <p class="small muted">The desktop apps aren't code-signed by Microsoft or Apple yet, which is why your computer warns. Check your file against the release's SHA256SUMS.txt.</p></div>
   <div class="card rv" id="tor"><div class="ico">{ic("onion")}</div><h3>Tor (hide your IP address)</h3><p>Hide your IP address from everyone, including us. Use <b>Tor Browser</b> on a computer or <b>Onion Browser</b> on iPhone, and open:</p>
     <p><code>{{{{ONION}}}}</code></p><p class="small muted">Accounts on the Tor address and the normal address are separate.</p></div>
@@ -567,9 +567,9 @@ download = f'''
 <div class="card rv" id="verify"><div class="ico">{ic("shield")}</div><h3>Verify your Android download</h3>
 <p>Every official APK is signed with the same Raazdar key. Make sure your copy is genuine before you install it:</p>
 <ol><li><b>Signing certificate (SHA-256):</b><br><code>7D:9F:64:47:32:76:9B:E5:71:C2:A0:63:15:16:8A:84:4E:CA:64:34:CA:54:77:7B:28:63:CC:51:D1:13:60:CF</code></li>
-<li>Each release lists the file's SHA-256 checksum and includes a <code>Raazdar.apk.sha256</code> file. See <a href="https://github.com/Ghostchat1/raazdar/releases/latest" rel="noopener">the latest release</a>.</li>
+<li>Each release lists the file's SHA-256 checksum and includes a <code>Raazdar.apk.sha256</code> file. See <a href="https://github.com/raazdarapp/raazdar/releases/latest" rel="noopener">the latest release</a>.</li>
 <li>On a computer: <code>sha256sum Raazdar.apk</code> and <code>apksigner verify --print-certs Raazdar.apk</code> must match the values above.</li></ol>
-<p class="small muted">The source code is public at <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">github.com/Ghostchat1/raazdar</a> under the AGPL-3.0 licence. Releases are built automatically from that code by GitHub, not on anyone's laptop.</p></div>
+<p class="small muted">The source code is public at <a href="https://github.com/raazdarapp/raazdar" rel="noopener">github.com/raazdarapp/raazdar</a> under the AGPL-3.0 licence. Releases are built automatically from that code by GitHub, not on anyone's laptop.</p></div>
 </div></section>
 '''
 write("download.html", page("/download", "Download Raazdar for iPhone, Android, Windows, Mac & Linux", "Install the Raazdar private messenger on iPhone, Android, Windows, Mac or Linux, or use it in your browser or over Tor. No app store account needed.", download, "/download", ld=[APP], crumb="Download", prio=0.9))
@@ -835,7 +835,7 @@ about = f'''
 <li><b>Works on:</b> iPhone, Android, Windows, macOS, Linux, any web browser, and Tor.</li>
 <li><b>Security:</b> end-to-end encrypted with post-quantum keys (ML-KEM-768 + P-384), sealed sender, a server that keeps messages in memory only. <a href="/security">How it works</a>.</li>
 <li><b>Price:</b> free; Plus ₹79/month; Work ₹249 per colleague/month for law firms, CA firms and offices.</li>
-<li><b>Website:</b> raazdar.app · <b>Source code:</b> <a href="https://github.com/Ghostchat1/raazdar" rel="noopener">GitHub</a> · <b>Contact:</b> privacy@raazdar.app</li>
+<li><b>Website:</b> raazdar.app · <b>Source code:</b> <a href="https://github.com/raazdarapp/raazdar" rel="noopener">GitHub</a> · <b>Contact:</b> privacy@raazdar.app</li>
 <li><b>The name:</b> “Raazdar” (राज़दार) means “keeper of secrets” in Hindi and Urdu. The app is not related to the Hindi film <i>Raazdar</i>, the Urdu novel <i>Raazdar Muhabbat</i> or songs of that name.</li>
 </ul>
 <h2>Why we built Raazdar</h2>
@@ -892,7 +892,7 @@ transparency = f'''
 <p>The full process, and how authorities should send a request, is on our <a href="/law-enforcement">law enforcement requests</a> page.</p>
 <h2>Security assessments</h2>
 <table><thead><tr><th>Date</th><th>Type</th><th>Result</th></tr></thead><tbody>
-<tr><td>November 2026</td><td>Internal security assessment (VAPT, OWASP ASVS L2 / MASVS), commissioned and approved by Mohit Sharma (CEH), Hyperviz Labs. Not an independent audit.</td><td>0 critical, 1 high, 5 medium, 6 low. All fixed except 1 low. <a href="https://github.com/Ghostchat1/raazdar/blob/main/security/INTERNAL-ASSESSMENT-2026-11.md" rel="noopener">Read the full report</a></td></tr>
+<tr><td>November 2026</td><td>Internal security assessment (VAPT, OWASP ASVS L2 / MASVS), commissioned and approved by Mohit Sharma (CEH), Hyperviz Labs. Not an independent audit.</td><td>0 critical, 1 high, 5 medium, 6 low. All fixed except 1 low. <a href="https://github.com/raazdarapp/raazdar/blob/main/security/INTERNAL-ASSESSMENT-2026-11.md" rel="noopener">Read the full report</a></td></tr>
 </tbody></table>
 <p>An independent audit by an outside firm is planned. Its report will be published here in full.</p>
 <h2>Report history</h2>
@@ -1336,7 +1336,7 @@ Key facts:
 - Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
-- Source code: https://github.com/Ghostchat1/raazdar (AGPL-3.0). Internal security assessment published November 2026; no independent audit yet.
+- Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
 - Current version: 7.9.2 (30 November 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
