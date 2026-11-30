@@ -116,7 +116,7 @@ def page(path, title, desc, body, active="", lang="en", ld=None, crumb=None, pri
       <div><a class="brand" href="/"><img src="/icon.svg" alt="" />Raazdar</a><p>Private messaging with no phone number, no email and no name. Built in India for the Digital Personal Data Protection Act, 2023.</p></div>
       <div><h5>Product</h5><a href="/features">Features</a><a href="/security">Security</a><a href="/plus">Pricing</a><a href="/download">Download</a><a href="/changelog">What's new</a></div>
       <div><h5>Use cases</h5><a href="/whatsapp-alternative">WhatsApp alternative</a><a href="/scam-check">Scam message checker</a><a href="/for-business">For law &amp; CA firms</a><a href="/hi">हिन्दी में Raazdar</a></div>
-      <div><h5>Company</h5><a href="/about">About &amp; our promises</a><a href="/transparency">Transparency report</a><a href="/press">Press kit</a><a href="/faq">FAQ</a><a href="/contact">Contact &amp; grievances</a></div>
+      <div><h5>Company</h5><a href="/about">About &amp; our promises</a><a href="/transparency">Transparency report</a><a href="/press">Press kit</a><a href="/faq">FAQ</a><a href="/contact">Contact &amp; grievances</a><a href="/report">Report a problem</a></div>
       <div><h5>Legal</h5><a href="/privacy">Privacy notice</a><a href="/hi/privacy">गोपनीयता सूचना (हिन्दी)</a><a href="/terms">Terms of use</a><a href="/law-enforcement">Law enforcement requests</a><a href="/child-safety">Child safety</a><a href="/contact#grievance">Grievance officer</a></div>
     </div>
     <div class="bottom"><span>© 2026 {{{{COMPANY}}}}. All rights reserved.</span><span>No cookies · No trackers · No ads</span></div>
@@ -131,7 +131,7 @@ APP_REF = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazd
 def write(name, content):
     with open(os.path.join(OUT, name), "w") as f: f.write(content)
 
-APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.3", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
+APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.4", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
   "description": "Private messenger with no phone number, email or name. End-to-end and post-quantum encrypted chats, calls and files, sealed sender, scam checker and panic wipe.", "url": SITE, "downloadUrl": SITE + "/download", "inLanguage": ["en-IN", "hi-IN"],
   "publisher": {"@id": SITE + "/#org"}, "isAccessibleForFree": True,
   "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 month)", "price": "79", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 year)", "price": "699", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Work (per colleague, 1 month)", "price": "249", "priceCurrency": "INR"}],
@@ -638,6 +638,7 @@ write("faq.html", page("/faq", "Raazdar FAQ: Private Messaging Without a Phone N
 DATA_ROWS = [
  ("Anonymous ID and public encryption keys", "To route messages to you and let contacts verify you", "Our server (memory only)", "While your account exists; removed when you erase your account"),
  ("Encrypted message envelopes", "To deliver messages when the recipient is offline", "Our server (memory only)", "Deleted on delivery, or after 7 days"),
+ ("Reports and requests you send us (only if you send one)", "To act on abuse, scam and child-safety reports, privacy requests and complaints, and to reply", "Our server, on disk: what you wrote, the Raazdar ID you report, and a contact only if you give one. <b>Not your own ID, and your IP address isn't stored</b>", "Until resolved, then 180 days"),
  ("Daily usage totals", "To plan server capacity: how many new IDs, messages relayed and calls per day, and the day's highest number online", "Our server, on disk. <b>Counts only: no IDs, names or IP addresses</b>", "120 days"),
  ("Sales ledger", "Our accounts and tax records: plan, amount, date and invoice number of each sale or refund", "Our server, on disk. <b>No buyer names, IDs or payment details</b> (those stay with the payment provider and on the invoice we send)", "As required by tax law (usually 8 years)"),
  ("Linked-device list (only if you link a device)", "To deliver a separate encrypted copy to each of your devices", "Our server (memory only): random 6-letter device names and their public keys, signed by your ID. <b>No device names you type, models or locations</b>", "Until you remove the device or erase your account"),
@@ -760,12 +761,13 @@ contact = f'''
 <div class="grid g3">
   <div class="card rv"><div class="ico">{ic("mail")}</div><h3>Privacy &amp; data requests</h3><p>Access, correction, erasure or nomination under the DPDP Act. Include your anonymous ID.</p></div>
   <div class="card rv"><div class="ico">{ic("shield")}</div><h3>Security reports</h3><p>Found a vulnerability? Tell us privately and we'll work with you to fix it.</p></div>
-  <div class="card rv"><div class="ico">{ic("siren")}</div><h3>Report abuse</h3><p>Send the sender's ID and screenshots. We act under the IT Act, 2000 and IT Rules, 2021.</p></div>
+  <div class="card rv"><div class="ico">{ic("siren")}</div><h3>Report abuse</h3><p>Use the <a href="/report">report form</a> (no email needed: you get a ticket to track it), or the <b>Report</b> button in any chat. We act under the IT Act, 2000 and IT Rules, 2021.</p></div>
 </div>
 <div class="grid g2 mt-g">
   <div class="card rv"><div class="ico">{ic("users")}</div><h3>Raazdar Work &amp; self-hosting</h3><p>For law firms, CA firms, clinics and offices: a free pilot, pricing for your team size, GST invoices. See <a href="/for-business">Raazdar Work</a>.</p></div>
   <div class="card rv"><div class="ico">{ic("key")}</div><h3>Plus codes &amp; refunds</h3><p>Want a refund for an unused code within 7 days? Send the payment reference and the code. (We never see Plus codes, so we can't re-send a lost one.)</p></div>
 </div>
+<p class="center"><a class="btn gold" href="/report">Report a problem or make a request {ic("arrow")}</a></p>
 <h2 class="center" id="grievance">Grievance Officer &amp; Data Protection contact</h2>
 <div class="kv rv">
   <b>Name</b><span>{{{{GRIEVANCE_NAME}}}}</span>
@@ -779,6 +781,37 @@ contact = f'''
 <p class="center small muted">Writing to us by email means we will see your email address. If you prefer to stay anonymous, use a new email address created just for this.</p>
 </div></div>
 '''
+reportp = f'''
+<section class="phead"><div class="wrap"><span class="eyebrow">Report &amp; requests</span><h1>Report a problem.<br><span class="gold-text">We answer every one.</span></h1><p>Abuse, scams, child safety, privacy requests, security bugs or payments. No account or email needed: you get a ticket number to follow up.</p></div></section>
+<section class="s"><div class="wrap prose">
+<div class="card rv" id="rform">
+<form id="report-form" autocomplete="off">
+  <label class="fl"><span>What is it about?</span><select name="cat" id="r-cat">
+    <option value="abuse">Abuse or harassment</option><option value="child">Child safety (urgent)</option><option value="scam">Scam or fraud</option>
+    <option value="privacy">Privacy or data request (access, correction, erasure under the DPDP Act)</option><option value="security">Security vulnerability</option>
+    <option value="payment">Payment or refund</option><option value="other">Something else</option></select></label>
+  <p class="small warn-box hidden" id="r-child">Never attach or paste the images, even to report them: sharing them is a crime. Describe what happened and give the ID. Please also report it to the police at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a> or call 1930.</p>
+  <label class="fl"><span>Raazdar ID involved (if any)</span><input name="about" id="r-about" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" autocomplete="off" spellcheck="false"></label>
+  <label class="fl"><span>What happened?</span><textarea name="text" id="r-text" rows="6" maxlength="6000" placeholder="Tell us what happened, when, and what you'd like us to do. For a payment, include the payment ID (pay_…)."></textarea></label>
+  <label class="fl"><span>How can we reply? (optional)</span><input name="contact" id="r-contact" maxlength="120" placeholder="Email or phone, or leave empty and check with your ticket" autocomplete="off"></label>
+  <input class="hp" name="website" id="r-web" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <button class="btn gold" type="submit">Send report {ic("arrow")}</button>
+  <p class="small muted">We can't read anyone's messages, so we only see what you write here. Your IP address isn't stored.</p>
+  <p class="err" id="r-err"></p>
+</form>
+<div id="r-done" class="hidden"><h3>Received ✓</h3><p>Your ticket number is <b id="r-ticket"></b>. Your private key to check it is:</p><p class="paykey" id="r-key"></p><p class="small">Save both (screenshot). We acknowledge within 24 hours and resolve within 15 days, as India's IT Rules require.</p></div>
+</div>
+<h2 id="status">Check a report</h2>
+<form id="status-form" class="row-form" autocomplete="off">
+  <input id="s-ticket" placeholder="Ticket, e.g. RZ-1A2B3C" autocomplete="off"><input id="s-key" placeholder="Private key" autocomplete="off"><button class="btn ghost" type="submit">Check</button>
+</form>
+<div id="s-out"></div>
+<h2>Other ways to reach us</h2>
+<p>Email our Grievance Officer, {{{{GRIEVANCE_NAME}}}}, at <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>. Police and government requests: see <a href="/law-enforcement">law enforcement requests</a>. Child safety: see our <a href="/child-safety">child safety policy</a>.</p>
+</div></section>
+'''
+write("report.html", page("/report", "Report a Problem or Make a Request | Raazdar", "Report abuse, scams, child safety concerns, security bugs or payment problems, or make a privacy request under the DPDP Act. No account needed; track it with a ticket.", reportp, crumb="Report a problem", prio=0.5))
+
 write("contact.html", page("/contact", "Contact Raazdar: Support, Sales & Grievance Officer", "Contact Raazdar: privacy requests, security reports, abuse reports and our Grievance Officer under the DPDP Act and IT Rules.", contact, crumb="Contact", prio=0.5))
 
 # ------------------------------------------------------------------ SIGN IN (DPDP consent)
@@ -981,7 +1014,7 @@ childs = """
 <ol>
 <li><b>Don't forward it or save it,</b> even to report it. Sharing it is a crime.</li>
 <li><b>Report it to the police:</b> use the "Report Women/Child Related Crime" section at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a>, which lets you report sexual content involving children without giving your name, or call <b>1930</b>. If a child is in danger now, call <b>112</b>. For a child needing help, call <b>1098</b> (Childline).</li>
-<li><b>Report the ID to us:</b> in the chat, open the menu → <b>Report</b>. Describe what happened. Do not attach the images.</li>
+<li><b>Report the ID to us:</b> in the chat, open the menu → <b>Report</b>, or use our <a href="/report?c=child">report form</a>. Describe what happened. Do not attach the images.</li>
 </ol>
 
 <h2>What we do with a report</h2>
@@ -1006,6 +1039,7 @@ write("child-safety.html", page("/child-safety", "Child Safety Policy | Raazdar"
 
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
+ ("7.9.4", "30 Nov 2026", ["Report a problem: a new form at raazdar.app/report for abuse, scams, child safety, privacy requests, security bugs and payments. No account or email needed; you get a ticket and can check our reply", "The Report button in chats now sends your report directly, with a ticket number"]),
  ("7.9.3", "30 Nov 2026", ["Sign out: You → Sign out of this device removes your account from that device only; your ID keeps working and you sign back in with your backup", "Lock (sign out for now) is also on the You tab"]),
  ("7.9.2", "30 Nov 2026", ["iPhone: a reminder to add Raazdar to your Home Screen, because Safari can erase a website's data if it isn't opened for a while", "The top bar is now solid, so text no longer shows through behind the lock button", "Clearer wording in backup, panic, stealth and move screens"]),
  ("7.9.1", "30 Nov 2026", ["Calls with Hide my IP on: one tap turns Tor off for that call only, and it switches back on by itself when the call ends"]),
@@ -1136,6 +1170,7 @@ rows_hi = [
  ("हटाई गई ID (केवल नियम तोड़ने पर)", "गंभीर दुरुपयोग, जैसे बाल-सुरक्षा उल्लंघन, के लिए हटाई गई ID को दोबारा साइन अप करने से रोकने के लिए", "हमारा सर्वर, डिस्क पर", "जब तक हम हटाना समाप्त करने का निर्णय न लें"),
  ("आपके भेजे ईमेल", "जवाब देने या शिकायत सुलझाने के लिए", "हमारा ईमेल प्रदाता", "समाधान के 12 महीने बाद तक"),
  ("जुड़े हुए डिवाइस की सूची (केवल डिवाइस जोड़ने पर)", "आपके हर डिवाइस तक अलग एन्क्रिप्टेड कॉपी पहुँचाने के लिए", "हमारा सर्वर (केवल मेमोरी में): बेतरतीब 6-अक्षर के डिवाइस नाम और उनकी सार्वजनिक कुंजियाँ। <b>आपके लिखे नाम, मॉडल या लोकेशन नहीं</b>", "डिवाइस हटाने या अकाउंट मिटाने तक"),
+ ("आपकी भेजी गई रिपोर्ट और अनुरोध (केवल भेजने पर)", "दुर्व्यवहार, धोखाधड़ी और बाल सुरक्षा की रिपोर्ट, गोपनीयता अनुरोध और शिकायतों पर कार्रवाई और जवाब के लिए", "हमारा सर्वर (डिस्क पर): आपने जो लिखा, जिस ID की रिपोर्ट की, और संपर्क केवल अगर आप दें। <b>आपकी अपनी ID और IP पता नहीं</b>", "निपटारे तक, फिर 180 दिन"),
 ]
 privacy_hi = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">गोपनीयता सूचना</span><h1>गोपनीयता सूचना</h1><p>डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 और DPDP नियम, 2025 के अंतर्गत जारी।</p></div></section>
@@ -1361,7 +1396,7 @@ Key facts:
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.3 (30 November 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.4 (30 November 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home]({SITE}/): what Raazdar is

@@ -36,6 +36,7 @@
     <div class="brand"><img src="/icon.svg" alt=""><div><b>Raazdar</b><span>Owner panel</span></div></div>
     <nav id="nav">
       <a data-v="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Overview</a>
+      <a data-v="reports"><svg viewBox="0 0 24 24"><path d="M4 21V4h11l-1 4h6v9h-9l1-4H4"/></svg>Reports<em id="rbadge" class="badge hidden"></em></a>
       <a data-v="money"><svg viewBox="0 0 24 24"><path d="M6 4h12M6 9h12M6 4c5 0 7 2.5 7 5s-2 5-7 5h-.5L14 21"/></svg>Money</a>
       <a data-v="analytics"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analytics</a>
       <a data-v="codes"><svg viewBox="0 0 24 24"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>Codes &amp; plans</a>
@@ -58,6 +59,16 @@
       <div class="kpis" id="kpis"></div>
       <div class="cards4" id="minis"></div>
       <div class="card"><div class="card-h"><h3>Plans in use</h3><span class="muted tiny">Codes are anonymous: this shows plans, never people</span></div><div id="plans"></div></div>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="view hidden" data-view="reports">
+      <div class="cards4" id="rminis"></div>
+      <div class="card">
+        <div class="card-h"><h3>Inbox</h3><div class="seg" id="rfilter"><button data-f="open" class="on">Open</button><button data-f="child">Child safety</button><button data-f="done">Resolved</button><button data-f="all">All</button></div></div>
+        <p class="tiny muted">Acknowledge within 24 hours and resolve within 15 days (IT Rules, 2021). Each reporter got an automatic acknowledgement with their ticket. Resolved reports are deleted after 180 days.</p>
+        <div id="rlist" class="rlist"></div>
+      </div>
     </section>
 
     <!-- MONEY -->
@@ -217,6 +228,17 @@
           <button class="btn gold" id="rotate">Change admin key</button>
           <div id="newkey" class="hidden"><div class="codebox" id="newkeyval"></div><p class="tiny warn-t">Save it in your password manager now. It won't be shown again.</p><button class="btn ghost sm" id="copykey">Copy key</button></div>
           <p class="tiny muted">You're signed out automatically after 30 minutes without activity.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Phone alerts</h3><span id="alpill" class="pill"></span></div>
+        <p class="muted">Get a notification on your phone for new reports (child-safety ones as urgent), a locked owner panel, every sign-in, low memory or disk, and a summary every morning at 9. Uses the free <b>ntfy</b> app; alerts carry counts and categories only, never user content or IDs.</p>
+        <div id="al-off"><button class="btn gold" id="alon">Turn on phone alerts</button></div>
+        <div id="al-on" class="hidden">
+          <ol class="steps"><li>Install <b>ntfy</b> from the Play Store or App Store.</li><li>Tap <b>+</b>, then paste or scan this private address. Keep it secret: anyone with it can read your alerts.</li></ol>
+          <div class="qrwrap"><div id="alqr" class="qrbox"></div><code id="alurl"></code></div>
+          <div class="row"><button class="btn ghost" id="altest">Send a test alert</button><button class="btn ghost" id="alcopy">Copy address</button><button class="btn danger" id="aloff">Turn off</button></div>
+          <div class="row" id="almute"></div>
         </div>
       </div>
       <div class="grid2">

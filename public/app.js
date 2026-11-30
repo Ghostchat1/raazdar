@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.3"; // keep in step with the "can't start here" message and sw.js
+const APP_VER = "Raazdar 7.9.4"; // keep in step with the "can't start here" message and sw.js
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2484,17 +2484,27 @@ function toggleBlock(id) {
 }
 function reportDialog(id) {
   const theirs = (S.msgs[id] || []).filter((m) => !m.me && !m.sys && m.text).slice(-5);
-  modal("Report " + esc(memberName(id)), `<p class="small">We can't read anyone's messages, so a report only contains what <b>you</b> choose to send us. It goes by email to our Grievance Officer.</p>
-    <textarea id="rp-why" rows="3" placeholder="What happened? (optional)"></textarea>
+  modal("Report " + esc(memberName(id)), `<p class="small">We can't read anyone's messages, so a report only contains what <b>you</b> choose to send us. It goes straight to our Grievance Officer, without your Raazdar ID.</p>
+    <select id="rp-cat" class="mt"><option value="abuse">Abuse or harassment</option><option value="scam">Scam or fraud</option><option value="child">Child safety (urgent)</option><option value="other">Something else</option></select>
+    <textarea id="rp-why" rows="3" placeholder="What happened?"></textarea>
+    <p class="small warn hidden" id="rp-childw">Never forward or save the images, even to report them. Describe what happened. Please also report it at cybercrime.gov.in or call 1930.</p>
     ${theirs.length ? `<label class="opt"><input type="checkbox" id="rp-inc" /> Include their last ${theirs.length} message${theirs.length > 1 ? "s" : ""} as evidence</label>` : ""}
     <label class="opt"><input type="checkbox" id="rp-block" checked /> Also block this ID</label>`,
-    [["Send report by email", () => {
-      const lines = [`Reported Raazdar ID: ${id}`, `Reason: ${$("#rp-why").value.trim() || "(not given)"}`];
-      if ($("#rp-inc") && $("#rp-inc").checked) lines.push("", "Their messages (forwarded by me):", ...theirs.map((m) => `[${new Date(m.ts).toISOString()}] ${m.text}`));
+    [["Send report", async () => {
+      const lines = [`Reason: ${$("#rp-why").value.trim() || "(not given)"}`];
+      if ($("#rp-inc") && $("#rp-inc").checked) lines.push("", "Their messages (forwarded by the reporter):", ...theirs.map((m) => `[${new Date(m.ts).toISOString()}] ${m.text}`));
       if ($("#rp-block").checked) { S.blocked = S.blocked || {}; S.blocked[id] = Date.now(); persist(); renderList(); }
-      const a = document.createElement("a"); a.href = "mailto:privacy@raazdar.app?subject=" + encodeURIComponent("Abuse report: " + id) + "&body=" + encodeURIComponent(lines.join("\n").slice(0, 1800));
-      a.click(); toast("Opening your email app…");
+      try {
+        const r = await fetch(BASE() + "/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cat: $("#rp-cat").value, about: id, text: lines.join("\n").slice(0, 6000), src: "app" }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.ticket) throw new Error(j.error || "Couldn't send");
+        modal("Report sent ✓", `<p>Ticket <b>${esc(j.ticket)}</b>. We acknowledge within 24 hours and resolve within 15 days.</p><p class="small">To check progress, open raazdar.app/report and enter the ticket with this private key:</p><textarea class="keybox" rows="2" readonly>${esc(j.token)}</textarea>`, [["Copy ticket and key", () => { copy(j.ticket + " " + j.token, "Copied"); return true; }, "primary"], ["Done", () => {}]]);
+        return true;
+      } catch (e) { // offline or server busy: fall back to email
+        const a = document.createElement("a"); a.href = "mailto:privacy@raazdar.app?subject=" + encodeURIComponent("Abuse report: " + id) + "&body=" + encodeURIComponent([`Reported Raazdar ID: ${id}`, ...lines].join("\n").slice(0, 1800));
+        a.click(); toast("Couldn't reach the server. Opening your email app…");
+      }
     }, "primary"], ["Cancel", () => {}]]);
+  $("#rp-cat").onchange = () => $("#rp-childw").classList.toggle("hidden", $("#rp-cat").value !== "child");
 }
 function timerDialog() {
   const c = conv(current);
@@ -3720,7 +3730,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.9.3 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.9.4 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions

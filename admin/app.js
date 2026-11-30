@@ -58,13 +58,15 @@ $("#login-form").onsubmit = signIn;
 $("#out").onclick = signOut;
 
 // ---------- navigation ----------
-const VIEWS = { overview: ["Overview", "Live server health. Refreshes every 15 seconds."], money: ["Money", "Revenue, refunds, invoices and the ledger for your accountant."], analytics: ["Analytics", "Daily totals for the last 30 days. Counts only, never people."], codes: ["Codes & plans", "Make, check and cancel voucher codes."], safety: ["Safety & notices", "Lawful requests, abuse removals and the in-app notice."], activity: ["Activity & logs", "Audit trail and CERT-In security logs."], settings: ["Security & server", "Two-step sign-in, admin key and backups."] };
+const VIEWS = { overview: ["Overview", "Live server health. Refreshes every 15 seconds."], money: ["Money", "Revenue, refunds, invoices and the ledger for your accountant."], reports: ["Reports", "Abuse reports, privacy requests and complaints, with their legal deadlines."], analytics: ["Analytics", "Daily totals for the last 30 days. Counts only, never people."], codes: ["Codes & plans", "Make, check and cancel voucher codes."], safety: ["Safety & notices", "Lawful requests, abuse removals and the in-app notice."], activity: ["Activity & logs", "Audit trail and CERT-In security logs."], settings: ["Security & server", "Two-step sign-in, admin key and backups."] };
 function show(v) {
   $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
   $$(".view").forEach((s) => s.classList.toggle("hidden", s.dataset.view !== v));
   $("#vtitle").textContent = VIEWS[v][0]; $("#vsub").textContent = VIEWS[v][1];
   if (v === "activity") loadActivity();
+  if (v === "settings") loadAlerts();
   if (v === "money") loadMoney();
+  if (v === "reports") loadReports();
   if (v === "analytics") loadAnalytics();
   history.replaceState(null, "", "#" + v);
 }
@@ -100,6 +102,12 @@ async function refresh() {
     if (!s.calls) warn.push("Calls relay is off: voice and video calls won't connect");
     if (!s.twoStep) warn.push("Two-step sign-in is off for this panel (Security & server)");
     if (s.sockets > s.caps.sockets * 0.8) warn.push("Connections near the limit");
+    const rp = s.reports || {};
+    if (rp.child) warn.unshift(rp.child + " open child-safety report" + (rp.child > 1 ? "s" : "") + ": act now (Reports)");
+    if (rp.overdue) warn.push(rp.overdue + " report" + (rp.overdue > 1 ? "s" : "") + " past the 15-day deadline");
+    if (rp.fresh && !rp.child) warn.push(rp.fresh + " new report" + (rp.fresh > 1 ? "s" : "") + " waiting (Reports)");
+    if (!s.alerts) warn.push("Phone alerts are off (Security & server)");
+    $("#rbadge").textContent = rp.open || ""; $("#rbadge").classList.toggle("hidden", !rp.open); $("#rbadge").classList.toggle("gold", !rp.child && !rp.overdue);
     $("#health").className = "banner" + (warn.length ? " warn" : "");
     $("#health").innerHTML = warn.length ? `<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg><div>${warn.length} thing${warn.length > 1 ? "s" : ""} to look at<small>${warn.map(esc).join(" · ")}</small></div>`
       : `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><div>All systems normal<small>${esc(s.version)} · up ${dur(s.uptime)} · ${s.online} online</small></div>`;
@@ -186,6 +194,61 @@ $("#seclogs").onclick = async () => {
   try { download(await api("seclogs"), "raazdar-security-logs-" + new Date().toISOString().slice(0, 10) + ".txt"); $("#seclogmsg").textContent = "Downloaded. Keep it with last month's copies."; loadActivity(); }
   catch (e) { $("#seclogmsg").textContent = ""; handle(e); }
 };
+
+// ---------- reports ----------
+let REPS = [], RF = "open";
+const DAY = 864e5, ST = { new: "New", ack: "Acknowledged", resolved: "Resolved", closed: "Closed" };
+$$("#rfilter button").forEach((b) => (b.onclick = () => { RF = b.dataset.f; $$("#rfilter button").forEach((x) => x.classList.toggle("on", x === b)); drawReports(); }));
+async function loadReports() { try { REPS = (await api("reports")).reports || []; drawReports(); } catch (e) { handle(e); } }
+function drawReports() {
+  const open = REPS.filter((r) => !["resolved", "closed"].includes(r.status)), now = Date.now();
+  const urgent = open.some((r) => r.cat === "child" || now - r.t > 15 * DAY);
+  $("#rbadge").textContent = open.length || ""; $("#rbadge").classList.toggle("hidden", !open.length); $("#rbadge").classList.toggle("gold", !urgent);
+  $("#rminis").innerHTML = mini("Open", open.length, open.length ? "" : "ok") + mini("New, not acknowledged", REPS.filter((r) => r.status === "new").length, REPS.some((r) => r.status === "new") ? "bad" : "")
+    + mini("Child safety open", open.filter((r) => r.cat === "child").length, open.some((r) => r.cat === "child") ? "bad" : "") + mini("Past 15-day deadline", open.filter((r) => now - r.t > 15 * DAY).length, open.some((r) => now - r.t > 15 * DAY) ? "bad" : "");
+  const list = REPS.filter((r) => RF === "all" ? true : RF === "done" ? ["resolved", "closed"].includes(r.status) : RF === "child" ? r.cat === "child" : !["resolved", "closed"].includes(r.status));
+  $("#rlist").innerHTML = list.length ? list.map((r) => {
+    const left = 15 - Math.floor((now - r.t) / DAY), done = ["resolved", "closed"].includes(r.status);
+    const due = done ? `<span class="due">Done ${r.doneAt ? new Date(r.doneAt).toLocaleDateString("en-IN") : ""}</span>` : `<span class="due ${left < 0 ? "late" : left <= 3 ? "soon" : ""}">${left < 0 ? Math.abs(left) + " days overdue" : left + " days left"}</span>`;
+    return `<div class="rep${r.cat === "child" ? " child" : ""}" data-t="${esc(r.ticket)}"><div class="rep-h"><b>${esc(r.ticket)}</b><span class="st ${r.status}">${ST[r.status]}</span><span>${esc(r.catName)}</span><span class="muted tiny">${new Date(r.t).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · ${r.src === "app" ? "from the app" : "website"}</span>${due}</div>
+      <div class="rep-body">
+        ${r.about ? `<p class="tiny muted">About ID <code>${esc(r.about)}</code> <button class="btn ghost sm" data-lk="${esc(r.about)}">Look up / remove</button></p>` : ""}
+        <div class="rep-text">${esc(r.text)}</div>
+        <p class="tiny muted">Reply to: ${r.contact ? esc(r.contact) : "no contact given (they can read your reply below with their ticket)"}</p>
+        ${r.notes.length ? `<div class="notes">${r.notes.map((n) => `<div>${new Date(n.t).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · ${esc(n.n)}</div>`).join("")}</div>` : ""}
+        <label class="field"><span>Reply the reporter can see with their ticket</span><textarea rows="2" data-reply>${esc(r.reply)}</textarea></label>
+        <label class="field"><span>Private note (only you see it)</span><input data-note autocomplete="off" placeholder="e.g. ID removed, FIR filed at Cyber Cell"></label>
+        <div class="row"><div class="seg sm" data-st>${Object.entries(ST).map(([k, v]) => `<button data-s="${k}" class="${k === r.status ? "on" : ""}">${v}</button>`).join("")}</div><button class="btn gold sm" data-save>Save</button><button class="btn danger sm" data-del>Delete</button></div>
+      </div></div>`;
+  }).join("") : `<p class="muted">Nothing here. ${RF === "open" ? "All caught up ✓" : ""}</p>`;
+  $$("#rlist .rep").forEach((el) => {
+    const t = el.dataset.t; let st = REPS.find((r) => r.ticket === t).status;
+    el.querySelector(".rep-h").onclick = () => el.classList.toggle("open");
+    el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { st = b.dataset.s; el.querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("on", x === b)); }));
+    el.querySelector("[data-save]").onclick = async () => {
+      try { await api("report_update", { ticket: t, status: st, reply: el.querySelector("[data-reply]").value, note: el.querySelector("[data-note]").value }); toast("Saved " + t, "ok"); await loadReports(); refresh(); const n = $(`.rep[data-t="${t}"]`); if (n) n.classList.add("open"); } catch (e) { handle(e); }
+    };
+    el.querySelector("[data-del]").onclick = async () => { if (!(await confirmBox("Delete " + t + "?", "Only delete spam. Keep real reports until resolved (they're removed automatically 180 days after).", "Delete"))) return; try { await api("report_delete", { ticket: t }); loadReports(); refresh(); } catch (e) { handle(e); } };
+    const lk = el.querySelector("[data-lk]"); if (lk) lk.onclick = () => { show("safety"); $("#banid").value = lk.dataset.lk; $("#lookup").onclick(); };
+  });
+}
+
+// ---------- phone alerts ----------
+const MUTES = [["key", "Sign-ins"], ["bar_chart", "Daily summary"], ["inbox_tray", "Ordinary reports"]];
+function drawAlerts(a) {
+  $("#alpill").className = "pill " + (a.on ? "ok" : "warn"); $("#alpill").textContent = a.on ? "On" : "Off";
+  $("#al-on").classList.toggle("hidden", !a.on); $("#al-off").classList.toggle("hidden", a.on);
+  if (a.on) {
+    $("#alurl").textContent = a.url; $("#alqr").innerHTML = self.QR ? self.QR(a.url, "#111") : "";
+    $("#almute").innerHTML = MUTES.map(([t, l]) => `<label class="check"><input type="checkbox" data-mute="${t}" ${a.mute && a.mute[t] ? "" : "checked"}> ${l}</label>`).join("") + `<span class="tiny muted">Urgent alerts (child safety, locked panel, low memory or disk) are always sent.</span>`;
+    $$("[data-mute]").forEach((c) => (c.onchange = () => api("alerts", { action: "mute", tag: c.dataset.mute, on: !c.checked }).catch(handle)));
+  }
+}
+async function loadAlerts(action) { try { drawAlerts(await api("alerts", action ? { action } : {})); } catch (e) { handle(e); } }
+$("#alon").onclick = () => loadAlerts("create");
+$("#altest").onclick = async () => { await loadAlerts("test"); toast("Test alert sent. It should arrive in a few seconds", "ok"); };
+$("#alcopy").onclick = () => navigator.clipboard.writeText($("#alurl").textContent).then(() => toast("Copied", "ok"));
+$("#aloff").onclick = async () => { if (await confirmBox("Turn off phone alerts?", "The private address stops working. Turning alerts on again makes a new one.", "Turn off")) loadAlerts("remove"); };
 
 // ---------- settings ----------
 function settings(s) {

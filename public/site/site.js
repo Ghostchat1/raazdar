@@ -93,3 +93,28 @@ document.addEventListener("DOMContentLoaded", function () {
     location.reload();
   };
 });
+
+// Report a problem: send the form to our own server (no third parties) and show the ticket
+document.addEventListener("DOMContentLoaded", function () {
+  var f = document.getElementById("report-form"); if (!f) return;
+  var cat = document.getElementById("r-cat"), q = new URLSearchParams(location.search);
+  if (q.get("c") && cat.querySelector('option[value="' + q.get("c").replace(/[^a-z]/g, "") + '"]')) cat.value = q.get("c");
+  var sync = function () { document.getElementById("r-child").classList.toggle("hidden", cat.value !== "child"); }; cat.onchange = sync; sync();
+  var post = function (u, b) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Something went wrong"); return j; }); }); };
+  f.onsubmit = function (e) {
+    e.preventDefault(); var err = document.getElementById("r-err"); err.textContent = "";
+    var btn = f.querySelector("button"); btn.disabled = true;
+    post("/api/report", { cat: cat.value, about: document.getElementById("r-about").value, text: document.getElementById("r-text").value, contact: document.getElementById("r-contact").value, website: document.getElementById("r-web").value, src: "web" })
+      .then(function (j) { f.classList.add("hidden"); document.getElementById("r-ticket").textContent = j.ticket; document.getElementById("r-key").textContent = j.token; document.getElementById("r-done").classList.remove("hidden"); })
+      .catch(function (x) { err.textContent = x.message; }).then(function () { btn.disabled = false; });
+  };
+  document.getElementById("status-form").onsubmit = function (e) {
+    e.preventDefault(); var out = document.getElementById("s-out");
+    var names = { new: "Received, waiting for review", ack: "Acknowledged, we're working on it", resolved: "Resolved", closed: "Closed" };
+    post("/api/report/status", { ticket: document.getElementById("s-ticket").value, token: document.getElementById("s-key").value })
+      .then(function (j) { out.innerHTML = ""; var d = document.createElement("div"); d.className = "stbox"; var b = document.createElement("b"); b.textContent = names[j.status] || j.status; d.appendChild(b);
+        var p = document.createElement("p"); p.className = "small muted"; p.textContent = "Sent " + new Date(j.at).toLocaleString("en-IN"); d.appendChild(p);
+        if (j.reply) { var r = document.createElement("p"); r.textContent = "Our reply: " + j.reply; d.appendChild(r); } out.appendChild(d); })
+      .catch(function (x) { out.innerHTML = ""; var d = document.createElement("p"); d.className = "err"; d.textContent = x.message; out.appendChild(d); });
+  };
+});

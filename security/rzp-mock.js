@@ -2,6 +2,11 @@
 const https = require("https"), { EventEmitter } = require("events"), { PassThrough } = require("stream");
 const real = https.request, links = new Map();
 https.request = function (opts, cb) {
+  if (opts && opts.host === "ntfy.sh") { // TEST ONLY: capture phone alerts instead of sending them
+    const req = new EventEmitter(); let body = ""; req.destroy = () => {};
+    req.end = (d) => { if (d) body += d; require("fs").appendFileSync("/tmp/ntfy.log", JSON.stringify({ topic: opts.path, title: opts.headers.Title, prio: opts.headers.Priority, body }) + "\n"); };
+    return req;
+  }
   if (!opts || opts.host !== "api.razorpay.com") return real.apply(this, arguments);
   const req = new EventEmitter(); let body = "";
   req.write = (d) => { body += d; }; req.destroy = () => {};

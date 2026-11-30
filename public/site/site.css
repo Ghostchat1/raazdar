@@ -313,3 +313,16 @@ html[lang="hi"] .hero h1, html[lang="hi"] .s-head h2, html[lang="hi"] .final h2,
   .tm td:nth-child(3) { color: #c3beb4; font-size: 14.5px; }
 }
 .tm td.yes { color: #7fd3a0 !important; } .tm td.part { color: #e5c27a !important; } .tm td.no { color: #e48b8b !important; }
+
+/* report form */
+#rform { padding: 26px; }
+.fl { display: block; margin: 0 0 16px; } .fl > span { display: block; font-size: 13px; color: #a39d92; margin-bottom: 7px; font-weight: 600; }
+.fl input, .fl select, .fl textarea, .row-form input { width: 100%; background: #0e0e10; color: #f3efe7; border: 1px solid #33333a; border-radius: 12px; padding: 12px 14px; font: inherit; outline: none; }
+.fl input:focus, .fl select:focus, .fl textarea:focus, .row-form input:focus { border-color: #a7843c; box-shadow: 0 0 0 3px rgba(226,194,122,.12); }
+.fl textarea { resize: vertical; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.warn-box { background: rgba(255,107,107,.08); border: 1px solid rgba(255,107,107,.3); border-radius: 12px; padding: 12px 14px; color: #ffb3b3; }
+.paykey { font: 600 16px ui-monospace, Menlo, monospace; background: #0e0e10; border: 1px dashed #a7843c; color: #e2c27a; border-radius: 12px; padding: 12px 14px; word-break: break-all; user-select: all; }
+.row-form { display: flex; gap: 10px; flex-wrap: wrap; } .row-form input { flex: 1; min-width: 180px; }
+.err { color: #ff8a8a; min-height: 1.2em; } .hidden { display: none !important; }
+.stbox { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: #131315; border: 1px solid #2a2a2f; }

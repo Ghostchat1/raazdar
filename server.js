@@ -233,7 +233,7 @@ let plans = null, licKey = null;
 function savePlans() {
   const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], banned: plans.banned || [], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "",
     // fix: online orders (7 days) and paid counts were kept in memory only and lost on every restart
-    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {} };
+    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {} };
   try { fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify(out), { mode: 0o600 }); fs.renameSync(STATE_FILE + ".tmp", STATE_FILE); } catch {}
 }
 async function loadPlans() {
@@ -270,6 +270,16 @@ function totpOk(secret, code) {
 const totpSecret = () => { try { return fs.readFileSync(TOTP_FILE, "utf8").trim() || null; } catch { return null; } };
 const adminHistory = []; // every 5 minutes for 24 h: counts only, nothing about any user
 const sampleHistory = () => {
+  try {
+    if (memTight()) alert("Raazdar: memory is low", "The server is refusing new sign-ups and big files until memory frees up. Consider a bigger server.", { prio: 4, tag: "warning", key: "mem", every: 6 * 3600e3 });
+    const dk = diskInfo(); if (dk && dk.freeGB < 2) alert("Raazdar: disk almost full", dk.freeGB + " GB free. Clear old files or add disk space.", { prio: 4, tag: "warning", key: "disk", every: 12 * 3600e3 });
+    const ist = new Date(Date.now() + 5.5 * 3600e3);
+    if (plans && ist.getUTCHours() === 9 && ist.getUTCMinutes() < 5) { // daily summary at 9 AM India time
+      const y = istDay(Date.now() - 864e5), d = (plans.daily || {})[y] || {}, rev = (plans.ledger || []).filter((e) => istDay(e.t) === y).reduce((a, e) => a + e.amt, 0);
+      const open = Object.values(plans.reports || {}).filter((x) => !["resolved", "closed"].includes(x.status)), od = open.filter((x) => Date.now() - x.t > 13 * 864e5).length;
+      alert("Raazdar yesterday", `${d.ids || 0} new IDs · peak ${d.peak || 0} online · ${d.calls || 0} calls · revenue ₹${rev.toLocaleString("en-IN")}\n${open.length} open report${open.length === 1 ? "" : "s"}${od ? ` · ${od} due within 2 days or overdue` : ""}`, { prio: od ? 4 : 2, tag: "bar_chart", key: "daily", every: 20 * 3600e3 });
+    }
+  } catch {}
   if (plans) { const d = dayRec(); if (online.size > d.peak) { d.peak = online.size; dailyDirty = true; } if (dailyDirty) { dailyDirty = false; savePlans(); } }
   adminHistory.push({ t: Date.now(), users: Object.keys(db.users).length, online: online.size, queueMB: +(queueBytes / 1048576).toFixed(2), ramMB: Math.round(process.memoryUsage().rss / 1048576), load: +os.loadavg()[0].toFixed(2) });
   if (adminHistory.length > 288) adminHistory.shift();
@@ -374,6 +384,27 @@ function dayRec() {
 }
 let dailyDirty = false;
 
+// ---- owner alerts to the owner's phone (ntfy app): server events only, never user content ----
+const ALERT_FILE = path.join(STATE_DIR, "alerts.json"), alertLast = new Map();
+const alertCfg = () => { try { const j = JSON.parse(fs.readFileSync(ALERT_FILE, "utf8")); return j && /^[A-Za-z0-9_-]{20,64}$/.test(j.topic) ? j : null; } catch { return null; } };
+function alert(title, msg, { prio = 3, tag = "bell", key = "", every = 0 } = {}) {
+  const c = alertCfg(); if (!c) return false;
+  if (key && every) { const l = alertLast.get(key) || 0; if (Date.now() - l < every) return false; alertLast.set(key, Date.now()); }
+  if (c.mute && c.mute[tag]) return false;
+  try {
+    const body = String(msg).slice(0, 1000), req = https.request({ host: "ntfy.sh", path: "/" + c.topic, method: "POST", timeout: 10000,
+      headers: { Title: String(title).replace(/[^\x20-\x7e]/g, "").slice(0, 120), Priority: String(prio), Tags: tag, "Content-Length": Buffer.byteLength(body) } });
+    req.on("error", () => {}); req.on("timeout", () => req.destroy()); req.end(body);
+  } catch {}
+  return true;
+}
+
+// ---- reports & grievances inbox (IT Rules 2021: acknowledge in 24 h, resolve in 15 days) ----
+const REPORT_CATS = { abuse: "Abuse or harassment", child: "Child safety", scam: "Scam or fraud", privacy: "Privacy or data request (DPDP)", security: "Security vulnerability", payment: "Payment or refund", other: "Something else" };
+const reportRate = new Map(); // RAM only, cleared hourly: limits spam, never logged
+setInterval(() => reportRate.clear(), 3600e3).unref();
+function reportsPrune() { const r = plans.reports || {}, cut = Date.now() - 180 * 864e5; for (const [k, v] of Object.entries(r)) if (["resolved", "closed"].includes(v.status) && (v.doneAt || v.t) < cut) delete r[k]; }
+
 
 // ---------- automatic payments (Razorpay Payment Links) ----------
 // Switched on only when RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are set. The buyer pays on Razorpay's own
@@ -417,7 +448,7 @@ const SITE_PAGES = { "/": "index.html", "/features": "features.html", "/security
   "/privacy": "privacy.html", "/terms": "terms.html", "/contact": "contact.html", "/signin": "signin.html",
   "/about": "about.html", "/transparency": "transparency.html", "/changelog": "changelog.html", "/press": "press.html",
   "/hi": "hi-index.html", "/hi/faq": "hi-faq.html", "/hi/privacy": "hi-privacy.html", "/plus": "plus.html", "/pricing": "plus.html", "/work": "for-business.html",
-  "/whatsapp-alternative": "whatsapp-alternative.html", "/scam-check": "scam-check.html", "/for-business": "for-business.html", "/whitepaper": "whitepaper.html", "/law-enforcement": "law-enforcement.html", "/child-safety": "child-safety.html" };
+  "/whatsapp-alternative": "whatsapp-alternative.html", "/scam-check": "scam-check.html", "/for-business": "for-business.html", "/whitepaper": "whitepaper.html", "/law-enforcement": "law-enforcement.html", "/child-safety": "child-safety.html", "/report": "report.html" };
 // Operator details (company, grievance officer…) live in public/site/config.json and fill {{TOKENS}} in the pages.
 function siteConfig() { try { return JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, "site", "config.json"), "utf8")); } catch { return {}; } }
 function sendFile(res, file, code = 200) {
@@ -497,6 +528,33 @@ const server = http.createServer(async (req, res) => {
       u.devs[dev] = { spk: pubSpk(spk) }; save();
       return sendJson(res, 200, { id, dev });
     }
+    if (req.method === "POST" && url.pathname === "/api/report") { // reports & grievances from the website or the app
+      await plansReady;
+      const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), n = (reportRate.get(ip) || 0) + 1; reportRate.set(ip, n);
+      if (n > 6) return sendJson(res, 429, { error: "Too many reports from here. Please try again in an hour, or email us." });
+      let b; try { b = await readBody(req, 16384); } catch { return sendJson(res, 400, { error: "Too long" }); }
+      if (b.website) return sendJson(res, 200, { ticket: "RZ-000000" }); // honeypot field: bots fill it, people never see it
+      const cat = REPORT_CATS[b.cat] ? b.cat : "other", text = String(b.text || "").replace(/\r/g, "").trim().slice(0, 6000);
+      const about = String(b.about || "").toUpperCase().trim(), contact = String(b.contact || "").trim().slice(0, 120);
+      if (text.length < 10) return sendJson(res, 400, { error: "Please tell us a little more about what happened" });
+      if (about && !validId(about)) return sendJson(res, 400, { error: "That doesn't look like a Raazdar ID (XXXX-XXXX-XXXX-XXXX)" });
+      plans.reports = plans.reports || {};
+      if (Object.values(plans.reports).filter((r) => r.status === "new").length > 2000) return sendJson(res, 503, { error: "Please email us instead" });
+      let ticket; do { ticket = "RZ-" + crypto.randomBytes(4).toString("hex").toUpperCase().slice(0, 6); } while (plans.reports[ticket]);
+      const token = crypto.randomBytes(12).toString("base64url");
+      plans.reports[ticket] = { t: Date.now(), cat, about, text, contact, src: b.src === "app" ? "app" : "web", status: "new", notes: [], reply: "", tok: createHash("sha256").update(token).digest("hex") };
+      reportsPrune(); savePlans();
+      alert(cat === "child" ? "URGENT: child safety report" : "New report: " + REPORT_CATS[cat], `Ticket ${ticket}${about ? " about an ID" : ""}. Open the owner panel → Reports.`, { prio: cat === "child" ? 5 : cat === "security" || cat === "privacy" ? 4 : 3, tag: cat === "child" ? "rotating_light" : "inbox_tray" });
+      return sendJson(res, 200, { ticket, token });
+    }
+    if (req.method === "POST" && url.pathname === "/api/report/status") { // the reporter checks progress with their ticket + private token
+      await plansReady;
+      let b; try { b = await readBody(req, 1024); } catch { return sendJson(res, 400, { error: "bad request" }); }
+      const r = plans.reports && plans.reports[String(b.ticket || "").toUpperCase().trim()];
+      const ok = r && typeof b.token === "string" && crypto.timingSafeEqual(Buffer.from(r.tok), Buffer.from(createHash("sha256").update(b.token).digest("hex")));
+      if (!ok) return sendJson(res, 404, { error: "No report with that ticket and key" });
+      return sendJson(res, 200, { status: r.status, at: r.t, reply: r.reply || "", updated: r.doneAt || r.ackAt || r.t });
+    }
     if (req.method === "POST" && url.pathname === "/api/blob") {
       const tok = takeToken(req, "blob"); if (!tok) return sendJson(res, 401, { error: "upload token required" });
       const len = +req.headers["content-length"] || 0, lim = limitsOf(tok.tier), max = Math.min(BLOB_MAX, lim.blob + 64);
@@ -534,12 +592,12 @@ const server = http.createServer(async (req, res) => {
       if (authed) sess.exp = now + ADMIN_IDLE; // sliding 30-minute idle timeout
       else if (keyOk && op0 === "login") { // key (+ 6-digit code when two-step login is on) -> session
         if (tsec && !totpOk(tsec, req.headers["x-admin-otp"])) { secLog("owner panel: right key but wrong 6-digit code from " + String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim()); return sendJson(res, 401, { error: tsec && !req.headers["x-admin-otp"] ? "otp" : "Wrong 6-digit code" }); }
-        const t = randomId().replace(/[+/=]/g, ""); adminSessions.set(t, { exp: now + ADMIN_IDLE }); secLog("owner panel: signed in" + (tsec ? " (two-step)" : ""));
+        const t = randomId().replace(/[+/=]/g, ""); adminSessions.set(t, { exp: now + ADMIN_IDLE }); secLog("owner panel: signed in" + (tsec ? " (two-step)" : "")); alert("Owner panel sign-in", "Someone signed in to the owner panel" + (tsec ? " with the key and the 6-digit code" : " with the admin key") + ". If this wasn't you, change the admin key now.", { tag: "key" });
         return sendJson(res, 200, { session: t, twoStep: !!tsec, idleMin: ADMIN_IDLE / 60e3 });
       } else if (keyOk && !tsec) authed = true; // scripts may still use the key directly while two-step login is off
       if (!authed) {
         if (now - adminLock.t > 15 * 60e3) { adminLock.t = now; adminLock.n = 0; }
-        if (++adminLock.n >= 8) adminLock.until = now + 15 * 60e3;
+        if (++adminLock.n >= 8) { adminLock.until = now + 15 * 60e3; alert("Owner panel locked", "8 wrong admin keys in 15 minutes. The panel is locked for 15 minutes. If this wasn't you, change the admin key.", { prio: 4, tag: "warning", key: "lock", every: 15 * 60e3 }); }
         // a failed owner-panel login is an attack on us, not a user: record where it came from
         secLog("owner panel: wrong key from " + String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim() + (adminLock.until > now ? " (panel locked 15 min)" : ""));
         return sendJson(res, 401, { error: "Wrong admin key" });
@@ -548,6 +606,29 @@ const server = http.createServer(async (req, res) => {
       const op = op0;
       if (op === "logout") { adminSessions.delete(tok); return sendJson(res, 200, { ok: true }); }
       if (op === "history") return sendJson(res, 200, { points: adminHistory });
+      if (op === "reports") { // the inbox: newest first, with deadlines
+        const list = Object.entries(plans.reports || {}).map(([k, v]) => ({ ticket: k, t: v.t, cat: v.cat, catName: REPORT_CATS[v.cat], about: v.about, text: v.text, contact: v.contact, src: v.src, status: v.status, notes: v.notes || [], reply: v.reply || "", ackAt: v.ackAt || null, doneAt: v.doneAt || null }));
+        list.sort((a, b) => b.t - a.t); return sendJson(res, 200, { reports: list });
+      }
+      if (op === "report_update") {
+        const r = plans.reports && plans.reports[String(body.ticket || "")]; if (!r) return sendJson(res, 404, { error: "No such ticket" });
+        if (["new", "ack", "resolved", "closed"].includes(body.status) && body.status !== r.status) {
+          r.status = body.status; if (body.status === "ack" && !r.ackAt) r.ackAt = Date.now(); if (["resolved", "closed"].includes(body.status)) r.doneAt = Date.now();
+          secLog(`owner panel: report ${String(body.ticket)} marked ${body.status}`);
+        }
+        if (typeof body.reply === "string") r.reply = body.reply.slice(0, 2000);
+        if (typeof body.note === "string" && body.note.trim()) r.notes.push({ t: Date.now(), n: body.note.trim().slice(0, 1000) });
+        savePlans(); return sendJson(res, 200, { ok: true });
+      }
+      if (op === "report_delete") { if (plans.reports) delete plans.reports[String(body.ticket || "")]; secLog("owner panel: report deleted " + String(body.ticket || "")); savePlans(); return sendJson(res, 200, { ok: true }); }
+      if (op === "alerts") { // phone alerts: show setup, create/remove the private topic, send a test
+        let c = alertCfg();
+        if (body.action === "create") { c = { topic: "raazdar-" + crypto.randomBytes(18).toString("base64url"), mute: {} }; fs.writeFileSync(ALERT_FILE, JSON.stringify(c), { mode: 0o600 }); secLog("owner panel: phone alerts turned on"); }
+        if (body.action === "remove") { try { fs.unlinkSync(ALERT_FILE); } catch {} c = null; secLog("owner panel: phone alerts turned off"); }
+        if (body.action === "mute" && c && typeof body.tag === "string") { c.mute = c.mute || {}; c.mute[body.tag] = !!body.on; fs.writeFileSync(ALERT_FILE, JSON.stringify(c), { mode: 0o600 }); }
+        if (body.action === "test" && c) alert("Raazdar test alert", "Phone alerts are working. You'll get alerts for new reports, low memory or disk, a locked owner panel and a daily summary.", { tag: "white_check_mark" });
+        return sendJson(res, 200, c ? { on: true, url: "https://ntfy.sh/" + c.topic, topic: c.topic, mute: c.mute || {} } : { on: false });
+      }
       if (op === "analytics") { // daily totals (counts only) + Work organisations active today
         const orgs = new Set(); for (const k of seatsInUse.keys()) orgs.add(k.split(":")[0]);
         return sendJson(res, 200, { daily: plans.daily || {}, orgs: orgs.size, seats: seatsInUse.size });
@@ -608,7 +689,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(raw);
       }
       if (op === "seclogs") { secLog("owner panel: security logs downloaded"); res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename="raazdar-security-logs-${new Date().toISOString().slice(0, 10)}.txt"`, "Cache-Control": "no-store" }); return res.end(secLogsText()); }
-      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup", "analytics", "money"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
+      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup", "analytics", "money", "reports", "report_update", "report_delete", "alerts"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
       if (op === "stats") {
         let plus = 0, work = 0, sockets = 0; for (const ws of wss.clients) { sockets++; if (ws.tier === "plus") (ws.org ? work++ : plus++); else if (ws.tier === "work") work++; }
         return sendJson(res, 200, {
@@ -618,7 +699,8 @@ const server = http.createServer(async (req, res) => {
           issued: plans.issued, redeemed: plans.redeemed, paid: plans.paid || {}, payments: !!(RZP.id && RZP.secret), used: plans.spentSet.size, revoked: plans.revokedSet.size, notice: plans.notice || "",
           limits: LIMITS, calls: !!(process.env.TURN_SECRET && process.env.TURN_HOST),
           caps: { users: MAX_USERS, sockets: MAX_CONNS, queueMB: Math.round(GLOBAL_QUEUE_BYTES / 1048576), filesMB: Math.round(BLOB_TOTAL / 1048576) }, freeMB: Math.round(memAvailable() / 1048576), tight: memTight(),
-          disk: diskInfo(), twoStep: !!totpSecret(), banned: (plans.banned || []).length, linked: Object.values(db.users).reduce((n, u) => n + (u.dl ? u.dl.devs.length : 0), 0), node: process.version, persistent: !!persistent,
+          disk: diskInfo(), twoStep: !!totpSecret(), alerts: !!alertCfg(),
+          reports: (() => { const r = Object.values(plans.reports || {}), open = r.filter((x) => !["resolved", "closed"].includes(x.status)); return { open: open.length, fresh: r.filter((x) => x.status === "new").length, overdue: open.filter((x) => Date.now() - x.t > 15 * 864e5).length, child: open.filter((x) => x.cat === "child").length }; })(), banned: (plans.banned || []).length, linked: Object.values(db.users).reduce((n, u) => n + (u.dl ? u.dl.devs.length : 0), 0), node: process.version, persistent: !!persistent,
         });
       }
       if (op === "vouchers") {
