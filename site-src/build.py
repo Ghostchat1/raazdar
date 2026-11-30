@@ -360,7 +360,7 @@ security = f'''
  ("key", "Double ratchet", "Like Signal, keys move forward with every message and old keys are destroyed, giving forward secrecy and recovery after compromise."),
  ("seal", "Sealed sender", "The outer envelope is encrypted to the recipient with a fresh one-time key. The server sees only the destination, never the sender."),
  ("lock", "AES-256-GCM everywhere", "Messages, files, voice notes and your on-device vault are encrypted with authenticated AES-256."),
- ("server", "Memory-only server", "Our relay keeps no messages, IDs or keys on disk. Undelivered envelopes are deleted after 7 days; delivered ones immediately."),
+ ("server", "Memory-only server", "Our relay keeps no messages, keys or users' IDs on disk. Undelivered envelopes are deleted after 7 days; delivered ones immediately."),
  ("eye", "Traffic padding & cover noise", "Messages are padded to fixed sizes and your app sends random dummy traffic, so activity is hard to infer."),
  ("shield", "Signed, rotating prekeys", "Prekeys are signed by your identity key and rotate daily, so a server can't swap in its own keys unnoticed. Compare safety numbers to be sure."),
  ("onion", "Tor onion service", "Connect through Tor and no one, not your ISP and not us, learns your IP address."),
@@ -495,7 +495,7 @@ envelope  = AES-256-GCM(outer_key, pad({ from: Alice.id, ratchet message }), aad
 </ul>
 
 <h2 id="server">12. The server</h2>
-<p>The relay keeps users' public keys, queued envelopes and uploaded encrypted files in memory only. It writes no logs of requests, IDs or IP addresses. On disk it keeps only what billing needs, none of it linked to an ID: the serial numbers of used office codes, the random part of used Plus codes, random certificate numbers of removed Work seats, and 7-day payment references. The server signs <b>plan passes</b> (ECDSA P-384) that the app shows to unlock Plus limits; Work seats are certificates signed by the firm's own organisation key, which the server never holds.</p>
+<p>The relay keeps users' public keys, queued envelopes and uploaded encrypted files in memory only. It writes no logs of users' requests, IDs or IP addresses. On disk it keeps only: what billing needs, none of it linked to an ID (the serial numbers of used office codes, the random part of used Plus codes, random certificate numbers of removed Work seats, and 7-day payment references); the list of IDs removed for serious abuse; and 180 days of security logs about the server itself (server logins, connections the firewall blocked, and owner-panel actions, including which ID was looked up or removed in answer to a legal request or abuse report). The server signs <b>plan passes</b> (ECDSA P-384) that the app shows to unlock Plus limits; Work seats are certificates signed by the firm's own organisation key, which the server never holds.</p>
 
 <h2 id="codes">13. Blind Plus codes</h2>
 <p>Paying for Plus must not tell us who you are in Raazdar. Plus codes therefore use a <b>verifiable oblivious pseudorandom function</b> (VOPRF) on P-384, the idea behind Privacy Pass:</p>
@@ -622,7 +622,7 @@ DATA_ROWS = [
  ("Organisation membership (Work only)", "To run your organisation: directory of colleagues' names and IDs, office rules, seat certificates", "Your organisation admin's and colleagues' devices, end-to-end encrypted. Our server checks seat certificates in memory only and stores removed seats as random numbers", "Until you leave or are removed"),
  ("Guest account (only if you join from a guest link)", "To let you message the person who invited you without choosing a passcode", "<b>Only your device</b>. Its passcode is generated and kept on your device", "Erased after 30 days without use, or when you erase it"),
  ("Payment reference (only if you pay online)", "To make sure each payment gets one code, and for refunds. Plus codes themselves are made on your device and never reach us; for Work, the office code is kept so it can be shown again", "Our server, on disk. <b>Not linked to any ID</b>", "7 days"),
- ("Security logs about our server (not about you)", "To detect and investigate attacks, as India's CERT-In directions (2022) require: server logins, connections our firewall blocks, and owner-panel activity. They never contain your messages, your use of Raazdar or the IP addresses of people using it normally", "Our server, and a monthly copy kept by us in India", "180 days"),
+ ("Security logs about our server (not about you)", "To detect and investigate attacks, as India's CERT-In directions (2022) require: server logins, connections our firewall blocks, and owner-panel activity. They never contain your messages, your use of Raazdar or the IP addresses of people using it normally. If we look up or remove an ID to answer a legal request or an abuse report, that action and the ID are recorded, so every such access is accountable", "Our server, and a monthly copy kept by us in India", "180 days"),
  ("Removed IDs (only if an ID breaks our Terms)", "To stop an ID removed for serious abuse, such as child-safety violations, from signing up again", "Our server, on disk", "Until we decide the removal can end"),
  ("Emails you send us", "To answer you or resolve a grievance", "Our email provider", "Up to 12 months after resolution, unless law requires longer"),
 ]
@@ -851,7 +851,7 @@ transparency = f'''
 <tr><td>An anonymous push address, only if notifications are switched on</td><td>Contact lists, groups, IP address logs, location</td></tr>
 <tr><td>While the ID is connected: whether it shows a valid Plus or Work pass (memory only)</td><td>Which ID bought a plan, or how anyone paid</td></tr>
 </tbody></table>
-<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk 180 days of security logs about the server itself (server logins, blocked attacks, owner-panel activity; never about users), and: the serial numbers of office codes already used and the random part of blind Plus codes already used (so a code works only once); random numbers of removed Work seats; and, for 7 days, each online payment's reference with its plan and, for Work, the office code shown. Plus codes are never seen by the server. None of these is linked to an ID.</p>
+<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk 180 days of security logs about the server itself (server logins, blocked attacks, owner-panel activity; never about how people use Raazdar), the list of IDs removed for serious abuse, and: the serial numbers of office codes already used and the random part of blind Plus codes already used (so a code works only once); random numbers of removed Work seats; and, for 7 days, each online payment's reference with its plan and, for Work, the office code shown. Plus codes are never seen by the server. None of these is linked to an ID.</p>
 <h2>How we handle requests</h2>
 <ol>
 <li>We check that the request is valid under Indian law and issued by a competent authority.</li>
@@ -1076,6 +1076,9 @@ rows_hi = [
  ("पुश पता (केवल सूचनाएँ चालू करने पर)", "संदेश आने पर खाली संकेत भेजने के लिए, जिसमें कोई सामग्री या भेजने वाला नहीं होता", "हमारा सर्वर (मेमोरी); Apple/Google/Mozilla के पुश सर्विस से", "सूचनाएँ बंद करने तक"),
  ("ट्रांसफ़र पैकेज (केवल नए डिवाइस पर जाते समय)", "आपका पासकोड-लॉक अकाउंट नए डिवाइस तक ले जाने के लिए; एक और कुंजी से एन्क्रिप्टेड जो हमें कभी नहीं मिलती", "हमारा सर्वर (मेमोरी)", "लेने पर या 10 मिनट बाद मिटा दिया जाता है"),
  ("संदेश, संपर्क, उपनाम, सेटिंग्स", "आपके डिवाइस पर ऐप चलाने के लिए", "<b>केवल आपका डिवाइस</b>, पासकोड से एन्क्रिप्टेड", "जब तक आप उन्हें न मिटाएँ"),
+ ("भुगतान का विवरण (केवल Plus या Work ख़रीदने पर)", "भुगतान लेने और व्यवसायों को GST बिल देने के लिए", "हमारा भुगतान प्रदाता (जैसे Razorpay/UPI) और हमारे खाते। <b>Plus कोड ब्लाइंड साइन होते हैं, इसलिए उन्हें आपकी Raazdar ID से जोड़ा नहीं जा सकता।</b> Work कोड फ़र्म के बिल और उसे रिडीम करने वाले एडमिन से जुड़ा होता है", "कर क़ानून के अनुसार"),
+ ("हमारे सर्वर के सुरक्षा लॉग (आपके बारे में नहीं)", "हमलों का पता लगाने और जाँच के लिए, जैसा CERT-In निर्देश (2022) माँगते हैं: सर्वर लॉगिन, फ़ायरवॉल द्वारा रोके गए कनेक्शन, मालिक-पैनल की गतिविधि। इनमें आपके संदेश, आपका Raazdar इस्तेमाल या सामान्य उपयोगकर्ताओं के IP पते <b>कभी नहीं</b> होते", "हमारा सर्वर, और भारत में रखी मासिक प्रति", "180 दिन"),
+ ("हटाई गई ID (केवल नियम तोड़ने पर)", "गंभीर दुरुपयोग, जैसे बाल-सुरक्षा उल्लंघन, के लिए हटाई गई ID को दोबारा साइन अप करने से रोकने के लिए", "हमारा सर्वर, डिस्क पर", "जब तक हम हटाना समाप्त करने का निर्णय न लें"),
  ("आपके भेजे ईमेल", "जवाब देने या शिकायत सुलझाने के लिए", "हमारा ईमेल प्रदाता", "समाधान के 12 महीने बाद तक"),
 ]
 privacy_hi = f'''
