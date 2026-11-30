@@ -42,9 +42,9 @@ async def main():
     await adm.click('#rfilter [data-f="done"]'); await adm.wait_for_timeout(300); rep(ticket in await adm.inner_text("#rlist"),"Marked resolved with reply and private note")
     await adm.screenshot(path="/tmp/rep_panel.png",full_page=True)
     # reporter checks status
-    await w.goto(L+"/report#status"); await w.fill("#s-ticket",ticket); await w.fill("#s-key",key); await w.click("#status-form button"); await w.wait_for_timeout(500)
+    await w.goto(L+"/report#status"); await w.fill("#s-ticket",ticket); await w.fill("#s-key",key); await w.click("#status-form button[type=submit]"); await w.wait_for_timeout(500)
     out=await w.inner_text("#s-out"); rep("Resolved" in out and "removed this ID" in out,"Reporter sees status and your reply with ticket + key")
-    await w.fill("#s-key","wrongkey12345"); await w.click("#status-form button"); await w.wait_for_timeout(400); rep("No report" in await w.inner_text("#s-out"),"Wrong key can't read a report")
+    await w.fill("#s-key","wrongkey12345"); await w.click("#status-form button[type=submit]"); await w.wait_for_timeout(400); rep("No report" in await w.inner_text("#s-out"),"Wrong key can't read a report")
     rep(not errs,"No page errors",str(errs[:2]))
     print(f"{sum(R)}/{len(R)} passed"); await b.close()
 asyncio.run(main())

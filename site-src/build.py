@@ -131,7 +131,7 @@ APP_REF = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazd
 def write(name, content):
     with open(os.path.join(OUT, name), "w") as f: f.write(content)
 
-APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.5", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
+APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.6", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
   "description": "Private messenger with no phone number, email or name. End-to-end and post-quantum encrypted chats, calls and files, sealed sender, scam checker and panic wipe.", "url": SITE, "downloadUrl": SITE + "/download", "inLanguage": ["en-IN", "hi-IN"],
   "publisher": {"@id": SITE + "/#org"}, "isAccessibleForFree": True,
   "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 month)", "price": "79", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 year)", "price": "699", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Work (per colleague, 1 month)", "price": "249", "priceCurrency": "INR"}],
@@ -799,11 +799,11 @@ reportp = f'''
   <p class="small muted">We can't read anyone's messages, so we only see what you write here. Your IP address isn't stored.</p>
   <p class="err" id="r-err"></p>
 </form>
-<div id="r-done" class="hidden"><h3>Received ✓</h3><p>Your ticket number is <b id="r-ticket"></b>. Your private key to check it is:</p><p class="paykey" id="r-key"></p><p><button class="btn ghost" type="button" id="r-copy">Copy ticket and key</button> <a class="btn ghost" id="r-link" href="#">Open my status link</a></p><p class="small">Save both (screenshot, or bookmark the status link: it has your key in it, so keep it private). We acknowledge within 24 hours and resolve within 15 days, as India's IT Rules require.</p></div>
+<div id="r-done" class="hidden"><h3>Received ✓</h3><p>Your ticket number is <b id="r-ticket"></b>. Your private key to check it is:</p><p class="paykey masked" id="r-key" data-secret></p><p><button class="eyebtn" type="button" data-eye-for="r-key">Show key</button></p><p><button class="btn ghost" type="button" id="r-copy">Copy ticket and key</button> <a class="btn ghost" id="r-link" href="#">Open my status link</a></p><p class="small">Save both (screenshot, or bookmark the status link: it has your key in it, so keep it private). We acknowledge within 24 hours and resolve within 15 days, as India's IT Rules require.</p></div>
 </div>
 <h2 id="status">Check a report</h2>
 <form id="status-form" class="row-form" autocomplete="off">
-  <input id="s-ticket" placeholder="Ticket, e.g. RZ-1A2B3C" autocomplete="off"><input id="s-key" placeholder="Private key" autocomplete="off"><button class="btn ghost" type="submit">Check</button>
+  <input id="s-ticket" placeholder="Ticket, e.g. RZ-1A2B3C" autocomplete="off"><span class="eyewrap"><input id="s-key" type="password" placeholder="Private key" autocomplete="off" spellcheck="false"><button class="eyebtn in" type="button" data-eye-for="s-key" aria-label="Show or hide the key">Show</button></span><button class="btn ghost" type="submit">Check</button>
 </form>
 <div id="s-out"></div>
 <h2>Other ways to reach us</h2>
@@ -1039,6 +1039,7 @@ write("child-safety.html", page("/child-safety", "Child Safety Policy | Raazdar"
 
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
+ ("7.9.6", "30 Nov 2026", ["Private keys and links are hidden behind an eye button: backup keys, move and link-device codes and report keys stay blurred until you tap Show, so screenshots don't leak them"]),
  ("7.9.5", "30 Nov 2026", ["Report status check is easier: paste your ticket and key in any order, or open the private status link shown after you send a report", "A Copy ticket and key button after sending a report"]),
  ("7.9.4", "30 Nov 2026", ["Report a problem: a new form at raazdar.app/report for abuse, scams, child safety, privacy requests, security bugs and payments. No account or email needed; you get a ticket and can check our reply", "The Report button in chats now sends your report directly, with a ticket number"]),
  ("7.9.3", "30 Nov 2026", ["Sign out: You → Sign out of this device removes your account from that device only; your ID keeps working and you sign back in with your backup", "Lock (sign out for now) is also on the You tab"]),
@@ -1397,7 +1398,7 @@ Key facts:
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.5 (30 November 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.6 (30 November 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home]({SITE}/): what Raazdar is

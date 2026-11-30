@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.5"; // keep in step with the "can't start here" message and sw.js
+const APP_VER = "Raazdar 7.9.6"; // keep in step with the "can't start here" message and sw.js
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2497,7 +2497,7 @@ function reportDialog(id) {
       try {
         const r = await fetch(BASE() + "/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cat: $("#rp-cat").value, about: id, text: lines.join("\n").slice(0, 6000), src: "app" }) });
         const j = await r.json().catch(() => ({})); if (!r.ok || !j.ticket) throw new Error(j.error || "Couldn't send");
-        modal("Report sent ✓", `<p>Ticket <b>${esc(j.ticket)}</b>. We acknowledge within 24 hours and resolve within 15 days.</p><p class="small">To check progress, open raazdar.app/report and enter the ticket with this private key:</p><textarea class="keybox" rows="2" readonly>${esc(j.token)}</textarea>`, [["Copy ticket and key", () => { copy(j.ticket + " " + j.token, "Copied"); return true; }, "primary"], ["Done", () => {}]]);
+        modal("Report sent ✓", `<p>Ticket <b>${esc(j.ticket)}</b>. We acknowledge within 24 hours and resolve within 15 days.</p><p class="small">To check progress, open raazdar.app/report and enter the ticket with this private key:</p><textarea class="keybox" rows="2" readonly>${esc(j.token)}</textarea>`, [["Copy ticket and key", () => { copy(`Raazdar report\nTicket: ${j.ticket}\nPrivate key: ${j.token}\nCheck status: https://raazdar.app/report#t=${j.ticket}&k=${encodeURIComponent(j.token)}`, "Copied"); return true; }, "primary"], ["Done", () => {}]]);
         return true;
       } catch (e) { // offline or server busy: fall back to email
         const a = document.createElement("a"); a.href = "mailto:privacy@raazdar.app?subject=" + encodeURIComponent("Abuse report: " + id) + "&body=" + encodeURIComponent([`Reported Raazdar ID: ${id}`, ...lines].join("\n").slice(0, 1800));
@@ -2846,6 +2846,20 @@ async function start() {
 }
 
 // ---------------- Raazdar Plus & Raazdar Work ----------------
+// Secret boxes (backup keys, move and link-device links, report keys) start blurred behind an eye button,
+// so a screenshot or someone looking over your shoulder doesn't catch them. Copy buttons still work.
+function eyeMask(box) {
+  if (box.dataset.eye) return; box.dataset.eye = "1";
+  const qr = box.previousElementSibling && box.previousElementSibling.classList.contains("qr") ? box.previousElementSibling : null, parts = [box, qr].filter(Boolean);
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost eyebtn";
+  const set = () => { const h = box.classList.contains("masked"); b.textContent = h ? "👁  Show" + (qr ? " code and link" : " key") : "🙈  Hide"; };
+  const flip = (h) => { parts.forEach((p) => p.classList.toggle("masked", h)); set(); };
+  b.onclick = () => flip(!box.classList.contains("masked"));
+  parts.forEach((p) => p.addEventListener("click", () => { if (p.classList.contains("masked")) flip(false); }));
+  flip(true); box.insertAdjacentElement("afterend", b);
+}
+new MutationObserver(() => document.querySelectorAll("textarea.keybox[readonly]:not([data-eye])").forEach(eyeMask)).observe(document.documentElement, { childList: true, subtree: true });
+
 // Safety is never paywalled: encryption, safety numbers, Safe Media, panic, disguise and disappearing
 // messages stay free for everyone. Plus adds capacity and convenience. Work adds an organisation layer.
 // Paying stays anonymous: a VOUCHER CODE (bought on the website) becomes a PASS signed by the server.

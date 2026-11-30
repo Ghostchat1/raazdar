@@ -326,3 +326,9 @@ html[lang="hi"] .hero h1, html[lang="hi"] .s-head h2, html[lang="hi"] .final h2,
 .row-form { display: flex; gap: 10px; flex-wrap: wrap; } .row-form input { flex: 1; min-width: 180px; }
 .err { color: #ff8a8a; min-height: 1.2em; } .hidden { display: none !important; }
 .stbox { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: #131315; border: 1px solid #2a2a2f; }
+
+/* eye buttons for private keys */
+.masked{filter:blur(7px);user-select:none;-webkit-user-select:none;cursor:pointer}
+.eyebtn{background:none;border:1px solid rgba(226,194,122,.35);color:var(--gold,#e2c27a);border-radius:10px;padding:6px 12px;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.eyewrap{position:relative;display:block;flex:1}.eyewrap input{width:100%;padding-right:64px}
+.eyebtn.in{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;padding:6px 8px}

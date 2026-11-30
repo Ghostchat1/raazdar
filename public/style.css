@@ -541,3 +541,7 @@ textarea.keybox { width: 100%; resize: none; -webkit-user-select: text; user-sel
 .mention-bar svg { width: 24px; height: 24px; border-radius: 50%; }
 .msg.them .ment-me { box-shadow: inset 3px 0 0 var(--gold); }
 #cb-screen.on { background: var(--gold); color: var(--accent-ink); }
+
+/* secrets hidden behind an eye */
+.masked { filter: blur(8px); user-select: none !important; -webkit-user-select: none !important; cursor: pointer; transition: filter .15s; }
+.eyebtn { margin: 8px 0 4px; font-size: 13px; padding: 8px 14px; }

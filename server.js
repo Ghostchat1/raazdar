@@ -233,7 +233,7 @@ let plans = null, licKey = null;
 function savePlans() {
   const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], banned: plans.banned || [], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "",
     // fix: online orders (7 days) and paid counts were kept in memory only and lost on every restart
-    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {} };
+    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {}, legal: plans.legal || [], legalSeq: plans.legalSeq || {} };
   try { fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify(out), { mode: 0o600 }); fs.renameSync(STATE_FILE + ".tmp", STATE_FILE); } catch {}
 }
 async function loadPlans() {
@@ -692,7 +692,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(raw);
       }
       if (op === "seclogs") { secLog("owner panel: security logs downloaded"); res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename="raazdar-security-logs-${new Date().toISOString().slice(0, 10)}.txt"`, "Cache-Control": "no-store" }); return res.end(secLogsText()); }
-      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup", "analytics", "money", "reports", "report_update", "report_delete", "alerts"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
+      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup", "analytics", "money", "reports", "report_update", "report_delete", "alerts", "legal"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
       if (op === "stats") {
         let plus = 0, work = 0, sockets = 0; for (const ws of wss.clients) { sockets++; if (ws.tier === "plus") (ws.org ? work++ : plus++); else if (ws.tier === "work") work++; }
         return sendJson(res, 200, {
@@ -720,6 +720,19 @@ const server = http.createServer(async (req, res) => {
       if (op === "cancel") { // block an unused code (refund, leaked code)
         const v = readCode(body.code); if (!v) return sendJson(res, 400, { error: "Not a valid code" });
         plans.spentSet.add(v.spent); savePlans(); return sendJson(res, 200, { ok: true });
+      }
+      if (op === "legal") { // register of letters sent to police/agencies: reference, date, agency, law, outcome. Never user IDs.
+        plans.legal = plans.legal || [];
+        if (body.action === "add") {
+          const OUT = ["ack", "disclose", "nodata", "clarify", "preserve", "takedown", "decline"], cl = (v, n) => String(v || "").replace(/[\r\n]+/g, " ").trim().slice(0, n);
+          const d = new Date(Date.now() + 5.5 * 3600e3), fy = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1, key = fy + "-" + String((fy + 1) % 100).padStart(2, "0");
+          plans.legalSeq = plans.legalSeq || {}; plans.legalSeq[key] = (plans.legalSeq[key] || 0) + 1;
+          const e = { ref: `RZD/LR/${key}/${String(plans.legalSeq[key]).padStart(4, "0")}`, t: Date.now(), agency: cl(body.agency, 120), law: cl(body.law, 80), outcome: OUT.includes(body.outcome) ? body.outcome : "ack", theirRef: cl(body.theirRef, 80), n: Math.min(50, Math.max(0, Number(body.n) || 0)) };
+          plans.legal.push(e); if (plans.legal.length > 5000) plans.legal.shift(); savePlans(); secLog("owner panel: agency letter " + e.ref + " (" + e.outcome + ")");
+          return sendJson(res, 200, e);
+        }
+        if (body.action === "verify") { const r = plans.legal.find((x) => x.ref === String(body.ref || "").trim().toUpperCase()); return sendJson(res, 200, { found: !!r, entry: r || null }); }
+        return sendJson(res, 200, { list: plans.legal.slice(-300).reverse() });
       }
       if (op === "lookup") { // everything that exists for one ID: for answering a lawful request (see docs/legal)
         const id = String(body.id || "").toUpperCase().trim(); if (!validId(id)) return sendJson(res, 400, { error: "Not a Raazdar ID" });

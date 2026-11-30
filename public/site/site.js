@@ -135,3 +135,15 @@ document.addEventListener("DOMContentLoaded", function () {
   var hp = new URLSearchParams(location.hash.slice(1));
   if (hp.get("t") && hp.get("k")) { st.value = hp.get("t"); sk.value = hp.get("k"); history.replaceState(null, "", location.pathname + location.search); st.scrollIntoView({ block: "center" }); document.getElementById("status-form").requestSubmit(); }
 });
+
+// Eye buttons: private keys stay hidden until you tap Show, so screenshots don't leak them
+document.addEventListener("DOMContentLoaded", function () {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-eye-for]"), function (b) {
+    var el = document.getElementById(b.getAttribute("data-eye-for")); if (!el) return;
+    var isIn = el.tagName === "INPUT", hidden = function () { return isIn ? el.type === "password" : el.classList.contains("masked"); };
+    var set = function () { b.textContent = hidden() ? (isIn ? "Show" : "Show key") : (isIn ? "Hide" : "Hide key"); };
+    b.onclick = function () { if (isIn) el.type = hidden() ? "text" : "password"; else el.classList.toggle("masked"); set(); };
+    if (!isIn) el.onclick = function () { if (hidden()) { el.classList.remove("masked"); set(); } };
+    set();
+  });
+});

@@ -20,7 +20,7 @@
     <p class="muted">Raazdar server administration. Everything here is about the server, never about users.</p>
     <form id="login-form" autocomplete="off">
       <label class="field"><span>Admin key</span>
-        <input id="key" name="rz-owner-secret" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your admin key"></label>
+        <input id="key" data-eye name="rz-owner-secret" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your admin key"></label>
       <label class="field hidden" id="otp-wrap"><span>6-digit code from your authenticator app</span>
         <input id="otp" name="rz-owner-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
       <button class="btn gold wide" id="go" type="submit">Open panel</button>
@@ -50,7 +50,7 @@
   <main class="main">
     <header class="top">
       <div><h2 id="vtitle">Overview</h2><p id="vsub" class="muted">Live server health. Refreshes every 15 seconds.</p></div>
-      <div class="top-r"><span id="live" class="pill ok"><i></i>Live</span><button class="btn ghost sm" id="out">Sign out</button></div>
+      <div class="top-r"><button class="btn ghost sm privbtn" id="privbtn" type="button" title="Blur IDs, contacts and report text so you can take screenshots safely"></button><span id="live" class="pill ok"><i></i>Live</span><button class="btn ghost sm" id="out">Sign out</button></div>
     </header>
 
     <!-- OVERVIEW -->
@@ -92,10 +92,10 @@
           </div>
           <label class="check"><input type="checkbox" id="rinv"> Make a numbered invoice for this sale</label>
           <div id="invf" class="hidden">
-            <label class="field"><span>Bill to (firm name)</span><input id="ibuyer" autocomplete="off"></label>
-            <label class="field"><span>Address</span><input id="iaddr" autocomplete="off"></label>
+            <label class="field"><span>Bill to (firm name)</span><input id="ibuyer" class="sens" autocomplete="off"></label>
+            <label class="field"><span>Address</span><input id="iaddr" class="sens" autocomplete="off"></label>
             <div class="row">
-              <label class="field"><span>Their GSTIN (optional)</span><input id="ibgst" maxlength="15" autocomplete="off"></label>
+              <label class="field"><span>Their GSTIN (optional)</span><input id="ibgst" class="sens" maxlength="15" autocomplete="off"></label>
               <label class="field"><span>Their state</span><input id="istate" value="Punjab" autocomplete="off"></label>
             </div>
             <label class="check"><input type="checkbox" id="igst"> Charge GST at 18% (only if you're registered under GST)</label>
@@ -161,9 +161,9 @@
         <div class="card">
           <div class="card-h"><h3>Check or cancel a code</h3></div>
           <p class="muted">For support and refunds. Cancelling makes an unused code worthless.</p>
-          <label class="field"><span>Code</span><input id="ccode" placeholder="RZD-… or RZP-…" spellcheck="false" autocomplete="off" name="rz-code-check"></label>
+          <label class="field"><span>Code</span><input id="ccode" class="sens" placeholder="RZD-… or RZP-…" spellcheck="false" autocomplete="off" name="rz-code-check"></label>
           <div class="row"><button class="btn ghost" id="check">Check</button><button class="btn danger" id="cancel">Cancel code</button></div>
-          <div id="cres"></div>
+          <div id="cres" class="sens"></div>
         </div>
       </div>
       <div class="card">
@@ -181,9 +181,74 @@
       <div class="card">
         <div class="card-h"><h3>Look up or remove an ID</h3><span class="pill warn tiny">Legal &amp; abuse</span></div>
         <p class="muted">For lawful requests and serious abuse (child safety, threats, fraud). Follow <b>docs/legal/CHILD-SAFETY-PROCESS.md</b> first: save the report and file it with the police.</p>
-        <label class="field"><span>Raazdar ID</span><input id="banid" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" autocomplete="off" spellcheck="false" name="rz-lookup-id"></label>
+        <label class="field"><span>Raazdar ID</span><input id="banid" class="sens" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" autocomplete="off" spellcheck="false" name="rz-lookup-id"></label>
         <div class="row"><button class="btn ghost" id="lookup">Look up (everything we hold)</button><button class="btn danger" id="ban">Remove ID</button><button class="btn ghost" id="unban">Undo removal</button></div>
         <div id="lookupout"></div>
+      </div>
+      <div class="card" id="lr">
+        <div class="card-h"><h3>Reply to a police or agency request</h3><span class="pill tiny">Letterhead · PDF · copy · share</span></div>
+        <p class="muted">Fill this in and Raazdar writes a formal reply on your letterhead: a reference number, the facts that exist, what we don't hold and the conditions of disclosure. <b>First confirm the request is genuine</b> by calling the issuing office on its official number. Fake police notices are a common scam.</p>
+        <div class="grid2">
+          <label class="field"><span>Agency or office</span><input id="lr-agency" class="sens" placeholder="e.g. Cyber Crime Police Station, Ludhiana" autocomplete="off"></label>
+          <label class="field"><span>Officer name and rank</span><input id="lr-officer" class="sens" placeholder="e.g. Inspector R. Singh, SHO" autocomplete="off"></label>
+          <label class="field"><span>Office address or email</span><input id="lr-addr" class="sens" placeholder="Where the reply goes" autocomplete="off"></label>
+          <label class="field"><span>Their reference / FIR / case no.</span><input id="lr-theirref" class="sens" placeholder="e.g. FIR 123/2026, PS Division 5" autocomplete="off"></label>
+          <label class="field"><span>Date of their request</span><input id="lr-date" type="date"></label>
+          <label class="field"><span>Law it was sent under</span><select id="lr-law">
+            <option>Section 94, Bharatiya Nagarik Suraksha Sanhita, 2023</option>
+            <option>Section 69, Information Technology Act, 2000</option>
+            <option>Rule 3(1)(j), IT (Intermediary Guidelines) Rules, 2021</option>
+            <option>Section 79(3)(b), IT Act, 2000 and Rule 3(1)(d), IT Rules, 2021</option>
+            <option>Section 70B, IT Act, 2000 (CERT-In direction)</option>
+            <option>Order of a court</option>
+            <option value="">Not stated in the request</option>
+            <option value="other">Other (type below)</option></select></label>
+          <label class="field hidden" id="lr-lawother-w"><span>Law (as written in their request)</span><input id="lr-lawother" autocomplete="off"></label>
+        </div>
+        <label class="field"><span>Raazdar ID(s), one per line</span><textarea id="lr-ids" class="sens" rows="2" placeholder="ABCD-EF23-GH45-JK67" spellcheck="false" autocomplete="off"></textarea></label>
+        <label class="field"><span>What they asked for (short)</span><input id="lr-asked" class="sens" placeholder="e.g. subscriber details, IP logs and chats of the ID" autocomplete="off"></label>
+        <label class="field"><span>Our reply</span><select id="lr-outcome">
+          <option value="ack">Acknowledge: received, will reply within 72 hours</option>
+          <option value="disclose" selected>Provide what exists (fills in the lookup for each ID)</option>
+          <option value="nodata">No record: ID not registered or nothing held</option>
+          <option value="clarify">Send back: details missing from the request</option>
+          <option value="preserve">Preserve records for 90 days, pending a formal order</option>
+          <option value="takedown">Confirm ID removed (takedown done)</option>
+          <option value="decline">Can't provide: data doesn't exist (e.g. chats, IPs)</option></select></label>
+        <div id="lr-missing" class="checks hidden">
+          <label class="check"><input type="checkbox" value="the legal provision it is issued under"> Legal provision</label>
+          <label class="check"><input type="checkbox" value="the signature, name, rank and seal of the issuing officer"> Officer's signature and seal</label>
+          <label class="check"><input type="checkbox" value="a specific Raazdar ID (16 characters, like ABCD-EF23-GH45-JK67)"> A specific Raazdar ID</label>
+          <label class="check"><input type="checkbox" value="an official phone number and email of the issuing office, so that we can verify the request"> Official phone and email</label>
+          <label class="check"><input type="checkbox" value="the specific information sought and how it relates to the investigation"> What is sought and why</label>
+          <label class="check"><input type="checkbox" value="confirmation that the issuing officer is authorised under the cited provision"> Officer's authority</label>
+        </div>
+        <label class="field"><span>How you confirmed it's genuine (optional, goes in the letter)</span><input id="lr-verified" class="sens" placeholder="e.g. Confirmed by phone with the SHO's office on 30 Nov 2026" autocomplete="off"></label>
+        <label class="field"><span>Anything else to add (optional)</span><textarea id="lr-extra" rows="2" autocomplete="off"></textarea></label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="lr-nothold" checked> Include "What Raazdar does not hold"</label>
+          <label class="check"><input type="checkbox" id="lr-bsa"> Add a Section 63 BSA certificate page (for records used as evidence)</label>
+        </div>
+        <details class="sign"><summary>Signatory and letterhead (saved in this browser)</summary>
+          <div class="grid2">
+            <label class="field"><span>Name</span><input id="lr-sname" autocomplete="off"></label>
+            <label class="field"><span>Designation</span><input id="lr-sdesig" autocomplete="off"></label>
+            <label class="field"><span>Udyam registration no. (optional)</span><input id="lr-udyam" placeholder="UDYAM-PB-00-0000000" autocomplete="off"></label>
+            <label class="field"><span>Official phone (optional)</span><input id="lr-phone" autocomplete="off"></label>
+          </div>
+        </details>
+        <div class="row"><button class="btn ghost" id="lr-preview">Preview draft</button><button class="btn gold" id="lr-make">Finalise and give it a number</button></div>
+        <div id="lr-out" class="hidden">
+          <div class="row"><button class="btn gold sm" id="lr-print">Print / save as PDF</button><button class="btn ghost sm" id="lr-dl">Download letter</button><button class="btn ghost sm" id="lr-copy">Copy as email</button><button class="btn ghost sm" id="lr-share">Share</button></div>
+          <div class="lwrap sens"><div id="lr-letter" class="letter"></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Register of agency letters</h3><button class="btn ghost sm" id="lr-csv">Download CSV</button></div>
+        <p class="muted">Every numbered letter: reference, date, agency, law and outcome. No user IDs are kept. Use it for the transparency report, and to confirm whether a letter claiming to be from Raazdar is genuine.</p>
+        <div class="row"><label class="field"><span>Check a reference</span><input id="lr-vref" placeholder="RZD/LR/2026-27/0001" autocomplete="off"></label><button class="btn ghost" id="lr-verify">Check</button></div>
+        <div id="lr-vout"></div>
+        <div class="tblwrap"><table class="tbl"><thead><tr><th>Reference</th><th>Date</th><th>Agency</th><th>Law</th><th>Our reply</th></tr></thead><tbody id="lr-reg"></tbody></table></div>
       </div>
       <div class="card">
         <div class="card-h"><h3>Notice to all users</h3></div>
@@ -262,5 +327,6 @@
 <div id="confirm" class="modal hidden"><div class="modal-card"><h3 id="cf-t"></h3><p id="cf-b" class="muted"></p><div class="row end"><button class="btn ghost" id="cf-no">Cancel</button><button class="btn danger" id="cf-yes">Confirm</button></div></div></div>
 <script src="/qr.js"></script>
 <script src="/admin/app.js"></script>
+<script src="/admin/legal.js"></script>
 </body>
 </html>

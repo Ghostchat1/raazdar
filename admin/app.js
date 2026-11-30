@@ -135,7 +135,7 @@ $$("#tierseg button").forEach((b) => (b.onclick = () => { TIER = b.dataset.t; $$
 $("#make").onclick = async () => {
   try {
     last = await api("vouchers", { tier: TIER, months: +$("#months").value, seats: +$("#seats").value, count: +$("#count").value });
-    $("#codelist").innerHTML = last.codes.map(esc).join("<br>"); $("#codes").classList.remove("hidden");
+    $("#codelist").innerHTML = last.codes.map(esc).join("<br>"); remask($("#codelist")); $("#codes").classList.remove("hidden");
     toast(`${last.codes.length} code${last.codes.length > 1 ? "s" : ""} made. Save them now: they're shown only once`, "ok"); refresh();
   } catch (e) { handle(e); }
 };
@@ -163,7 +163,7 @@ $("#lookup").onclick = async () => {
   try {
     const j = await api("lookup", { id: idv() });
     const row = (k, v) => `<b>${esc(k)}</b><span>${v}</span>`;
-    $("#lookupout").innerHTML = `<div class="result"><div class="kv">${row("ID", esc(j.id))}${row("Registered", j.registered ? "Yes" : "No")}${row("Removed", j.removed ? "Yes" : "No")}${row("Online now", j.online ? "Yes" : "No")}${row("Consent", j.consent ? esc(j.consent.version + " · " + j.consent.at) : "none recorded")}${row("Waiting messages", nf(j.waitingMessages) + " (encrypted, unreadable)")}${row("Linked devices", nf(j.linkedDevices))}${row("Notifications", j.notifications ? "On" : "Off")}${row("Public keys", j.keys ? "<code>" + esc(j.keys.sign.slice(0, 24)) + "…</code>" : "none")}${row("Checked at", esc(j.checkedAt))}</div><p class="tiny muted">This is everything that exists on the server for this ID. Messages, contacts and names don't exist here.</p><button class="btn ghost sm" id="lkcopy">Copy as text</button></div>`;
+    $("#lookupout").innerHTML = `<div class="result"><div class="kv sens">${row("ID", esc(j.id))}${row("Registered", j.registered ? "Yes" : "No")}${row("Removed", j.removed ? "Yes" : "No")}${row("Online now", j.online ? "Yes" : "No")}${row("Consent", j.consent ? esc(j.consent.version + " · " + j.consent.at) : "none recorded")}${row("Waiting messages", nf(j.waitingMessages) + " (encrypted, unreadable)")}${row("Linked devices", nf(j.linkedDevices))}${row("Notifications", j.notifications ? "On" : "Off")}${row("Public keys", j.keys ? "<code>" + esc(j.keys.sign.slice(0, 24)) + "…</code>" : "none")}${row("Checked at", esc(j.checkedAt))}</div><p class="tiny muted">This is everything that exists on the server for this ID. Messages, contacts and names don't exist here.</p><button class="btn ghost sm" id="lkcopy">Copy as text</button></div>`;
     $("#lkcopy").onclick = () => navigator.clipboard.writeText(JSON.stringify(j, null, 2)).then(() => toast("Copied", "ok"));
   } catch (e) { handle(e); }
 };
@@ -212,9 +212,9 @@ function drawReports() {
     const due = done ? `<span class="due">Done ${r.doneAt ? new Date(r.doneAt).toLocaleDateString("en-IN") : ""}</span>` : `<span class="due ${left < 0 ? "late" : left <= 3 ? "soon" : ""}">${left < 0 ? Math.abs(left) + " days overdue" : left + " days left"}</span>`;
     return `<div class="rep${r.cat === "child" ? " child" : ""}" data-t="${esc(r.ticket)}"><div class="rep-h"><b>${esc(r.ticket)}</b><span class="st ${r.status}">${ST[r.status]}</span><span>${esc(r.catName)}</span><span class="muted tiny">${new Date(r.t).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · ${r.src === "app" ? "from the app" : "website"}</span>${due}</div>
       <div class="rep-body">
-        ${r.about ? `<p class="tiny muted">About ID <code>${esc(r.about)}</code> <button class="btn ghost sm" data-lk="${esc(r.about)}">Look up / remove</button></p>` : ""}
-        <div class="rep-text">${esc(r.text)}</div>
-        <p class="tiny muted">Reply to: ${r.contact ? esc(r.contact) : "no contact given (they can read your reply below with their ticket)"}</p>
+        ${r.about ? `<p class="tiny muted">About ID <code class="sens">${esc(r.about)}</code> <button class="btn ghost sm" data-lk="${esc(r.about)}">Look up / remove</button></p>` : ""}
+        <div class="rep-text sens">${esc(r.text)}</div>
+        <p class="tiny muted">Reply to: ${r.contact ? `<span class="sens">${esc(r.contact)}</span>` : "no contact given (they can read your reply below with their ticket)"}</p>
         ${r.notes.length ? `<div class="notes">${r.notes.map((n) => `<div>${new Date(n.t).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · ${esc(n.n)}</div>`).join("")}</div>` : ""}
         <label class="field"><span>Reply the reporter can see with their ticket</span><textarea rows="2" data-reply>${esc(r.reply)}</textarea></label>
         <label class="field"><span>Private note (only you see it)</span><input data-note autocomplete="off" placeholder="e.g. ID removed, FIR filed at Cyber Cell"></label>
@@ -263,7 +263,7 @@ let tsSecret = "";
 $("#tsstart").onclick = async () => {
   try {
     const j = await api("totp_setup"); tsSecret = j.secret;
-    $("#tsqr").innerHTML = self.QR ? self.QR(j.uri, "#111") : ""; $("#tssecret").textContent = j.secret.replace(/(.{4})/g, "$1 ").trim();
+    $("#tsqr").innerHTML = self.QR ? self.QR(j.uri, "#111") : ""; $("#tssecret").textContent = j.secret.replace(/(.{4})/g, "$1 ").trim(); remask($("#tssecret")); remask($("#tsqr"));
     $("#ts-off").classList.add("hidden"); $("#ts-setup").classList.remove("hidden"); $("#tscode").focus();
   } catch (e) { handle(e); }
 };
@@ -277,7 +277,7 @@ $("#tsdisable").onclick = async () => {
 };
 $("#rotate").onclick = async () => {
   if (!(await confirmBox("Change the admin key?", "You'll get a new key once. Every other open panel is signed out, and the old key stops working at once.", "Change key"))) return;
-  try { const j = await api("rotatekey"); $("#newkeyval").textContent = j.key; $("#newkey").classList.remove("hidden"); toast("New admin key made. Save it now", "ok"); loadActivity(); } catch (e) { handle(e); }
+  try { const j = await api("rotatekey"); $("#newkeyval").textContent = j.key; remask($("#newkeyval")); $("#newkey").classList.remove("hidden"); toast("New admin key made. Save it now", "ok"); loadActivity(); } catch (e) { handle(e); }
 };
 $("#copykey").onclick = () => navigator.clipboard.writeText($("#newkeyval").textContent).then(() => toast("Key copied", "ok"));
 $("#backup").onclick = async () => { try { download(await api("backup"), "raazdar-server-backup-" + new Date().toISOString().slice(0, 10) + ".json"); toast("Backup downloaded. Keep it private", "ok"); } catch (e) { handle(e); } };
@@ -357,6 +357,7 @@ function printInvoice(no, plan, n, amt) {
   const tax = gst ? Math.round(amt * 0.18 * 100) / 100 : 0, total = amt + tax, [tier, m] = plan.split("-");
   const item = `Raazdar ${tier === "work" ? "Work" : "Plus"} subscription · ${m} month${m === "1" ? "" : "s"}${tier === "work" ? " · " + n + " seat" + (n > 1 ? "s" : "") : n > 1 ? " · " + n + " codes" : ""}`;
   const money = (v) => "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $("#invoice").className = "invoice";
   $("#invoice").innerHTML = `<div class="hdr"><div><h1>${gst ? "Tax Invoice" : "Invoice"}</h1><div class="muted">No. ${esc(no)} · ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}</div></div>
     <div class="r"><b>${esc(S.name || "Hyperviz Labs")}</b><br>${esc(S.address || "")}<br>${esc(S.email || "")}${gst && sg ? "<br>GSTIN: " + esc(sg) : ""}</div></div>
     <div class="two"><div><div class="muted">Bill to</div><b>${esc($("#ibuyer").value)}</b><br>${esc($("#iaddr").value)}<br>State: ${esc($("#istate").value)}${$("#ibgst").value.trim() ? "<br>GSTIN: " + esc($("#ibgst").value.trim().toUpperCase()) : ""}</div><div class="r"><div class="muted">Paid by</div>${esc($("#rvia").selectedOptions[0].textContent)}</div></div>
@@ -379,6 +380,35 @@ async function loadAnalytics() {
     $("#ch-ids").innerHTML = bars(days, ids); $("#ch-peak").innerHTML = bars(days, peak); $("#ch-env").innerHTML = bars(days, env); $("#ch-calls").innerHTML = bars(days, calls);
   } catch (e) { handle(e); }
 }
+
+// ---------- eye buttons & screenshot mode ----------
+// Secrets (admin key, voucher codes, two-step key, alert address) start hidden behind an eye button.
+// "Hide private details" blurs everything about people (IDs, contacts, report text, buyers) for screenshots.
+const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7c1.8 0 3.3-.5 4.7-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+function secret(el, label = "") {
+  if (!el || el.dataset.sec) return; el.dataset.sec = "1"; el.classList.add("masked");
+  const b = document.createElement("button"); b.type = "button"; b.className = "eye";
+  const set = () => { const m = el.classList.contains("masked"); b.innerHTML = (m ? EYE : EYE_OFF) + "<span>" + (m ? "Show" : "Hide") + (label ? " " + label : "") + "</span>"; b.setAttribute("aria-label", (m ? "Show " : "Hide ") + (label || "secret")); };
+  b.onclick = () => { el.classList.toggle("masked"); set(); };
+  el.addEventListener("click", () => { if (el.classList.contains("masked")) { el.classList.remove("masked"); set(); } });
+  el._eye = set; set(); el.insertAdjacentElement("afterend", b);
+}
+function remask(el) { if (el) { el.classList.add("masked"); if (el._eye) el._eye(); } }
+secret($("#newkeyval"), "key"); secret($("#codelist"), "codes"); secret($("#tssecret"), "key"); secret($("#tsqr"), "QR"); secret($("#alurl"), "address"); secret($("#alqr"), "QR");
+// password-style fields get an eye too
+$$("input[data-eye]").forEach((i) => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "eye in"; b.innerHTML = EYE; b.setAttribute("aria-label", "Show or hide");
+  b.onclick = () => { const show = i.type === "password"; i.type = show ? "text" : "password"; b.innerHTML = show ? EYE_OFF : EYE; i.focus(); };
+  i.parentElement.classList.add("eyewrap"); i.insertAdjacentElement("afterend", b);
+});
+function setPriv(on) {
+  document.body.classList.toggle("privacy", on); try { localStorage.setItem("rz-priv", on ? "1" : ""); } catch {}
+  $("#privbtn").innerHTML = (on ? EYE_OFF : EYE) + `<span>${on ? "Private details hidden" : "Hide private details"}</span>`; $("#privbtn").classList.toggle("on", on);
+}
+$("#privbtn").onclick = () => { setPriv(!document.body.classList.contains("privacy")); toast(document.body.classList.contains("privacy") ? "Private details are blurred. Safe for screenshots" : "Private details are visible", "ok"); };
+let PRIV0 = false; try { PRIV0 = !!localStorage.getItem("rz-priv"); } catch {}
+setPriv(PRIV0);
 
 // ---------- start ----------
 if (SESSION) enter().then(() => { const v = location.hash.slice(1); if (VIEWS[v]) show(v); });

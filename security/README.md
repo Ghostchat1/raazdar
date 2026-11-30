@@ -8,6 +8,7 @@
 - `feature_owner_panel.py` (19 checks): owner panel sign-in, sessions, two-step sign-in with real authenticator codes, key change, codes, look-up, notice, activity feed, backup
 - `feature_owner_money.py` (15 checks): ledger from online payments, recorded sales, GST invoices, refunds (Plus never made, Work code cancelled, no double refund), analytics, persistence across restarts. Start the server with `node -r security/rzp-mock.js server.js` and `RAZORPAY_KEY_ID=rzp_test RAZORPAY_KEY_SECRET=testsecret` (fake Razorpay, for tests only)
 - `feature_reports_alerts.py` (14 checks): report form and in-app reports with tickets, honeypot spam block, child-safety urgent alert, owner inbox with 15-day countdown, reply visible to the reporter with ticket + key, wrong key refused, phone alerts setup and test
+- `feature_eye_and_agency_letters.py` (25 checks): secrets start hidden behind an eye (admin key, codes, two-step key, alert address, website report key), "Hide private details" screenshot mode, agency letters (draft, numbered, clarify, records, BSA section 63 page, download, copy as email), register stores no user IDs, genuine/fake reference check
 - `feature_tor_call_switch.py` (9 checks): calling with Hide my IP on asks first, turns Tor off for the call only, and turns it back on after
 - `feature_tor_switch.py` (15 checks): "Hide my IP" switch in the Android app (simulated bridge): calls blocked while on, sockets reconnect through Tor
 - `before_*.txt` / `after_*.txt`: results before and after the fixes
