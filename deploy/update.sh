@@ -45,7 +45,7 @@ if systemctl is-active --quiet ghostchat; then
   APP="$APP" bash "$SRC/deploy/indexnow.sh" || true
   if [ -f /var/lib/raazdar/admin.key ]; then
     # the key is no longer printed here (it ended up in screenshots); show it only when asked
-    echo "🔑 Owner panel: https://raazdar.app/admin  ·  to see the admin key: cat /var/lib/raazdar/admin.key"
+    echo "🔑 Owner panel: https://raazdar.app/admin  ·  admin key: cat /var/lib/raazdar/admin.key  ·  turn on two-step sign-in in Security & server"
     echo "   (keep it secret; to change it: rm /var/lib/raazdar/admin.key && systemctl restart ghostchat)"
   fi
 else

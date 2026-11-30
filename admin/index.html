@@ -5,82 +5,168 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#09090a">
 <title>Raazdar · Owner panel</title>
+<link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/admin/style.css">
 </head>
 <body>
-<main>
-  <header><b>Raazdar</b> <span>Owner panel</span><button id="out" class="ghost hidden">Sign out</button></header>
 
-  <section id="login" class="card">
-    <h1>Sign in</h1>
-    <p class="muted">Paste the admin key. On the server, run <code>cat /var/lib/raazdar/admin.key</code> to see it.</p>
-    <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Admin key">
-    <button id="go">Open panel</button>
+<!-- Sign in -->
+<section id="login" class="login">
+  <div class="login-card">
+    <img src="/icon.svg" alt="" class="login-logo">
+    <h1>Owner panel</h1>
+    <p class="muted">Raazdar server administration. Everything here is about the server, never about users.</p>
+    <form id="login-form" autocomplete="off">
+      <label class="field"><span>Admin key</span>
+        <input id="key" name="rz-owner-secret" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your admin key"></label>
+      <label class="field hidden" id="otp-wrap"><span>6-digit code from your authenticator app</span>
+        <input id="otp" name="rz-owner-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+      <button class="btn gold wide" id="go" type="submit">Open panel</button>
+    </form>
     <p id="lerr" class="err"></p>
-  </section>
-
-  <div id="panel" class="hidden">
-    <section class="grid" id="stats"></section>
-
-    <section class="card">
-      <h2>Make voucher codes</h2>
-      <p class="muted">Sell these codes (UPI, Razorpay link, bank transfer). The buyer types the code in Raazdar → You → Raazdar Plus. Codes are shown <b>only once</b>: save them right away.</p>
-      <div class="row">
-        <label>Plan<select id="tier"><option value="plus">Plus (one person)</option><option value="work">Work (organisation)</option></select></label>
-        <label>Months<select id="months"><option>1</option><option>3</option><option>6</option><option selected>12</option><option>24</option></select></label>
-        <label id="seatsl" class="hidden">Seats (colleagues)<input id="seats" type="number" min="1" max="5000" value="10"></label>
-        <label>How many codes<input id="count" type="number" min="1" max="200" value="1"></label>
-      </div>
-      <button id="make">Make codes</button>
-      <div id="codes" class="hidden">
-        <textarea id="codelist" rows="6" readonly></textarea>
-        <div class="row"><button id="copy" class="ghost">Copy all</button><button id="csv" class="ghost">Download CSV</button></div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>Check or cancel a code</h2>
-      <p class="muted">For support and refunds. Cancelling makes an unused code worthless.</p>
-      <input id="ccode" placeholder="RZD-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" spellcheck="false">
-      <div class="row"><button id="check" class="ghost">Check</button><button id="cancel" class="danger">Cancel code</button></div>
-      <p id="cres"></p>
-    </section>
-
-    <section class="card">
-      <h2>Notice to all users</h2>
-      <p class="muted">A short banner shown in everyone's app (maintenance, new version). Leave empty to remove it.</p>
-      <textarea id="notice" rows="2" maxlength="280" placeholder="e.g. Raazdar will restart for 2 minutes at 2 AM for an update."></textarea>
-      <button id="savenotice">Save notice</button>
-    </section>
-
-    <section class="card">
-      <h2>Look up or remove an ID</h2>
-      <p class="muted">For serious abuse reports (child safety, threats, fraud). Removes the ID from the server and stops it signing up again. Follow the steps in <b>docs/legal/CHILD-SAFETY-PROCESS.md</b> first: save the report and file it with the police.</p>
-      <input id="banid" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" />
-      <div class="row"><button id="lookup" class="ghost">Look up (everything we hold)</button><button id="ban" class="danger">Remove ID</button><button id="unban" class="ghost">Undo removal</button></div>
-      <p id="banmsg" class="muted"></p>
-      <pre id="lookupout" class="hidden"></pre>
-    </section>
-
-    <section class="card">
-      <h2>Security logs</h2>
-      <p class="muted">Server logins, blocked attacks and owner-panel activity for the last 180 days (CERT-In directions). Nothing about users. <b>Download once a month and keep the file in India</b> (your laptop plus a pen drive or Google Drive).</p>
-      <button id="seclogs" class="ghost">Download security logs</button> <span id="seclogmsg" class="muted"></span>
-    </section>
-
-    <section class="card">
-      <h2>Suggested prices</h2>
-      <table>
-        <tr><th>Plan</th><th>Monthly</th><th>Yearly</th></tr>
-        <tr><td>Plus</td><td>₹79</td><td>₹699</td></tr>
-        <tr><td>Work (per colleague)</td><td>₹249</td><td>₹2,399</td></tr>
-        <tr><td>Self-hosted licence</td><td colspan="2">from ₹1.5 lakh/year + setup</td></tr>
-      </table>
-      <p class="muted">This panel never shows who bought or who uses a plan. The server doesn't know.</p>
-    </section>
+    <p class="tiny muted">Lost the key? On the server run <code>cat /var/lib/raazdar/admin.key</code></p>
   </div>
-</main>
+</section>
+
+<!-- Panel -->
+<div id="shell" class="shell hidden">
+  <aside class="side">
+    <div class="brand"><img src="/icon.svg" alt=""><div><b>Raazdar</b><span>Owner panel</span></div></div>
+    <nav id="nav">
+      <a data-v="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Overview</a>
+      <a data-v="codes"><svg viewBox="0 0 24 24"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>Codes &amp; plans</a>
+      <a data-v="safety"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Safety &amp; notices</a>
+      <a data-v="activity"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Activity &amp; logs</a>
+      <a data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Security &amp; server</a>
+    </nav>
+    <div class="side-foot"><span id="ver" class="tiny muted"></span></div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div><h2 id="vtitle">Overview</h2><p id="vsub" class="muted">Live server health. Refreshes every 15 seconds.</p></div>
+      <div class="top-r"><span id="live" class="pill ok"><i></i>Live</span><button class="btn ghost sm" id="out">Sign out</button></div>
+    </header>
+
+    <!-- OVERVIEW -->
+    <section class="view" data-view="overview">
+      <div id="health" class="banner"></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="cards4" id="minis"></div>
+      <div class="card"><div class="card-h"><h3>Plans in use</h3><span class="muted tiny">Codes are anonymous: this shows plans, never people</span></div><div id="plans"></div></div>
+    </section>
+
+    <!-- CODES -->
+    <section class="view hidden" data-view="codes">
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h"><h3>Make voucher codes</h3></div>
+          <p class="muted">Sell these by UPI, a Razorpay link or bank transfer. The buyer types the code in Raazdar → You → Raazdar Plus. Codes are shown <b>only once</b>.</p>
+          <div class="seg" id="tierseg"><button data-t="plus" class="on">Plus · one person</button><button data-t="work">Work · organisation</button></div>
+          <div class="row">
+            <label class="field"><span>Length</span><select id="months"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12" selected>12 months</option><option value="24">24 months</option></select></label>
+            <label class="field hidden" id="seatsl"><span>Seats</span><input id="seats" type="number" min="1" max="5000" value="10" autocomplete="off"></label>
+            <label class="field"><span>How many</span><input id="count" type="number" min="1" max="200" value="1" autocomplete="off"></label>
+          </div>
+          <button class="btn gold" id="make">Make codes</button>
+          <div id="codes" class="hidden">
+            <div class="codebox" id="codelist"></div>
+            <div class="row"><button class="btn ghost sm" id="copy">Copy all</button><button class="btn ghost sm" id="csv">Download CSV</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Check or cancel a code</h3></div>
+          <p class="muted">For support and refunds. Cancelling makes an unused code worthless.</p>
+          <label class="field"><span>Code</span><input id="ccode" placeholder="RZD-… or RZP-…" spellcheck="false" autocomplete="off" name="rz-code-check"></label>
+          <div class="row"><button class="btn ghost" id="check">Check</button><button class="btn danger" id="cancel">Cancel code</button></div>
+          <div id="cres"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Prices</h3><span class="muted tiny">Before GST</span></div>
+        <table class="tbl"><thead><tr><th>Plan</th><th>Monthly</th><th>Yearly</th></tr></thead><tbody>
+          <tr><td>Plus</td><td>₹79</td><td>₹699</td></tr>
+          <tr><td>Work (per colleague)</td><td>₹249</td><td>₹2,399</td></tr>
+          <tr><td>Self-hosted licence</td><td colspan="2">from ₹1.5 lakh a year + setup</td></tr>
+        </tbody></table>
+      </div>
+    </section>
+
+    <!-- SAFETY -->
+    <section class="view hidden" data-view="safety">
+      <div class="card">
+        <div class="card-h"><h3>Look up or remove an ID</h3><span class="pill warn tiny">Legal &amp; abuse</span></div>
+        <p class="muted">For lawful requests and serious abuse (child safety, threats, fraud). Follow <b>docs/legal/CHILD-SAFETY-PROCESS.md</b> first: save the report and file it with the police.</p>
+        <label class="field"><span>Raazdar ID</span><input id="banid" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" autocomplete="off" spellcheck="false" name="rz-lookup-id"></label>
+        <div class="row"><button class="btn ghost" id="lookup">Look up (everything we hold)</button><button class="btn danger" id="ban">Remove ID</button><button class="btn ghost" id="unban">Undo removal</button></div>
+        <div id="lookupout"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Notice to all users</h3></div>
+        <p class="muted">A short banner in everyone's app, for maintenance or a new version. Leave empty to remove it.</p>
+        <textarea id="notice" rows="2" maxlength="280" placeholder="e.g. Raazdar will restart for 2 minutes at 2 AM for an update." autocomplete="off"></textarea>
+        <div class="preview" id="npreview"><span class="tiny muted">Preview</span><div class="nbar" id="nbar">No notice is showing.</div></div>
+        <div class="row"><button class="btn gold" id="savenotice">Save notice</button><button class="btn ghost" id="clearnotice">Remove notice</button></div>
+      </div>
+    </section>
+
+    <!-- ACTIVITY -->
+    <section class="view hidden" data-view="activity">
+      <div class="card">
+        <div class="card-h"><h3>Owner-panel activity</h3><button class="btn ghost sm" id="actrefresh">Refresh</button></div>
+        <p class="muted">Every sign-in, code batch, removal and setting change, plus blocked sign-in attempts. Server events only; nothing about users.</p>
+        <ul class="feed" id="feed"></ul>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Security logs</h3><span class="pill tiny">CERT-In · 180 days</span></div>
+        <p class="muted">Server logins, blocked attacks and owner-panel activity. <b>Download once a month and keep the file in India</b> (your laptop plus a pen drive or Google Drive).</p>
+        <button class="btn gold" id="seclogs">Download security logs</button> <span id="seclogmsg" class="muted tiny"></span>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view hidden" data-view="settings">
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h"><h3>Two-step sign-in</h3><span id="tspill" class="pill"></span></div>
+          <p class="muted">Ask for a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy) as well as the admin key. A leaked key alone is then useless.</p>
+          <div id="ts-off"><button class="btn gold" id="tsstart">Turn on two-step sign-in</button></div>
+          <div id="ts-setup" class="hidden">
+            <ol class="steps"><li>Open your authenticator app and scan this code (or type the key).</li><li>Enter the 6-digit code it shows.</li></ol>
+            <div class="qrwrap"><div id="tsqr"></div><code id="tssecret"></code></div>
+            <div class="row"><label class="field"><span>6-digit code</span><input id="tscode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="btn gold" id="tsenable">Confirm and turn on</button></div>
+          </div>
+          <div id="ts-on" class="hidden"><div class="row"><label class="field"><span>Current 6-digit code</span><input id="tsoffcode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="btn danger" id="tsdisable">Turn off</button></div></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Admin key</h3></div>
+          <p class="muted">Change the key if it was ever shown, shared or screenshotted. The new key is shown once; every other open panel is signed out.</p>
+          <button class="btn gold" id="rotate">Change admin key</button>
+          <div id="newkey" class="hidden"><div class="codebox" id="newkeyval"></div><p class="tiny warn-t">Save it in your password manager now. It won't be shown again.</p><button class="btn ghost sm" id="copykey">Copy key</button></div>
+          <p class="tiny muted">You're signed out automatically after 30 minutes without activity.</p>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h"><h3>Server backup</h3></div>
+          <p class="muted">Business data you need when moving to a new server: used-code list, removed IDs, plan keys and the notice. No users, no messages. Keep it private.</p>
+          <button class="btn ghost" id="backup">Download server backup</button>
+          <p class="tiny muted">To restore: copy it to <code>/var/lib/raazdar/plans.json</code> on the new server before the first start.</p>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Server</h3></div>
+          <div id="srvinfo" class="kv"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toasts" class="toasts"></div>
+<div id="confirm" class="modal hidden"><div class="modal-card"><h3 id="cf-t"></h3><p id="cf-b" class="muted"></p><div class="row end"><button class="btn ghost" id="cf-no">Cancel</button><button class="btn danger" id="cf-yes">Confirm</button></div></div></div>
+<script src="/qr.js"></script>
 <script src="/admin/app.js"></script>
 </body>
 </html>

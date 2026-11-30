@@ -250,6 +250,30 @@ async function loadPlans() {
 }
 const plansReady = loadPlans();
 const adminLock = { t: 0, n: 0, until: 0 };
+// ---- owner panel: sessions, two-step login (authenticator app), 24-hour history ----
+// The admin key (or key + 6-digit code) is exchanged for a short-lived session token kept in RAM only.
+const adminSessions = new Map(); // token -> { exp }
+const ADMIN_IDLE = 30 * 60e3, TOTP_FILE = path.join(STATE_DIR, "admin.totp");
+const TB32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const b32enc = (buf) => { let bits = 0, val = 0, out = ""; for (const b of buf) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += TB32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits) out += TB32[(val << (5 - bits)) & 31]; return out; };
+const b32dec = (str) => { let bits = 0, val = 0; const out = []; for (const c of String(str).replace(/=+$/, "").toUpperCase()) { const i = TB32.indexOf(c); if (i < 0) continue; val = (val << 5) | i; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return Buffer.from(out); };
+function totpAt(secret, step) { const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(step)); const h = crypto.createHmac("sha1", b32dec(secret)).update(msg).digest(); const o = h[19] & 15; return String(((h.readUInt32BE(o) & 0x7fffffff) % 1e6)).padStart(6, "0"); }
+let totpUsed = new Set(); // codes already used (no replay within their window)
+function totpOk(secret, code) {
+  code = String(code || "").replace(/\s/g, ""); if (!/^\d{6}$/.test(code)) return false;
+  const step = Math.floor(Date.now() / 30000);
+  for (const d of [-1, 0, 1]) { const want = totpAt(secret, step + d); if (crypto.timingSafeEqual(Buffer.from(want), Buffer.from(code)) && !totpUsed.has(step + d + ":" + code)) { totpUsed.add(step + d + ":" + code); if (totpUsed.size > 50) totpUsed = new Set([...totpUsed].slice(-20)); return true; } }
+  return false;
+}
+const totpSecret = () => { try { return fs.readFileSync(TOTP_FILE, "utf8").trim() || null; } catch { return null; } };
+const adminHistory = []; // every 5 minutes for 24 h: counts only, nothing about any user
+const sampleHistory = () => {
+  adminHistory.push({ t: Date.now(), users: Object.keys(db.users).length, online: online.size, queueMB: +(queueBytes / 1048576).toFixed(2), ramMB: Math.round(process.memoryUsage().rss / 1048576), load: +os.loadavg()[0].toFixed(2) });
+  if (adminHistory.length > 288) adminHistory.shift();
+  for (const [k, v] of adminSessions) if (v.exp < Date.now()) adminSessions.delete(k);
+};
+setInterval(sampleHistory, 5 * 60e3).unref(); setTimeout(sampleHistory, 15e3).unref();
+function diskInfo() { try { const st = fs.statfsSync(STATE_DIR); return { freeGB: +(st.bavail * st.bsize / 1073741824).toFixed(1), totalGB: +(st.blocks * st.bsize / 1073741824).toFixed(1) }; } catch { return null; } }
 const VERSION = (() => { try { return (fs.readFileSync(path.join(PUBLIC_DIR, "app.js"), "utf8").match(/Raazdar v[0-9.]+/) || [""])[0]; } catch { return ""; } })();
 // Crockford base32 (no I, L, O, U): easy to read aloud and type
 const CB32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -490,9 +514,18 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== "POST" || req.headers.origin && req.headers.origin !== "https://" + (req.headers.host || "") && req.headers.origin !== "http://" + (req.headers.host || "")) return sendJson(res, 403, { error: "forbidden" });
       const now = Date.now();
       if (adminLock.until > now) return sendJson(res, 429, { error: "Locked for a few minutes after wrong keys" });
+      const op0 = url.pathname.slice(11), tok = String(req.headers["x-admin-session"] || ""), sess = tok && adminSessions.get(tok);
       let key = ""; try { key = fs.readFileSync(ADMIN_FILE, "utf8").trim(); } catch {}
       const given = Buffer.from(String(req.headers["x-admin-key"] || "")), want = Buffer.from(key);
-      if (!key || given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
+      const keyOk = !!key && given.length === want.length && crypto.timingSafeEqual(given, want), tsec = totpSecret();
+      let authed = !!(sess && sess.exp > now);
+      if (authed) sess.exp = now + ADMIN_IDLE; // sliding 30-minute idle timeout
+      else if (keyOk && op0 === "login") { // key (+ 6-digit code when two-step login is on) -> session
+        if (tsec && !totpOk(tsec, req.headers["x-admin-otp"])) { secLog("owner panel: right key but wrong 6-digit code from " + String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim()); return sendJson(res, 401, { error: tsec && !req.headers["x-admin-otp"] ? "otp" : "Wrong 6-digit code" }); }
+        const t = randomId().replace(/[+/=]/g, ""); adminSessions.set(t, { exp: now + ADMIN_IDLE }); secLog("owner panel: signed in" + (tsec ? " (two-step)" : ""));
+        return sendJson(res, 200, { session: t, twoStep: !!tsec, idleMin: ADMIN_IDLE / 60e3 });
+      } else if (keyOk && !tsec) authed = true; // scripts may still use the key directly while two-step login is off
+      if (!authed) {
         if (now - adminLock.t > 15 * 60e3) { adminLock.t = now; adminLock.n = 0; }
         if (++adminLock.n >= 8) adminLock.until = now + 15 * 60e3;
         // a failed owner-panel login is an attack on us, not a user: record where it came from
@@ -500,9 +533,35 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 401, { error: "Wrong admin key" });
       }
       const body = await readBody(req, 4096);
-      const op = url.pathname.slice(11);
+      const op = op0;
+      if (op === "logout") { adminSessions.delete(tok); return sendJson(res, 200, { ok: true }); }
+      if (op === "history") return sendJson(res, 200, { points: adminHistory });
+      if (op === "activity") { // the owner panel's own audit trail and blocked logins (server events only, never users)
+        let lines = []; try { lines = fs.readFileSync(path.join(SECLOG_DIR, "admin.log"), "utf8").trim().split("\n").slice(-60).reverse(); } catch {}
+        return sendJson(res, 200, { lines });
+      }
+      if (op === "rotatekey") { // new admin key, shown once; every other session is signed out
+        const nk = crypto.randomBytes(24).toString("base64url"); fs.writeFileSync(ADMIN_FILE, nk + "\n", { mode: 0o600 });
+        for (const k of adminSessions.keys()) if (k !== tok) adminSessions.delete(k);
+        secLog("owner panel: admin key changed"); return sendJson(res, 200, { key: nk });
+      }
+      if (op === "totp_setup") { const sec = b32enc(crypto.randomBytes(20)); return sendJson(res, 200, { secret: sec, uri: `otpauth://totp/Raazdar:owner?secret=${sec}&issuer=Raazdar&digits=6&period=30` }); }
+      if (op === "totp_enable") {
+        const sec = String(body.secret || ""); if (!/^[A-Z2-7]{32}$/.test(sec) || !totpOk(sec, body.code)) return sendJson(res, 400, { error: "That code didn't match. Check your phone's time and try the newest code" });
+        fs.writeFileSync(TOTP_FILE, sec + "\n", { mode: 0o600 }); secLog("owner panel: two-step login turned on"); return sendJson(res, 200, { ok: true });
+      }
+      if (op === "totp_disable") {
+        if (!tsec || !totpOk(tsec, body.code)) return sendJson(res, 400, { error: "Wrong 6-digit code" });
+        try { fs.unlinkSync(TOTP_FILE); } catch {} secLog("owner panel: two-step login turned off"); return sendJson(res, 200, { ok: true });
+      }
+      if (op === "backup") { // business data needed to move servers (used-code list, removed IDs, plan keys, notice). No users, no messages.
+        secLog("owner panel: server backup downloaded");
+        let raw = ""; try { raw = fs.readFileSync(STATE_FILE, "utf8"); } catch {}
+        res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="raazdar-server-backup-${new Date().toISOString().slice(0, 10)}.json"`, "Cache-Control": "no-store" });
+        return res.end(raw);
+      }
       if (op === "seclogs") { secLog("owner panel: security logs downloaded"); res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename="raazdar-security-logs-${new Date().toISOString().slice(0, 10)}.txt"`, "Cache-Control": "no-store" }); return res.end(secLogsText()); }
-      if (!["stats", "check", "lookup", "ban", "unban"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
+      if (!["stats", "check", "lookup", "ban", "unban", "history", "activity", "totp_setup"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
       if (op === "stats") {
         let plus = 0, work = 0, sockets = 0; for (const ws of wss.clients) { sockets++; if (ws.tier === "plus") (ws.org ? work++ : plus++); else if (ws.tier === "work") work++; }
         return sendJson(res, 200, {
@@ -512,6 +571,7 @@ const server = http.createServer(async (req, res) => {
           issued: plans.issued, redeemed: plans.redeemed, paid: plans.paid || {}, payments: !!(RZP.id && RZP.secret), used: plans.spentSet.size, revoked: plans.revokedSet.size, notice: plans.notice || "",
           limits: LIMITS, calls: !!(process.env.TURN_SECRET && process.env.TURN_HOST),
           caps: { users: MAX_USERS, sockets: MAX_CONNS, queueMB: Math.round(GLOBAL_QUEUE_BYTES / 1048576), filesMB: Math.round(BLOB_TOTAL / 1048576) }, freeMB: Math.round(memAvailable() / 1048576), tight: memTight(),
+          disk: diskInfo(), twoStep: !!totpSecret(), banned: (plans.banned || []).length, linked: Object.values(db.users).reduce((n, u) => n + (u.dl ? u.dl.devs.length : 0), 0), node: process.version, persistent: !!persistent,
         });
       }
       if (op === "vouchers") {
