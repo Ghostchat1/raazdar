@@ -61,6 +61,7 @@ systemctl daemon-reload; systemctl enable --now raazdar-guardian.timer >/dev/nul
 
 systemctl daemon-reload
 systemctl restart ghostchat
+systemctl is-enabled --quiet raazdar-demo 2>/dev/null && systemctl restart raazdar-demo || true # the private demo server, if installed
 sleep 2
 if systemctl is-active --quiet ghostchat; then
   echo "✅ Raazdar updated: v$(grep -oE 'APP_VER = "Raazdar [0-9.]+' $APP/public/app.js | grep -oE '[0-9.]+$')"

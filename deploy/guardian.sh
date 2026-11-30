@@ -40,6 +40,15 @@ else
   fi
 fi
 
+# 1b. A private demo / family server on the same machine (deploy/add-private-demo.sh), if there is one
+if systemctl is-enabled --quiet raazdar-demo 2>/dev/null; then
+  if curl -fsS -m 5 "http://127.0.0.1:3100/healthz" >/dev/null 2>&1; then CHECKS+=("private-server:ok")
+  else systemctl restart raazdar-demo; sleep 6
+    if curl -fsS -m 5 "http://127.0.0.1:3100/healthz" >/dev/null 2>&1; then ACT+=("The private server wasn't answering, so it was restarted"); CHECKS+=("private-server:restarted")
+    else PROB+=("Private server won't start"); CHECKS+=("private-server:down"); once_a_day demo && notify "Private server is down" "The private Raazdar server won't restart. Run: journalctl -u raazdar-demo -n 30" 4; fi
+  fi
+fi
+
 # 2. The other services, if this server uses them
 for svc in caddy coturn tor; do
   systemctl is-enabled --quiet "$svc" 2>/dev/null || continue

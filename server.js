@@ -243,6 +243,8 @@ async function loadPlans() {
     plans = { v: 1, mac: crypto.randomBytes(32).toString("base64"), jwk: await subtle.exportKey("jwk", kp.privateKey), counter: 0, spent: [], revoked: [], issued: {}, redeemed: {}, notice: "" };
     savePlans();
   }
+  // A family's server can be installed already private: PRIVATE_NAME="Kapoor Family" (only applied once, on first start)
+  if (process.env.PRIVATE_NAME && !plans.priv) { plans.priv = { on: true, name: String(process.env.PRIVATE_NAME).replace(/[\r\n<>]/g, "").slice(0, 60) }; savePlans(); }
   if (!plans.vk) { plans.vk = {}; for (const pl of Object.values(VOPRF.PLANS)) plans.vk[pl] = VOPRF.keygen((k) => crypto.randomBytes(k)); savePlans(); }
   plans.spentSet = new Set(plans.spent); plans.revokedSet = new Set(plans.revoked);
   licKey = await subtle.importKey("jwk", plans.jwk, CURVE, false, ["sign"]);
@@ -762,7 +764,7 @@ const server = http.createServer(async (req, res) => {
       if (op === "stats") {
         let plus = 0, work = 0, sockets = 0; for (const ws of wss.clients) { sockets++; if (ws.tier === "plus") (ws.org ? work++ : plus++); else if (ws.tier === "work") work++; }
         return sendJson(res, 200, {
-          version: VERSION, uptime: Math.round(process.uptime()), users: Object.keys(db.users).length, online: online.size, sockets,
+          version: VERSION, private: isPrivate() ? { name: String(plans.priv.name || "") } : null, uptime: Math.round(process.uptime()), users: Object.keys(db.users).length, online: online.size, sockets,
           onlinePlus: plus, onlineWork: work, queueMB: +(queueBytes / 1048576).toFixed(1), filesMB: +(blobBytes / 1048576).toFixed(1), files: blobs.size,
           ramMB: Math.round(process.memoryUsage().rss / 1048576), ramTotalMB: Math.round(os.totalmem() / 1048576), load: os.loadavg()[0].toFixed(2),
           issued: plans.issued, redeemed: plans.redeemed, paid: plans.paid || {}, payments: !!(RZP.id && RZP.secret), used: plans.spentSet.size, revoked: plans.revokedSet.size, notice: plans.notice || "",

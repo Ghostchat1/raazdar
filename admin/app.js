@@ -115,8 +115,10 @@ async function refresh() {
     $("#kpis").innerHTML = kpi("users", "Registered IDs", nf(s.users), `of ${nf(s.caps.users)} capacity`, "users") + kpi("live", "Online now", nf(s.online), `${s.sockets} connections`, "online")
       + kpi("mail", "Messages waiting", s.queueMB + " MB", `${s.files} files · ${s.filesMB} MB`, "queueMB") + kpi("chip", "Memory used", ramPct + "%", `${s.freeMB} MB free of ${nf(s.ramTotalMB)} MB`, null, ramPct);
     $$(".bar b[data-w]").forEach((b) => (b.style.width = b.dataset.w + "%")); // set by script: the panel's CSP allows no inline styles
-    $("#minis").innerHTML = mini("Plus online", s.onlinePlus) + mini("Work online", s.onlineWork) + mini("Linked devices", s.linked ?? 0) + mini("Calls relay", s.calls ? "On" : "Off", s.calls ? "ok" : "bad")
-      + mini("Online payments", s.payments ? "Razorpay on" : "Not connected", s.payments ? "ok" : "off") + mini("CPU load", s.load) + mini("Disk", s.disk ? `${s.disk.freeGB} GB free` : "n/a", diskPct > 90 ? "bad" : "") + mini("Removed IDs", s.banned ?? 0);
+    applyEdition(s);
+    $("#minis").innerHTML = (s.private ? mini("Invite-only", "On", "ok") + mini("Linked devices", s.linked ?? 0) + mini("Calls relay", s.calls ? "On" : "Off", s.calls ? "ok" : "bad") + mini("Backups", "Daily (Guardian)")
+      : mini("Plus online", s.onlinePlus) + mini("Work online", s.onlineWork) + mini("Linked devices", s.linked ?? 0) + mini("Calls relay", s.calls ? "On" : "Off", s.calls ? "ok" : "bad")
+      + mini("Online payments", s.payments ? "Razorpay on" : "Not connected", s.payments ? "ok" : "off")) + mini("CPU load", s.load) + mini("Disk", s.disk ? `${s.disk.freeGB} GB free` : "n/a", diskPct > 90 ? "bad" : "") + mini("Removed IDs", s.banned ?? 0);
     const plans = new Set([...Object.keys(s.issued || {}), ...Object.keys(s.redeemed || {}), ...Object.keys(s.paid || {})]);
     $("#plans").innerHTML = plans.size ? `<table class="tbl"><thead><tr><th>Plan</th><th>Codes made</th><th>Paid online</th><th>Redeemed</th></tr></thead><tbody>${[...plans].sort().map((p) => `<tr><td>${esc(p.replace("-", " · ").replace(/(\d+)m$/, (x, n) => n + (n === "1" ? " month" : " months")).replace("plus", "Plus").replace("work", "Work"))}</td><td>${nf((s.issued || {})[p])}</td><td>${nf((s.paid || {})[p])}</td><td>${nf((s.redeemed || {})[p])}</td></tr>`).join("")}</tbody></table><p class="tiny muted">${nf(s.used)} codes used or cancelled in total.</p>` : `<p class="muted">No codes made or redeemed yet.</p>`;
     $("#ver").textContent = s.version + " · Node " + (s.node || "");
@@ -125,6 +127,23 @@ async function refresh() {
     settings(s);
     return true;
   } catch (e) { if (e.status === 401 || e.status === 429) { signOut(); $("#lerr").textContent = e.status === 429 ? e.message : ""; } else { $("#live").className = "pill bad"; $("#live").innerHTML = "<i></i>Offline"; } return false; }
+}
+// A family's private server shows a simpler "Family console": no sales, codes or revenue screens,
+// and it opens on Members & continuity.
+let EDITION = "";
+function applyEdition(s) {
+  const fam = !!s.private, key = fam ? "family:" + s.private.name : "public"; if (EDITION === key) return;
+  const first = !EDITION; EDITION = key;
+  document.body.classList.toggle("family", fam);
+  for (const v of ["money", "codes", "analytics"]) { const a = $(`#nav a[data-v="${v}"]`); if (a) a.classList.toggle("hidden", fam); }
+  const pc = $("#plans") && $("#plans").closest(".card"); if (pc) pc.classList.toggle("hidden", fam);
+  $(".brand span").textContent = fam ? (s.private.name || "Family") + " · Family console" : "Owner panel";
+  document.title = fam ? "Raazdar · Family console" : "Raazdar · Owner panel";
+  const pa = $('#nav a[data-v="private"]'); if (pa) pa.lastChild.textContent = fam ? "Members & continuity" : "Private & continuity";
+  VIEWS.private[0] = fam ? "Members & continuity" : "Private & continuity";
+  VIEWS.overview[1] = fam ? "Your family's private server. Refreshes every 15 seconds." : "Live server health. Refreshes every 15 seconds.";
+  VIEWS.safety[1] = fam ? "Remove a lost phone's ID, replies to authorities and a notice to everyone." : VIEWS.safety[1];
+  const cur = ($("#nav a.on") || {}).dataset; if (fam && first && (!cur || cur.v === "overview") && !location.hash) show("private"); else if (cur) show(cur.v);
 }
 async function loadHistory() { try { HIST = (await api("history")).points || []; if (LAST) refresh(); } catch {} }
 setInterval(() => { if (SESSION && !document.hidden) refresh(); }, 15000);
