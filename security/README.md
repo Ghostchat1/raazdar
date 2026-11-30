@@ -3,6 +3,9 @@
 - `attack_server.py`: 28 black-box attacks on the relay (HTTP + WebSocket). Run: `python3 attack_server.py 3000`
 - `attack_client.py`: 13 attacks by a malicious user against other users in real browsers (needs Playwright and Chrome)
 - `mitm_agency.py`: 23 attacks by a hostile agency that controls the server and network (key swaps, wiretap, tampering, replay, impersonation, full man-in-the-middle on chats and calls; checks safety numbers and call codes). Start the server with `CALLS_INSECURE_TEST=1`. Results: `mitm_agency_result.txt`
+- `feature_linked_devices.py` (26 checks): linking a computer, separate keys and sessions per device, both devices receive, sent-message sync, groups, unsigned device lists ignored, removal erases the device
+- `feature_linked_devices_restart_panic.py` (7 checks): server restart (RAM only) brings back the main phone and linked device; panic on the phone erases linked devices
+- `feature_tor_switch.py` (15 checks): "Hide my IP" switch in the Android app (simulated bridge): calls blocked while on, sockets reconnect through Tor
 - `before_*.txt` / `after_*.txt`: results before and after the fixes
 
 Requires: `pip install cryptography websocket-client playwright`. Start the server first (`npm start`).

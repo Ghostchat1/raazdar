@@ -96,6 +96,14 @@ envelope  = AES-256-GCM(outer_key, pad({ from: Alice.id, ratchet message }), aad
 <li>The app also sends random <b>cover traffic</b> (sealed envelopes to itself, discarded on arrival) so real activity is harder to see.</li>
 <li>Messages are deleted from the server once the recipient acknowledges them, or after 7 days if never delivered.</li>
 </ul>
+<h3 id="linked">Linked devices</h3>
+<ul>
+<li>An ID can be open on its main phone and up to 4 linked devices. As with Signal, linked devices share the ID's identity key (so the safety number doesn't change), but each device makes its <b>own</b> signed prekeys and keeps its <b>own</b> double-ratchet session with every contact device. Nothing of the phone's sessions or prekeys is copied.</li>
+<li>Senders seal a separate envelope for every device of the recipient and address it <code>ID.device</code>; each device has its own queue and authenticates its inbox socket with the device name added.</li>
+<li>The device list is signed by the identity key (<code>"rzdevs1|" ‖ ID ‖ "|" ‖ time ‖ "|" ‖ devices</code>), and each device's prekey id begins with its 6-letter device name and is signed too. Apps ignore devices the identity didn't sign and never accept an older list, so the server can't add a device or bring back a removed one.</li>
+<li>Linking uses the same one-time, 10-minute, end-to-end encrypted transfer as moving a phone: the key is in the link (after "#") and never reaches the server, and the account copy is still locked with the passcode. Messages you send on one device are copied to your other devices through the same sealed, per-device sessions.</li>
+<li>Removing a device publishes a new signed list; the server drops that device's queue and connections at once and it erases itself. Panic on the main phone also erases every linked device.</li>
+</ul>
 
 <h2 id="files">8. Files</h2>
 <p>Files over 1 MB are encrypted on the device with a fresh random AES-256-GCM key. The ciphertext is uploaded to the server; the key and a hash travel only inside the end-to-end encrypted message. Uploaded files are deleted after 7 days or after their downloads run out. Photos are re-encoded to remove location and camera data before sending.</p>
@@ -137,6 +145,7 @@ Code:                 RZP- ‖ base32(version ‖ plan ‖ t ‖ y)</pre>
 
 <h2 id="limits">14. Known limitations</h2>
 <ul>
+<li><b>Linked devices share the identity key</b> (as in Signal). A linked device that is stolen while unlocked can act as you until you remove it, and reactions, edits and deletions don't yet sync between your own devices.</li>
 <li><b>No independent audit yet.</b> Our own tests (32 server, 11 user and 23 hostile-server attacks) run on every change; an external audit is planned and will be published.</li>
 <li><b>Code delivery on the web and desktop.</b> The web app is loaded from our server, and the desktop apps currently load it too; a hostile server could change that code. The Android app (and the upcoming iPhone app) carries its code inside.</li>
 <li><b>Metadata the server still sees:</b> which IDs are online, the recipient of each envelope, approximate sizes and timing, and IP addresses unless you use Tor (not logged).</li>

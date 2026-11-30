@@ -233,11 +233,11 @@ const fromB64Blob = (s) => { const j = JSON.parse(s); return { v: 3, salt: unb64
 
 // ---------------- identity & prekeys ----------------
 let K = null; // live keys: {sign, ecdh, spk: Map(id -> {ecdh, kem})}
-async function genSpk() {
+async function genSpk(dev = (S && S.me && S.me.dev) || "") {
   const kp = await subtle.generateKey(ECDH, true, ["deriveBits"]);
   const pub = new Uint8Array(await subtle.exportKey("raw", kp.publicKey));
   const pq = PQ.kem.keygen();
-  const id = rid(9);
+  const id = dev + rid(9); // a linked device's prekeys carry its name, so they can't be passed off as another device's
   const sig = await subtle.sign(SIG, K.sign, concat(enc.encode(id), pub, pq.publicKey));
   return { id, priv: await subtle.exportKey("jwk", kp.privateKey), pub: b64(pub), kem: b64(pq.publicKey), kemPriv: b64(pq.secretKey), sig: b64(sig), created: Date.now() };
 }
@@ -270,6 +270,7 @@ async function spkPriv(id) {
   K.spk.set(id, k); return k;
 }
 async function register(state = S) {
+  if (state.me.dev) return registerDevice(state);
   const cur = state.spks[state.spks.length - 1];
   if (!state.me.pow) { state.me.pow = await solvePow(state.me.signPub, 18); if (state === S) persist(); } // solved once per account
   const send = () => fetch(BASE() + "/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sign: state.me.signPub, ecdh: state.me.ecdhPub, sig: state.me.sig, spk: spkPublic(cur), pow: state.me.pow, ...(state.me.consent ? { consent: state.me.consent } : {}) }) });
@@ -277,6 +278,17 @@ async function register(state = S) {
   if (r.status === 400 && j.bits) { await sleep(0); state.me.pow = await solvePow(state.me.signPub, j.bits); if (state === S) persist(); r = await send(); j = await r.json().catch(() => ({})); }
   if (r.status === 503) throw new Error("The server is full right now — try again later");
   if (!r.ok || j.id !== state.me.id) throw new Error("Couldn't reach the server");
+}
+async function registerDevice(state = S) { // linked device: register this device's own prekey under the shared ID
+  const cur = state.spks[state.spks.length - 1];
+  if (!state.me.pow) { state.me.pow = await solvePow(state.me.signPub, 18); if (state === S) persist(); }
+  const send = () => fetch(BASE() + "/api/device", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sign: state.me.signPub, ecdh: state.me.ecdhPub, sig: state.me.sig, pow: state.me.pow, dl: state.dl, dev: state.me.dev, spk: spkPublic(cur) }) });
+  let r = await send(), j = await r.json().catch(() => ({}));
+  if (r.status === 400 && j.bits) { state.me.pow = await solvePow(state.me.signPub, j.bits); if (state === S) persist(); r = await send(); j = await r.json().catch(() => ({})); }
+  if (r.status === 403 && j.error === "unlinked") { if (state === S) unlinkedHere(); throw new Error("This device was unlinked"); }
+  if (r.status === 503) throw new Error("The server is full right now — try again later");
+  if (!r.ok || j.id !== state.me.id) throw new Error("Couldn't reach the server");
+  if (state === S && S.me.fresh) { delete S.me.fresh; persist(); setTimeout(announceDevices, 1500); } // just linked: contacts' apps start sealing for this device
 }
 async function maintainKeys() {
   const now = Date.now(); let changed = false;
@@ -300,17 +312,39 @@ async function fetchVerifiedKeys(id) {
   if ((await idFromSignKey(signRaw)) !== id) throw new Error("Key mismatch — possible tampering");
   const sk = await importPub(signRaw, ECDSA, ["verify"]);
   if (!(await subtle.verify(SIG, sk, unb64(k.sig), unb64(k.ecdh)))) throw new Error("Bad identity signature — possible tampering");
-  if (!k.spk || !k.spk.kem || !(await subtle.verify(SIG, sk, unb64(k.spk.sig), concat(enc.encode(k.spk.id), unb64(k.spk.pub), unb64(k.spk.kem))))) throw new Error("Bad prekey signature — possible tampering");
-  return { sign: k.sign, ecdh: k.ecdh, spk: { id: k.spk.id, pub: k.spk.pub, kem: k.spk.kem }, spkAt: Date.now() };
+  const spkGood = async (p, dev) => !!p && !!p.kem && typeof p.id === "string" && (dev ? p.id.length === 18 && p.id.startsWith(dev) : p.id.length === 12) && (await subtle.verify(SIG, sk, unb64(p.sig), concat(enc.encode(p.id), unb64(p.pub), unb64(p.kem))));
+  // linked devices: only devices in the list signed by their identity key, each with its own signed prekey
+  const devs = {}; let dlTs = 0;
+  if (k.dl && Array.isArray(k.dl.devs) && k.dl.devs.length <= 4 && k.dl.devs.every((d) => DEV_RE.test(d)) &&
+      (await subtle.verify(SIG, sk, unb64(k.dl.sig || ""), enc.encode(`rzdevs1|${id}|${+k.dl.ts}|${k.dl.devs.join(",")}`)))) {
+    dlTs = +k.dl.ts;
+    for (const d of k.dl.devs) { const p = (k.devs || {})[d]; if (await spkGood(p, d)) devs[d] = { id: p.id, pub: p.pub, kem: p.kem }; }
+  }
+  const main = k.spk && (await spkGood(k.spk, "")) ? { id: k.spk.id, pub: k.spk.pub, kem: k.spk.kem } : null;
+  if (k.spk && !main) throw new Error("Bad prekey signature — possible tampering");
+  if (!main && !Object.keys(devs).length) throw new Error("Bad prekey signature — possible tampering");
+  return { sign: k.sign, ecdh: k.ecdh, spk: main, devs, dlTs, spkAt: Date.now() };
 }
-async function freshSpk(c) {
-  if (!c.spk || Date.now() - (c.spkAt || 0) > 10 * 60e3) {
+async function refreshKeys(c, force) {
+  if (force || (!c.spk && !c.devs) || Date.now() - (c.spkAt || 0) > 10 * 60e3) {
     const k = await fetchVerifiedKeys(c.id);
     if (k.sign !== c.sign || k.ecdh !== c.ecdh) throw new Error("This contact's identity changed — not sending");
-    c.spk = k.spk; c.spkAt = k.spkAt; if (c.id !== S.me.id) persist();
+    c.spk = k.spk; c.spkAt = k.spkAt;
+    if (k.dlTs >= (c.dlTs || 0)) { c.devs = k.devs; c.dlTs = k.dlTs; } // never accept an older device list
+    if (c.id !== S.me.id) persist();
   }
-  return c.spk;
 }
+async function freshSpk(c) { await refreshKeys(c); if (!c.spk) throw new Error("No main device"); return c.spk; }
+/** Every device of a contact that gets its own sealed copy: [{dev:"", spk}, {dev:"abc123", spk}, …] */
+async function targetsOf(c) {
+  await refreshKeys(c);
+  const t = []; if (c.spk) t.push({ dev: "", spk: c.spk });
+  for (const [d, spk] of Object.entries(c.devs || {})) t.push({ dev: d, spk });
+  return t;
+}
+const DEV_RE = /^[a-z0-9]{6}$/;
+const myDev = () => (S && S.me.dev) || "";
+const addrOf = (id, dev) => (dev ? id + "." + dev : id);
 const selfContact = () => { const s = S.spks[S.spks.length - 1]; return { id: S.me.id, sign: S.me.signPub, ecdh: S.me.ecdhPub, spk: { id: s.id, pub: s.pub, kem: s.kem }, spkAt: Date.now() }; };
 
 // ---------------- Double Ratchet (Signal-style: a new key for EVERY message) ----------------
@@ -372,8 +406,8 @@ const x3dhSK = (dh1, dh2, ss, ephRaw) => hkdfBits(concat(dh1, dh2, ss), ephRaw, 
 
 // ---------------- seal / unseal (hybrid PQ sealed sender + ratchet) ----------------
 // mode "x": one-shot (cover traffic to yourself).  mode "r": ratchet message to a contact.
-async function seal(c, body) {
-  const spk = await freshSpk(c);
+async function seal(c, body, tgt) {
+  const dev = tgt ? tgt.dev : "", spk = tgt ? tgt.spk : await freshSpk(c), skey = addrOf(c.id, dev);
   const spkPub = await importPub(unb64(spk.pub), ECDH);
   const eph = await subtle.generateKey(ECDH, false, ["deriveBits"]);
   const ephRaw = new Uint8Array(await subtle.exportKey("raw", eph.publicKey));
@@ -381,13 +415,13 @@ async function seal(c, body) {
   const dh1 = await dh(eph.privateKey, spkPub);
   const route = S.me.id + ">" + c.id;
   let inner;
-  if (c.id === S.me.id) {
+  if (c.id === S.me.id && dev === myDev()) { // cover traffic to this same device
     const dh2 = await dh(K.ecdh, spkPub), iv = rand(12);
     const ct = await aesEnc(await hkdf(concat(dh1, dh2, ss), ephRaw, "gc3-inner|" + route), iv, enc.encode(JSON.stringify(body)), enc.encode(route));
     inner = { m: "x", iv: b64(iv), ct: b64(ct) };
   } else {
-    inner = await withLock(c.id, async () => {
-      const ss_ = sessFor(c.id);
+    inner = await withLock(skey, async () => { // one session per pair of devices
+      const ss_ = sessFor(skey);
       let st = ss_.active && ss_.s[ss_.active];
       if (!st) { // start a new session from this envelope's handshake
         const sk = await x3dhSK(dh1, await dh(K.ecdh, spkPub), ss, ephRaw);
@@ -409,7 +443,7 @@ async function seal(c, body) {
   }
   const outerKey = await hkdf(concat(dh1, ss), ephRaw, "gc3-outer");
   const iv1 = rand(12);
-  const outer = await aesEnc(outerKey, iv1, pad(JSON.stringify({ from: S.me.id, ...inner })), concat(ephRaw, kct));
+  const outer = await aesEnc(outerKey, iv1, pad(JSON.stringify({ from: S.me.id, ...(myDev() ? { fd: myDev() } : {}), ...inner })), concat(ephRaw, kct));
   return JSON.stringify({ v: 4, spk: spk.id, e: b64(ephRaw), q: b64(kct), iv: b64(iv1), ct: b64(outer) });
 }
 async function unseal(envStr) {
@@ -419,25 +453,26 @@ async function unseal(envStr) {
   const ss = PQ.kem.decapsulate(kct, priv.kem);
   const dh1 = await dh(priv.ecdh, await importPub(ephRaw, ECDH));
   const outer = JSON.parse(unpad(await aesDec(await hkdf(concat(dh1, ss), ephRaw, "gc3-outer"), unb64(env.iv), unb64(env.ct), concat(ephRaw, kct))));
-  const from = String(outer.from || "");
-  if (!ID_RE.test(from)) throw new Error("bad sender");
+  const from = String(outer.from || ""), fd = outer.fd === undefined ? "" : String(outer.fd);
+  if (!ID_RE.test(from) || (fd && !DEV_RE.test(fd))) throw new Error("bad sender");
+  const skey = addrOf(from, fd), own = from === S.me.id;
   const route = from + ">" + S.me.id;
   if (outer.m === "x") {
-    if (from !== S.me.id) throw new Error("one-shot only for self");
+    if (!own || fd !== myDev()) throw new Error("one-shot only for self");
     const dh2 = await dh(priv.ecdh, await importPub(unb64(S.me.ecdhPub), ECDH));
     JSON.parse(dec.decode(await aesDec(await hkdf(concat(dh1, dh2, ss), ephRaw, "gc3-inner|" + route), unb64(outer.iv), unb64(outer.ct), enc.encode(route))));
     return { self: true };
   }
-  if (outer.m !== "r" || from === S.me.id) throw new Error("bad mode");
-  const known = S.contacts[from] || (S.hidden || {})[from];
+  if (outer.m !== "r" || (own && fd === myDev())) throw new Error("bad mode");
+  const known = own ? { sign: S.me.signPub, ecdh: S.me.ecdhPub } : S.contacts[from] || (S.hidden || {})[from];
   const keys = known || (await fetchVerifiedKeys(from));
   const h = outer.h || {};
-  const body = await withLock(from, async () => {
-    const ss_ = sessFor(from);
+  const body = await withLock(skey, async () => {
+    const ss_ = sessFor(skey);
     let st = ss_.s[h.sid] ? structuredClone(ss_.s[h.sid]) : null;
     if (!st) {
-      if (!h.init) { const e = new Error("unknown session"); e.heal = from; throw e; }
-      const sp = S.spks.find((x) => x.id === h.init.spk); if (!sp) { const e = new Error("expired prekey"); e.heal = from; throw e; }
+      if (!h.init) { const e = new Error("unknown session"); e.heal = skey; throw e; }
+      const sp = S.spks.find((x) => x.id === h.init.spk); if (!sp) { const e = new Error("expired prekey"); e.heal = skey; throw e; }
       const p0 = await spkPriv(sp.id), e0 = unb64(h.init.e);
       const sk = await x3dhSK(await dh(p0.ecdh, await importPub(e0, ECDH)), await dh(p0.ecdh, await importPub(unb64(keys.ecdh), ECDH)), PQ.kem.decapsulate(unb64(h.init.q), p0.kem), e0);
       st = { sid: h.sid, RK: b64(sk), DHs: { pub: sp.pub, priv: sp.priv }, DHr: null, CKs: null, CKr: null, Ns: 0, Nr: 0, PN: 0, skipped: {}, created: Date.now() };
@@ -461,21 +496,64 @@ async function unseal(envStr) {
     return JSON.parse(dec.decode(pt));
   });
   const isNew = !known;
-  return { from, keys, body, isNew };
+  if (!own && fd && known && !(known.devs || {})[fd]) refreshKeys(known, true).catch(() => {}); // a device of theirs we didn't know: reply to it too
+  return { from, fd, own, keys, body, isNew };
 }
 // A session broke (e.g. restored an old backup): drop it and start fresh so the chat heals.
 const healAt = {};
-async function heal(cid) {
-  if (!S || Date.now() - (healAt[cid] || 0) < 60e3) return; healAt[cid] = Date.now();
+async function heal(skey) {
+  if (!S || Date.now() - (healAt[skey] || 0) < 60e3) return; healAt[skey] = Date.now();
+  const cid = skey.split(".")[0];
+  if (cid === S.me.id) { if (S.sessions && S.sessions[skey]) S.sessions[skey].active = null; return; } // own devices re-handshake on the next sync
   const c = S.contacts[cid] || (S.hidden || {})[cid]; if (!c) return;
   // VAPT fix C05: anyone can forge the outer "from" field, so never delete sessions here.
   // Keep them (in-flight messages still decrypt) and simply open a new one alongside.
-  if (S.sessions && S.sessions[cid]) S.sessions[cid].active = null;
+  if (S.sessions && S.sessions[skey]) S.sessions[skey].active = null;
   post(c, { k: "heal", mid: rid() }).catch(() => {});
 }
 
+// A message from another of MY devices (linked devices).
+async function onOwnDevice(fd, body) {
+  const k = body.k;
+  if (k === "sent") { // I sent a message from my other device: show it here too
+    const to = String(body.to || ""), m = body.msg;
+    if (!m || typeof m !== "object" || !(ID_RE.test(to) || isGroup(to)) || to === S.me.id) return;
+    let c = conv(to);
+    if (!c && !isGroup(to)) { // a chat I started on the other device
+      const keys = body.keys && typeof body.keys.sign === "string" ? body.keys : null;
+      const k2 = await fetchVerifiedKeys(to).catch(() => null); if (!k2 || (keys && (k2.sign !== keys.sign || k2.ecdh !== keys.ecdh))) return;
+      if (S.hidden && S.hidden[to]) delete S.hidden[to];
+      c = S.contacts[to] = { id: to, ...k2, name: String(body.cname || "").slice(0, 30), timer: 0, unread: 0, added: Date.now() };
+    }
+    if (!c) return;
+    const mid = safeMid(m.mid); const list = msgs(to); if (list.some((x) => x.mid === mid)) return;
+    const msg = { ...m, mid, me: true, status: "sent", ts: Number.isFinite(+m.ts) ? +m.ts : Date.now() };
+    delete msg.from; list.push(msg);
+    c.last = { text: preview(msg), ts: msg.ts, me: true }; c.request = false;
+    persist(); renderList(); if (current === to) renderMessages();
+    return;
+  }
+  if (k === "gstate") { // a group I created or changed on my other device
+    if (!isGroup(body.gid) || body.admin !== S.me.id || !Array.isArray(body.members)) return;
+    S.groups = S.groups || {}; const g = S.groups[body.gid];
+    if (g && (+body.v || 0) <= (g.v || 0)) return;
+    const members = body.members.filter((x) => ID_RE.test(x)).slice(0, 256), name = String(body.name || "Group").slice(0, 40);
+    if (!g) { S.groups[body.gid] = { gid: body.gid, name, members, admin: S.me.id, timer: +body.timer || 0, v: +body.v || 0, unread: 0, added: Date.now(), ann: !!body.ann, ...(Array.isArray(body.admins) ? { admins: body.admins.filter((x) => ID_RE.test(x)).slice(0, 20) } : {}) }; sysMsg(body.gid, `You created "${name}"`); }
+    else Object.assign(g, { name, members, timer: +body.timer || 0, v: +body.v || 0 });
+    for (const id of members) if (id !== S.me.id) ensurePeer(id).catch(() => {});
+    persist(); renderList(); if (current === body.gid) renderMessages(); return;
+  }
+  if (k === "callans") { if (call && call.id === String(body.id || "") && !call.t0 && !call.out) endCall("Answered on another device"); return; }
+  if (k === "devwipe" && !fd && myDev()) { unlinkedHere(); return; } // my main phone pressed panic
+}
+async function unlinkedHere() { // this linked device was removed, or the main phone was erased: erase this copy
+  if (wiping) return; wiping = true;
+  await localErase(); toast("This device was unlinked and erased");
+  setTimeout(() => location.replace(NATIVE ? "/index.html" : "/app"), 1200);
+}
+
 // ---------------- network ----------------
-let inbox = null, drop = null, ready = false, dropReady = false, retry = 1000;
+let inbox = null, drop = null, ready = false, dropReady = false, retry = 1000, devsWait = null;
 const wsUrl = () => BASE().replace(/^http/, "ws") + "/ws";
 function connect() {
   if (!S) return;
@@ -484,20 +562,25 @@ function connect() {
     const m = JSON.parse(ev.data);
     if (m.t === "challenge") {
       const sig = await subtle.sign(SIG, K.sign, enc.encode("gc2-auth:" + m.nonce));
-      inbox.send(JSON.stringify({ t: "auth", id: S.me.id, sig: b64(sig) }));
+      inbox.send(JSON.stringify({ t: "auth", id: S.me.id, sig: b64(sig), ...(myDev() ? { dev: myDev() } : {}) }));
     } else if (m.t === "ready") {
       ready = true; retry = 1000; setConn();
       const cur = S.spks[S.spks.length - 1];
       if (m.spk !== cur.id) inbox.send(JSON.stringify({ t: "spk", spk: spkPublic(cur) }));
       syncPush(); sendPass();
+      if (S.dl && (!m.dl || +m.dl.ts < +S.dl.ts)) inbox.send(JSON.stringify({ t: "devs", dl: S.dl })); // after a server restart
+      else if (m.dl && (!S.dl || +m.dl.ts > +S.dl.ts)) { S.dl = { ts: +m.dl.ts, devs: m.dl.devs, sig: m.dl.sig }; persist(); }
     } else if (m.t === "msg") onEnvelope(m);
     else if (m.t === "plan" || m.t === "redeemed" || m.t === "revoked") onPlanFrame(m);
     else if (m.t === "turn") { const w = turnWait; turnWait = null; if (w) w(m); }
     else if (m.t === "uptoken") { const w = upWait; upWait = null; if (w) w(m.token); }
     else if (m.t === "deleted") { if (onDeleted) onDeleted(); }
+    else if (m.t === "devs") { const w = devsWait; devsWait = null; if (w) w(m); }
     else if (m.t === "error" && m.error === "auth failed") register().then(() => inbox.close()).catch(() => {}); // RAM-only server restarted
   };
-  inbox.onclose = () => { ready = false; setConn(); if (S && !wiping) setTimeout(connect, retry + Math.random() * 1000); retry = Math.min(retry * 2, 8000); }; // jitter: thousands of phones don't reconnect at the same instant
+  inbox.onclose = (ev) => {
+    if (ev && ev.code === 4004 && myDev()) return unlinkedHere(); // removed from the main phone
+    ready = false; setConn(); if (S && !wiping) setTimeout(connect, retry + Math.random() * 1000); retry = Math.min(retry * 2, 8000); }; // jitter: thousands of phones don't reconnect at the same instant
 }
 function connectDrop() {
   drop = new WebSocket(wsUrl());
@@ -530,7 +613,8 @@ function scheduleNoise() {
   noiseT = setTimeout(async () => {
     try {
       if (S && !wiping && S.settings.cover !== false && dropReady && ready) {
-        dropSend({ to: S.me.id, mid: rid(16), env: await seal(selfContact(), { k: "noise", n: rid(8) }) });
+        const me = selfContact();
+        dropSend({ to: addrOf(S.me.id, myDev()), mid: rid(16), env: await seal(me, { k: "noise", n: rid(8) }, { dev: myDev(), spk: me.spk }) });
       }
     } catch {}
     scheduleNoise();
@@ -559,11 +643,36 @@ async function ensurePeer(id) {
 const others = (g) => g.members.filter((x) => x !== S.me.id);
 async function post(c, body, local, convId) {
   if (S.guest && body && body.k !== "noise") body = { ...body, gst: 1 };
-  const o = { to: c.id, mid: rid(16), env: await seal(c, body), local, conv: convId || c.id };
-  if (o.env.length > MAX_ENV) throw new Error("Too large to send");
-  S.outbox.push(o); persist();
-  if (dropReady) dropSend(o);
-  if (window.GhostNative && GhostNative.meshSend) try { GhostNative.meshSend(o.to, o.mid, o.env); } catch {} // offline Bluetooth path
+  // one separately sealed copy for each of their devices (main phone + linked devices)
+  const tg = await targetsOf(c); if (!tg.length) throw new Error("No device to send to");
+  let first = true;
+  for (const t of tg) {
+    const o = { to: addrOf(c.id, t.dev), mid: rid(16), env: await seal(c, body, t), local: first ? local : null, conv: convId || c.id };
+    if (o.env.length > MAX_ENV) throw new Error("Too large to send");
+    first = false;
+    S.outbox.push(o); persist();
+    if (dropReady) dropSend(o);
+    if (!t.dev && window.GhostNative && GhostNative.meshSend) try { GhostNative.meshSend(o.to, o.mid, o.env); } catch {} // offline Bluetooth path (main phones only)
+  }
+}
+// ---- linked devices: keep my other devices in step ----
+let selfKeysC = null;
+async function myOtherDevices() {
+  if (!S.dl || !S.dl.devs.length) return [];
+  selfKeysC = selfKeysC || { id: S.me.id, sign: S.me.signPub, ecdh: S.me.ecdhPub };
+  const missing = S.dl.devs.some((d) => d !== myDev() && !(selfKeysC.devs || {})[d]) || (myDev() && !selfKeysC.spk);
+  await refreshKeys(selfKeysC, missing && Date.now() - (selfKeysC.forced || 0) > 30e3 && (selfKeysC.forced = Date.now()));
+  return (await targetsOf(selfKeysC)).filter((t) => t.dev !== myDev());
+}
+async function syncSelf(body) { // e.g. "I sent this message": sealed for each of my other devices
+  try {
+    if (!S || !S.dl || !S.dl.devs.length) return;
+    for (const t of await myOtherDevices()) {
+      const o = { to: addrOf(S.me.id, t.dev), mid: rid(16), env: await seal(selfKeysC, { ...body, mid: body.mid || rid() }, t), local: null, conv: null };
+      if (o.env.length > MAX_ENV) continue;
+      S.outbox.push(o); persist(); if (dropReady) dropSend(o);
+    }
+  } catch {}
 }
 async function fanout(g, body, local) { // send to every other member of a group
   await Promise.all(others(g).map(async (id) => { try { await post(await ensurePeer(id), body, local, g.gid); } catch {} }));
@@ -577,6 +686,7 @@ async function sendBody(id, local, body, msg) {
   try {
     if (isGroup(id)) { if (!others(c).length) setStatus(id, local, "sent"); await fanout(c, { ...body, gid: id }, local); }
     else await post(c, body, local);
+    syncSelf({ k: "sent", to: id, msg: { ...msg, status: "sent" }, ...(isGroup(id) ? {} : { cname: c.name || "", keys: { sign: c.sign, ecdh: c.ecdh } }) });
   } catch (e) { setStatus(id, local, "failed"); toast(e.message); }
 }
 function takeReply() { const r = replyTo; cancelReply(); return r ? { re: r } : {}; }
@@ -609,6 +719,7 @@ async function pushGroupState(g, extraTo = []) {
   g.v = (g.v || 0) + 1;
   const st = { k: "gstate", gid: g.gid, name: g.name, members: g.members, admin: g.admin, timer: g.timer || 0, v: g.v, name_: S.me.name, ...(g.ann ? { ann: 1, admins: g.admins || [g.admin] } : {}), ...(g.org ? { org: g.org } : {}) };
   await Promise.all([...new Set([...others(g), ...extraTo])].map(async (id) => { try { await post(await ensurePeer(id), { ...st, name: g.name, mid: rid() }, null, g.gid); } catch {} }));
+  syncSelf({ ...st, name: g.name, mid: rid() });
 }
 async function createGroup(name, ids, ann) {
   for (const id of ids) await ensurePeer(id);
@@ -628,6 +739,7 @@ async function onEnvelope(m, viaMesh) {
   if (res.self) return; // cover traffic: discard
   const { from, keys, body } = res;
   const k = body.k;
+  if (res.own) return onOwnDevice(res.fd, body);
   const nm = typeof body.name_ === "string" ? body.name_ : typeof body.name === "string" ? body.name : "";
   // group traffic doesn't create a 1-to-1 chat; it only remembers the member's keys
   if ((S.blocked || {})[from] && k !== "burn") return; // blocked: silently discard
@@ -644,11 +756,11 @@ async function onEnvelope(m, viaMesh) {
   if (nm && !(groupish && k === "gstate")) c.name = nm.slice(0, 30);
   if (k === "gstate" && body.name_) c.name = String(body.name_).slice(0, 30);
   if (body.gst && !c.guest) c.guest = true; // they joined from a guest link
-  if (k === "heal") { persist(); return; }
+  if (k === "heal") { if (body.devs) await refreshKeys(c, true).catch(() => {}); persist(); return; } // devs: their linked devices changed
   if (k === "call") { if (!(body.gid && isGroup(body.gid))) onCallSignal(c, body); persist(); return; }
   if (k === "gcall") { onGroupCallSignal(from, body).catch(() => {}); return; }
   if (k === "burn") { // their panic button: erase them everywhere
-    delete S.contacts[from]; delete S.msgs[from]; if (S.hidden) delete S.hidden[from]; if (S.sessions) delete S.sessions[from];
+    delete S.contacts[from]; delete S.msgs[from]; if (S.hidden) delete S.hidden[from]; if (S.sessions) for (const key of Object.keys(S.sessions)) if (key === from || key.startsWith(from + ".")) delete S.sessions[key];
     for (const g of Object.values(S.groups || {})) { S.msgs[g.gid] = msgs(g.gid).filter((x) => x.from !== from); g.members = g.members.filter((x) => x !== from); }
     if (current === from) closeChat(); persist(); renderList(); if (current) renderMessages(); return;
   }
@@ -978,7 +1090,8 @@ function renderYou() {
     <div class="card-h">Account</div>
     <div class="card">
       ${rowItem("save", "Encrypted backup", S.settings.backupAt ? "Last saved " + fmtTime(S.settings.backupAt) : "Not saved yet", 'data-act="backup"')}
-      ${rowItem("phone", "Move to a new device", "One-time QR link, works once, 10 minutes", 'data-act="move"')}
+      ${rowItem("phone", "Linked devices", myDev() ? "This is a linked device" : S.dl && S.dl.devs.length ? S.dl.devs.length + " linked · use Raazdar on a computer too" : "Use Raazdar on a computer or tablet too", 'data-act="devices"')}
+      ${myDev() ? "" : rowItem("phone", "Move to a new device", "One-time QR link, works once, 10 minutes", 'data-act="move"')}
       ${rowItem("key", "Change passcode", "", 'data-act="pass"')}
       ${rowItem("user", "My ID & invite link", "", 'data-act="myid"')}
     </div>
@@ -1071,7 +1184,7 @@ function renderSecurity() {
     </div>
     <div class="card">${rowItem("fire", "Erase everything", "Instantly destroys this account and all chats", 'data-act="wipe"', "danger")}</div>`;
 }
-const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(),
+const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(), devices: () => devicesDialog(),
   secinfo: () => securityDialog(), privacy: () => privacyDialog(), move: () => moveDialog(), invite: () => shareInvite(), panic: () => panicSettings(), stealth: () => stealthDialog(), lock: () => lockNow(), wipe: () => wipeDialog(),
   broadcast: () => broadcastDialog(), check: () => checkTextDialog(), guestlink: () => guestLinkDialog(), storage: () => storageDialog(), help: () => helpDialog(),
   plus: () => planDialog(), org: () => { const inv = Object.keys(S.orgInvites || {}); if (!S.org && inv.length) return orgInviteDialog(inv[0]); orgDialog(); }, theme: () => themeDialog() };
@@ -1738,7 +1851,7 @@ function restoreDialog() {
       try {
         let raw = $("#rk").value.trim();
         if (!raw && $("#rf").files[0]) raw = (await $("#rf").files[0].text()).trim();
-        if (raw.includes("#move=")) { err("#re", "Fetching your account…"); raw = (await fetchMove(raw)) || raw; $("#rk").value = raw; }
+        if (raw.includes("#move=") || raw.includes("#link=")) { err("#re", "Fetching your account…"); raw = (await fetchMove(raw)) || raw; $("#rk").value = raw; }
         if (!raw.startsWith("GHOST3:")) throw new Error("Not a Raazdar backup");
         if (NATIVE && !NATIVE.server()) { const sv = $("#ob-server").value.trim().replace(/\/+$/, ""); if (!/^(https:\/\/[a-z0-9.-]+(:\d+)?|http:\/\/[a-z2-7]{56}\.onion(:\d+)?|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i.test(sv)) throw new Error("Enter the server address on the first screen"); NATIVE.setServer(sv); }
         err("#re", BUILTIN_CRYPTO ? "Unlocking… a backup made on a computer can take a few minutes on iPhone — keep this screen open" : "Unlocking…");
@@ -1972,7 +2085,8 @@ async function panicWipe(dest = "/wipe") {
   try {
     if (S) {
       const jobs = [];
-      if (S.settings.burnRemote !== false && dropReady) for (const c of Object.values({ ...(S.hidden || {}), ...S.contacts })) jobs.push(post(c, { k: "burn", mid: rid() }).catch(() => {}));
+      if (S.settings.burnRemote !== false && dropReady && !myDev()) for (const c of Object.values({ ...(S.hidden || {}), ...S.contacts })) jobs.push(post(c, { k: "burn", mid: rid() }).catch(() => {}));
+      if (dropReady && !myDev()) jobs.push(syncSelf({ k: "devwipe" })); // and my linked devices erase themselves
       if (ready) jobs.push(new Promise((res) => { onDeleted = res; inbox.send(JSON.stringify({ t: "delete_account" })); }));
       await Promise.race([Promise.all(jobs), sleep(3000)]);
       for (let i = 0; i < 20 && drop && drop.bufferedAmount > 0; i++) await sleep(50);
@@ -2196,6 +2310,7 @@ function onCallSignal(c, b) {
 async function acceptCall() {
   if (!call || call.out) return;
   ringStop(); setCallStatus("Connecting…"); $("#call").classList.remove("ringing");
+  syncSelf({ k: "callans", id: call.id }); // my other devices stop ringing
   const c = peer(call.peer), id = call.id, cfg = await getTurn();
   if (cfg.error || !relayOk(cfg)) return endCall("Couldn't connect");
   try { call.stream = await getMedia(call.video); } catch { callSignal(c, { t: "decline", id }).catch(() => {}); return endCall(call.video ? "Camera or microphone access was blocked" : "Microphone access was blocked"); }
@@ -2450,12 +2565,83 @@ function moveDialog() {
       } catch (e) { return err("#mv-err", e.message || "Something went wrong"); }
     }, "primary"], ["Cancel", () => {}]]);
 }
+// ---------------- linked devices ----------------
+// Open the same Raazdar ID on up to 4 more devices. Each device gets its own keys and its own encrypted
+// sessions; your contacts' apps send each device its own sealed copy. The list is signed by your identity key.
+async function signDevList(devs) {
+  const ts = Math.max(Date.now(), ((S.dl && +S.dl.ts) || 0) + 1);
+  const sig = await subtle.sign(SIG, K.sign, enc.encode(`rzdevs1|${S.me.id}|${ts}|${devs.join(",")}`));
+  return { ts, devs, sig: b64(sig) };
+}
+function sendDevs(dl) {
+  return new Promise((res) => { if (!ready) return res({ ok: false }); devsWait = res; inbox.send(JSON.stringify({ t: "devs", dl })); setTimeout(() => { if (devsWait === res) { devsWait = null; res({ ok: false }); } }, 8000); });
+}
+function devicesDialog() {
+  const devs = (S.dl && S.dl.devs) || [], names = S.devNames || {};
+  const row = (d) => `<div class="kv"><b>${esc(names[d] || "Linked device")}</b><span>${d === myDev() ? "This device" : `<button class="btn btn-sm ghost" data-unlink="${d}">Remove</button>`}</span></div>`;
+  modal("Linked devices", `
+    <p class="small">Use your Raazdar ID on a computer or tablet as well. Each device has its <b>own keys</b>, and every message is sealed separately for each device, end to end. Your safety number doesn't change.</p>
+    <div class="kv"><b>${myDev() ? "Main phone" : "This phone (main)"}</b><span>✓</span></div>
+    ${devs.map(row).join("") || `<p class="muted small">No linked devices yet.</p>`}
+    <p class="muted small">A linked device can read and send messages as you. Only link devices you own, and remove any you lose. Chats from before linking are copied once; reactions, edits and deletions made on one device don't appear on the others yet.</p>
+    ${!myDev() && devs.length < 4 ? `<input id="dv-name" maxlength="30" placeholder="Name for the new device, e.g. Office laptop" />` : ""}
+    <p id="dv-err" class="err"></p><div id="dv-out"></div>`,
+    myDev() ? [["Unlink this device", () => unlinkSelfDialog(), "danger"], ["Close", () => {}]]
+      : devs.length >= 4 ? [["Close", () => {}]]
+      : [["Link a new device", () => linkDevice(), "primary"], ["Close", () => {}]]);
+  for (const b of document.querySelectorAll("[data-unlink]")) b.onclick = () => unlinkDevice(b.dataset.unlink);
+}
+async function linkDevice() {
+  try {
+    if (!ready) throw new Error("Connect to the internet first");
+    const name = (($("#dv-name") || {}).value || "").trim().slice(0, 30) || "Computer";
+    err("#dv-err", "Preparing…"); await flush();
+    const d = Array.from(rand(6), (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join("");
+    const dl = await signDevList([...((S.dl && S.dl.devs) || []), d]);
+    const r = await sendDevs(dl); if (!r.ok) throw new Error("Couldn't reach the server");
+    S.dl = dl; S.devNames = { ...(S.devNames || {}), [d]: name }; persist(); selfKeysC = null;
+    // the new device's copy: same ID and chats, but NO keys or sessions of this phone (it makes its own)
+    const st = structuredClone(S); st.me = { ...st.me, dev: d, fresh: true }; st.spks = []; st.sessions = {}; st.outbox = []; st.sched = []; st.reminders = [];
+    const backup = "GHOST3:" + btoa(toB64Blob(await sealVault(st)));
+    const k = rand(32), iv = rand(12), ck = await subtle.importKey("raw", k, { name: "AES-GCM" }, false, ["encrypt"]);
+    const blob = b64(concat(iv, await aesEnc(ck, iv, enc.encode(backup), enc.encode("gc-move"))));
+    const up = await fetch(BASE() + "/api/move", { method: "POST", headers: { "Content-Type": "application/json", "X-Upload-Token": await uploadToken("move") }, body: JSON.stringify({ blob }) });
+    const j = await up.json().catch(() => ({})); if (!up.ok || !j.token) throw new Error("Couldn't reach the server");
+    const link = BASE() + "/app#link=" + j.token + "." + toB64u(k);
+    err("#dv-err", "");
+    $("#dv-out").innerHTML = `<div class="qr">${self.QR ? QR(link, "#141210") : ""}</div><textarea class="keybox" id="dv-link" rows="3" readonly></textarea>
+      <p class="small">On the other device, scan this QR code or open the link (or open <b>raazdar.app/app</b> → <b>Restore from encrypted backup</b> and paste it), then enter <b>your passcode</b>. The link works once and expires in 10 minutes.</p>`;
+    const t = $("#dv-link"); t.value = link; t.onclick = () => t.select();
+    const a = $("#modal-actions"); a.innerHTML = "";
+    for (const [l, fn, cls] of [["Copy link", () => copy(link, "Link copied"), "primary"], ["Done", () => closeModal(), ""]]) {
+      const b = document.createElement("button"); b.className = "btn " + (cls || "ghost"); b.textContent = l; b.onclick = fn; a.appendChild(b);
+    }
+    return true;
+  } catch (e) { return err("#dv-err", e.message || "Something went wrong"); }
+}
+function announceDevices() { // tell contacts' apps to fetch my new device list now (old apps simply ignore it)
+  for (const c of Object.values({ ...(S.hidden || {}), ...S.contacts })) post(c, { k: "heal", devs: 1, mid: rid() }).catch(() => {});
+}
+async function unlinkDevice(d) {
+  modal("Remove this device?", `<p>“${esc((S.devNames || {})[d] || "Linked device")}” will stop receiving messages at once and erase its copy when it next goes online.</p>`,
+    [["Remove", async () => {
+      const dl = await signDevList(((S.dl && S.dl.devs) || []).filter((x) => x !== d));
+      const r = await sendDevs(dl); if (!r.ok) { toast("Couldn't reach the server"); return; }
+      S.dl = dl; if (S.devNames) delete S.devNames[d];
+      if (S.sessions) for (const key of Object.keys(S.sessions)) if (key === S.me.id + "." + d) delete S.sessions[key];
+      selfKeysC = null; persist(); toast("Device removed"); renderYou(); announceDevices();
+    }, "danger"], ["Cancel", () => {}]]);
+}
+function unlinkSelfDialog() {
+  modal("Unlink this device?", `<p>Erases Raazdar from this device only. Your ID, chats and contacts stay on your main phone.</p>`,
+    [["Unlink and erase", async () => { if (ready) await new Promise((res) => { onDeleted = res; inbox.send(JSON.stringify({ t: "delete_account" })); setTimeout(res, 3000); }); unlinkedHere(); }, "danger"], ["Cancel", () => {}]]);
+}
 function eraseAfterMove() {
   modal("Erase this device?", `<p>Only do this after your new device has opened your account. Your ID, contacts and chats stay on the new device; nothing is erased anywhere else.</p>`,
     [["Erase this device", async () => { wiping = true; await localErase(); location.replace("/app"); }, "danger"], ["Not yet", () => {}]]);
 }
 async function fetchMove(raw) {
-  const m = String(raw).match(/#move=([A-Za-z0-9]{16,40})\.([A-Za-z0-9_-]{40,50})/); if (!m) return null;
+  const m = String(raw).match(/#(?:move|link)=([A-Za-z0-9]{16,40})\.([A-Za-z0-9_-]{40,50})/); if (!m) return null;
   const r = await fetch(BASE() + "/api/move/" + m[1]);
   if (!r.ok) throw new Error("This transfer link has expired or was already used. Create a new one");
   const data = unb64((await r.json()).blob), k = await subtle.importKey("raw", b64u(m[2]), { name: "AES-GCM" }, false, ["decrypt"]);
@@ -3469,7 +3655,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.8 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.9 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions
@@ -3490,10 +3676,10 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
     $("#ob-privacy").href = BASE() + "/privacy"; $("#ob-terms").href = BASE() + "/terms";
     prepIdentity(); show("onboard");
     if (new URLSearchParams(location.search).get("guest")) guestOnboard();
-    if (location.hash.startsWith("#move=")) { const link = location.href; history.replaceState(null, "", location.pathname + location.search); powStop = true; restoreDialog(); $("#rk").value = link; }
+    if (location.hash.startsWith("#move=") || location.hash.startsWith("#link=")) { const link = location.href; history.replaceState(null, "", location.pathname + location.search); powStop = true; restoreDialog(); $("#rk").value = link; }
     return;
   }
-  if (location.hash.startsWith("#move=")) { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => toast("This device already has an account. Erase it first to move another one here"), 800); }
+  if (location.hash.startsWith("#move=") || location.hash.startsWith("#link=")) { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => toast("This device already has an account. Erase it first to move another one here"), 800); }
   show(LS.get("disguise") ? "calc" : "lock");
   if (LS.get("gpass") && !LS.get("disguise")) { $("#unlock-pass").value = LS.get("gpass"); $("#unlock-form").requestSubmit(); } // guest: no passcode screen
 })();

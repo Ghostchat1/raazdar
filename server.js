@@ -110,6 +110,34 @@ const validSpk = (s) => s && typeof s.id === "string" && /^[A-Za-z0-9_-]{4,24}$/
 const spkOk = (signRaw, s) => validSpk(s) && verify(signRaw, s.sig, concat(new TextEncoder().encode(s.id), unb64(s.pub), unb64(s.kem)));
 const pubSpk = (s) => ({ id: s.id, pub: s.pub, kem: s.kem, sig: s.sig });
 
+// ---------- linked devices (v7.9) ----------
+// One Raazdar ID can be open on up to 4 more devices (a computer, a tablet). They share the ID's identity
+// key (like Signal's linked devices), but each device has its OWN prekeys, its own encryption sessions
+// with every contact and its own waiting-message queue, addressed "ID.dev". Senders seal a separate
+// copy for each device. The list of devices is signed by the identity key, so the server can't add one.
+//  * a device's prekey id is the 6-letter device name + 12 random characters (signed), so a prekey
+//    can never be passed off as another device's; the main phone's prekey ids are 12 characters.
+const DEV_RE = /^[a-z0-9]{6}$/, MAX_DEVS = 4;
+const devSpkOk = async (signRaw, s, dev) => !!s && typeof s.id === "string" && (dev ? s.id.length === 18 && s.id.startsWith(dev) : s.id.length === 12) && (await spkOk(signRaw, s));
+async function devListOk(signRaw, id, dl) {
+  if (!dl || !Array.isArray(dl.devs) || dl.devs.length > MAX_DEVS || !dl.devs.every((d) => typeof d === "string" && DEV_RE.test(d)) || new Set(dl.devs).size !== dl.devs.length) return false;
+  if (!Number.isFinite(+dl.ts) || +dl.ts > Date.now() + 5 * 60e3) return false;
+  return verify(signRaw, dl.sig, new TextEncoder().encode(`rzdevs1|${id}|${+dl.ts}|${dl.devs.join(",")}`));
+}
+function dropQueue(addr) { for (const x of db.queue[addr] || []) queueBytes -= x.env.length; delete db.queue[addr]; }
+/** Applies a newer signed device list: unknown devices are removed, with their queues and connections. */
+function setDevList(u, id, dl) {
+  if (u.dl && +dl.ts < +u.dl.ts) return false; // never roll back to an older list
+  u.dl = { ts: +dl.ts, devs: dl.devs.slice(), sig: dl.sig };
+  u.devs = u.devs || {};
+  for (const d of Object.keys(u.devs)) if (!dl.devs.includes(d)) {
+    delete u.devs[d]; dropQueue(id + "." + d);
+    for (const ws of online.get(id + "." + d) || []) try { ws.close(4004, "unlinked"); } catch {}
+  }
+  return true;
+}
+const gone = new Map(); // IDs whose owner erased the account: their linked devices may not bring them back (RAM only, 30 days)
+
 setInterval(() => {
   const now = Date.now();
   for (const id of Object.keys(db.queue)) {
@@ -411,6 +439,28 @@ const server = http.createServer(async (req, res) => {
       save();
       return sendJson(res, 200, { id });
     }
+    if (req.method === "POST" && url.pathname === "/api/device") { // a linked device registers its own prekey
+      const { sign, ecdh, sig, pow, dl, dev, spk } = await readBody(req);
+      const signRaw = unb64(sign), ecdhRaw = unb64(ecdh);
+      if (signRaw.length !== RAW_LEN || ecdhRaw.length !== RAW_LEN || typeof dev !== "string" || !DEV_RE.test(dev)) return sendJson(res, 400, { error: "bad request" });
+      if (!(await verify(signRaw, sig, ecdhRaw)) || !(await devSpkOk(signRaw, spk, dev))) return sendJson(res, 400, { error: "bad request" });
+      if (!powOk(sign, pow)) return sendJson(res, 400, { error: "proof of work required", bits: powBits() });
+      const id = await idFromSignKey(signRaw);
+      if ((plans.banned || []).includes(id)) return sendJson(res, 403, { error: "This ID was removed for breaking Raazdar's terms" });
+      if (gone.has(id)) return sendJson(res, 403, { error: "unlinked" });
+      if (!(await devListOk(signRaw, id, dl))) return sendJson(res, 400, { error: "bad request" });
+      let u = db.users[id];
+      if (u && u.sign !== sign) return sendJson(res, 400, { error: "bad request" });
+      if (u && u.dl && +dl.ts < +u.dl.ts) dl.devs = u.dl.devs; // the server already has a newer list
+      if (!dl.devs.includes(dev) || (u && u.dl && !u.dl.devs.includes(dev))) return sendJson(res, 403, { error: "unlinked" });
+      if (!u) { // the server restarted (RAM only): the device brings the ID back until the main phone reconnects
+        if (Object.keys(db.users).length >= MAX_USERS || memTight()) return sendJson(res, 503, { error: "server full" });
+        u = db.users[id] = { sign, ecdh, sig, spk: null };
+      }
+      setDevList(u, id, dl);
+      u.devs[dev] = { spk: pubSpk(spk) }; save();
+      return sendJson(res, 200, { id, dev });
+    }
     if (req.method === "POST" && url.pathname === "/api/blob") {
       const tok = takeToken(req, "blob"); if (!tok) return sendJson(res, 401, { error: "upload token required" });
       const len = +req.headers["content-length"] || 0, lim = limitsOf(tok.tier), max = Math.min(BLOB_MAX, lim.blob + 64);
@@ -481,17 +531,18 @@ const server = http.createServer(async (req, res) => {
       }
       if (op === "lookup") { // everything that exists for one ID: for answering a lawful request (see docs/legal)
         const id = String(body.id || "").toUpperCase().trim(); if (!validId(id)) return sendJson(res, 400, { error: "Not a Raazdar ID" });
-        const u = db.users[id], q = db.queue[id] || [];
+        const u = db.users[id], q = [id, ...Object.keys((u && u.devs) || {}).map((d) => id + "." + d)].flatMap((a) => db.queue[a] || []);
         secLog("owner panel: lookup " + id);
         return sendJson(res, 200, { id, registered: !!u, removed: (plans.banned || []).includes(id), online: online.has(id),
           consent: u && u.consent ? { version: u.consent.v, at: new Date(u.consent.ts).toISOString() } : null,
-          keys: u ? { sign: u.sign, ecdh: u.ecdh } : null, waitingMessages: q.length, notifications: !!(u && u.push), checkedAt: new Date().toISOString() });
+          keys: u ? { sign: u.sign, ecdh: u.ecdh } : null, waitingMessages: q.length, linkedDevices: u && u.dl ? u.dl.devs.length : 0, notifications: !!(u && u.push), checkedAt: new Date().toISOString() });
       }
       if (op === "ban" || op === "unban") { // remove an ID that broke the terms (e.g. a child-safety report); it can't sign up again
         const id = String(body.id || "").toUpperCase().trim(); if (!validId(id)) return sendJson(res, 400, { error: "Not a Raazdar ID" });
         plans.banned = (plans.banned || []).filter((x) => x !== id);
         if (op === "ban") {
-          plans.banned.push(id); delete db.users[id]; delete db.queue[id]; save();
+          for (const d of Object.keys((db.users[id] && db.users[id].devs) || {})) dropQueue(id + "." + d);
+          plans.banned.push(id); delete db.users[id]; dropQueue(id); save();
           for (const ws of wss.clients) if (ws.uid === id) try { ws.close(4003, "removed"); } catch {}
         }
         savePlans(); secLog(`owner panel: ${op} ${id}`); return sendJson(res, 200, { ok: true, banned: plans.banned.length });
@@ -589,7 +640,9 @@ const server = http.createServer(async (req, res) => {
       const id = decodeURIComponent(url.pathname.slice(10)).toUpperCase();
       const u = validId(id) && db.users[id];
       if (!u) return sendJson(res, 404, { error: "not found" });
-      return sendJson(res, 200, { id, sign: u.sign, ecdh: u.ecdh, sig: u.sig, spk: u.spk });
+      const devs = {};
+      if (u.dl) for (const d of u.dl.devs) if (u.devs && u.devs[d] && u.devs[d].spk) devs[d] = u.devs[d].spk;
+      return sendJson(res, 200, { id, sign: u.sign, ecdh: u.ecdh, sig: u.sig, spk: u.spk || null, ...(u.dl ? { dl: u.dl, devs } : {}) });
     }
     // Panic. POST /wipe tells the browser to delete EVERYTHING this site stored (storage, cache, cookies,
     // service workers). It needs a custom header, which other websites cannot send (VAPT fix H14), so a
@@ -653,18 +706,23 @@ wss.on("connection", (ws) => {
       const id = String(m.id || "").toUpperCase();
       const u = validId(id) && db.users[id];
       if (!u || !(await verify(unb64(u.sign), m.sig, new TextEncoder().encode("gc2-auth:" + ws.nonce)))) return ws.send(JSON.stringify({ t: "error", error: "auth failed" }));
-      if (ws.uid && ws.uid !== id && online.has(ws.uid)) { online.get(ws.uid).delete(ws); if (!online.get(ws.uid).size) online.delete(ws.uid); } // audit L2
-      ws.uid = id;
-      if (!online.has(id)) online.set(id, new Set());
-      online.get(id).add(ws);
-      ws.send(JSON.stringify({ t: "ready", spk: u.spk && u.spk.id }));
-      for (const q of db.queue[id] || []) ws.send(JSON.stringify({ t: "msg", mid: q.mid, env: q.env }));
+      const dev = m.dev ? String(m.dev) : "";
+      if (dev && !(DEV_RE.test(dev) && u.devs && u.devs[dev])) return ws.send(JSON.stringify({ t: "error", error: "auth failed" })); // unknown or unlinked device
+      const addr = dev ? id + "." + dev : id;
+      if (ws.addr && ws.addr !== addr && online.has(ws.addr)) { online.get(ws.addr).delete(ws); if (!online.get(ws.addr).size) online.delete(ws.addr); } // audit L2
+      ws.uid = id; ws.dev = dev; ws.addr = addr;
+      if (!online.has(addr)) online.set(addr, new Set());
+      online.get(addr).add(ws);
+      const mine = dev ? u.devs[dev].spk : u.spk;
+      ws.send(JSON.stringify({ t: "ready", spk: mine && mine.id, ...(u.dl ? { dl: u.dl } : {}) }));
+      for (const q of db.queue[addr] || []) ws.send(JSON.stringify({ t: "msg", mid: q.mid, env: q.env }));
       return;
     }
 
     if (m.t === "drop") { // anonymous: no sender recorded anywhere
-      const to = String(m.to || "").toUpperCase();
-      if (!validId(to) || !db.users[to] || typeof m.env !== "string" || m.env.length > MAX_ENV || typeof m.mid !== "string" || !/^[A-Za-z0-9_-]{8,40}$/.test(m.mid)) {
+      const [toId, toDev] = String(m.to || "").split(".");
+      const to = toDev ? toId.toUpperCase() + "." + toDev : toId.toUpperCase(), tu = validId(toId.toUpperCase()) && db.users[toId.toUpperCase()];
+      if (!tu || (toDev ? !(DEV_RE.test(toDev) && tu.devs && tu.devs[toDev]) : !tu.spk) || typeof m.env !== "string" || m.env.length > MAX_ENV || typeof m.mid !== "string" || !/^[A-Za-z0-9_-]{8,40}$/.test(m.mid)) {
         return ws.send(JSON.stringify({ t: "error", error: "not delivered", mid: m.mid }));
       }
       const q = (db.queue[to] = db.queue[to] || []);
@@ -679,15 +737,15 @@ wss.on("connection", (ws) => {
         dropRate.set(to, r);
         q.push({ mid: m.mid, env: m.env, exp: now + QUEUE_TTL }); queueBytes += m.env.length; save();
         deliver(to, { t: "msg", mid: m.mid, env: m.env });
-        if (!online.has(to)) sendPush(to);
+        if (!online.has(to) && !toDev) sendPush(to);
       }
       return ws.send(JSON.stringify({ t: "queued", mid: m.mid }));
     }
 
     if (!ws.uid) return;
     if (m.t === "ack") { // recipient has it: destroy the server copy
-      const q = db.queue[ws.uid];
-      if (q) { const i = q.findIndex((x) => x.mid === m.mid); if (i >= 0) { queueBytes -= q[i].env.length; q.splice(i, 1); if (!q.length) delete db.queue[ws.uid]; save(); } }
+      const q = db.queue[ws.addr];
+      if (q) { const i = q.findIndex((x) => x.mid === m.mid); if (i >= 0) { queueBytes -= q[i].env.length; q.splice(i, 1); if (!q.length) delete db.queue[ws.addr]; save(); } }
       return;
     }
     if (m.t === "uptoken") { // one-time upload permission for a large file ("blob") or a device move ("move")
@@ -712,8 +770,17 @@ wss.on("connection", (ws) => {
     }
     if (m.t === "spk") { // rotate signed prekey (forward secrecy)
       const u = db.users[ws.uid];
-      if (u && (await spkOk(unb64(u.sign), m.spk))) { u.spk = pubSpk(m.spk); save(); }
+      if (u && (await devSpkOk(unb64(u.sign), m.spk, ws.dev))) {
+        if (ws.dev) { if (u.devs && u.devs[ws.dev]) u.devs[ws.dev].spk = pubSpk(m.spk); } else u.spk = pubSpk(m.spk);
+        save();
+      }
       return;
+    }
+    if (m.t === "devs") { // a new signed list of this ID's linked devices (add or remove a device)
+      const u = db.users[ws.uid]; if (!u) return;
+      const ok = (await devListOk(unb64(u.sign), ws.uid, m.dl)) && setDevList(u, ws.uid, m.dl);
+      if (ok) save();
+      return ws.send(JSON.stringify({ t: "devs", ok: !!ok, dl: u.dl || null }));
     }
     if (m.t === "pass") { // show a Plus/Work pass; the answer says which plan this connection gets
       await plansReady;
@@ -750,14 +817,21 @@ wss.on("connection", (ws) => {
       savePlans(); return ws.send(JSON.stringify({ t: "revoked", cid: m.cid }));
     }
     if (m.t === "delete_account") {
-      for (const x of db.queue[ws.uid] || []) queueBytes -= x.env.length;
-      delete db.users[ws.uid]; delete db.queue[ws.uid]; save();
+      const u = db.users[ws.uid];
+      if (ws.dev) { // a linked device erasing itself removes only itself
+        if (u && u.devs) delete u.devs[ws.dev]; dropQueue(ws.addr); save();
+        ws.send(JSON.stringify({ t: "deleted" })); return ws.close();
+      }
+      for (const d of Object.keys((u && u.devs) || {})) dropQueue(ws.uid + "." + d);
+      for (const ws2 of wss.clients) if (ws2.uid === ws.uid && ws2.dev) try { ws2.close(4004, "unlinked"); } catch {}
+      if (u && u.dl) { gone.set(ws.uid, Date.now()); for (const [k, t] of gone) if (Date.now() - t > 30 * 864e5) gone.delete(k); }
+      delete db.users[ws.uid]; dropQueue(ws.uid); save();
       ws.send(JSON.stringify({ t: "deleted" })); ws.close();
     }
   }
 
   ws.on("close", () => {
-    if (ws.uid && online.has(ws.uid)) { online.get(ws.uid).delete(ws); if (!online.get(ws.uid).size) online.delete(ws.uid); }
+    if (ws.addr && online.has(ws.addr)) { online.get(ws.addr).delete(ws); if (!online.get(ws.addr).size) online.delete(ws.addr); }
   });
   ws.on("error", () => {});
 });

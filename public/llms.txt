@@ -61,6 +61,9 @@ Holding the lock button for two seconds (or typing your duress passcode) erases 
 ### Does Raazdar need a VPN?
 No. Your messages are already end-to-end encrypted, and calls already hide your IP address from the other person. A VPN only moves the question of who sees your IP address to the VPN company, and VPN companies serving India must keep users' names and IP addresses for five years under CERT-In's 2022 directions. If you need to hide your IP address, turn on You → Security → Hide my IP (Tor) in the Android app, or use our Tor (.onion) address in a browser: Tor hides your IP address from everyone, including us, and keeps no records.
 
+### Can I use Raazdar on my computer as well as my phone?
+Yes. On your phone open You → Linked devices → Link a new device, then scan the QR code with the computer's camera or open the one-time link there (or choose “Restore from encrypted backup” and paste it) and enter your passcode. You can link up to 4 devices. Each device gets its own keys and every message is sealed separately for each one, end to end. Your ID and safety number stay the same. Remove a device from the same screen at any time, and it erases itself.
+
 ### What does “Hide my IP” do?
 It runs Tor inside the Android app and sends all of Raazdar's traffic through it, so our server and anyone watching your Wi-Fi can't see your IP address or location. It is safe by design: until Tor has connected, the app sends nothing at all, so nothing slips out directly. Messages get a second or two slower, and calls are switched off while it's on, because calls can't travel through Tor and would reveal your IP address.
 
