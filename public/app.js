@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.7"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.8"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -30,7 +30,7 @@ const PBKDF2_ITER = 600000;
 const SPK_ROTATE = 24 * 3600e3, SPK_KEEP = 9 * 24 * 3600e3;
 const PAD_BUCKETS = [1024, 4096, 16384, 65536, 262144, 524288, 1048576, 2097152, 3145728, 4194304];
 const VAULT_BUCKET = 65536;
-const AUTO_LOCK = 3 * 60e3;
+const autoLockMs = () => { const m = S && S.settings ? S.settings.autolock : undefined; return m === 0 ? Infinity : (m || 3) * 60e3; }; // chosen in Menu → Unlock & auto-lock
 const MAX_FAILS = 10;
 const MIN_PASS = 10;
 // VAPT fix K2: a stolen vault can be attacked offline, so refuse passcodes that are short or trivially guessable
@@ -945,7 +945,7 @@ function fmtTime(ts) { // 10:39 PM · Yesterday · Tuesday · 21/11/26
   if (diff > 1 && diff < 7) return d.toLocaleDateString([], { weekday: "long" });
   return d.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "2-digit" });
 }
-function show(id) { for (const s of ["onboard", "lock", "main", "calc"]) $("#" + s).classList.toggle("hidden", s !== id); }
+function show(id) { for (const s of ["onboard", "lock", "main", "calc"]) $("#" + s).classList.toggle("hidden", s !== id); if (id === "lock") setTimeout(() => bioOffer(true), 300); }
 
 // ---- generated avatars: a unique, symmetric pattern derived from the ID (no photos, nothing to leak) ----
 const icCache = new Map();
@@ -1887,6 +1887,7 @@ function passDialog() {
       err("#npe", "Checking…");
       if (await openVault(await IDB.get(otherSlot()), p).then(() => true, () => false)) return err("#npe", "Choose a different passcode");
       vaultSalt = rand(16); vaultKey = await deriveVaultKey(p, vaultSalt, vaultKdf.iter, vaultKdf.h); await flush(); toast("Passcode changed");
+      if (bioIsOn()) { bioOff(); setTimeout(() => toast("Fingerprint unlock was turned off. Turn it on again in Menu → Unlock & auto-lock"), 2500); }
       if (S.guest) { delete S.guest; LS.del("gpass"); LS.set("autoerase", "0"); persist(); renderYou(); toast("You now have a full, passcode-protected account"); }
     }, "primary"], ["Cancel", () => {}]]);
 }
@@ -2131,6 +2132,7 @@ async function panicWipe(dest = "/wipe") {
   location.replace(dest);
 }
 async function localErase() {
+  bioOff(); // fingerprint unlock: delete the secure-chip key and the encrypted passcode
   S = null; K = null; vaultKey = null; vaultSalt = null; clearTimeout(saveT); clearTimeout(noiseT);
   try { inbox && inbox.close(); drop && drop.close(); } catch {}
   try { localStorage.clear(); } catch {}
@@ -2188,7 +2190,7 @@ function mainMenu() {
   menu("Menu", "", [
     ["🪪  My ID & invite link", myIdDialog], ["✏️  Nickname", renameSelf], ["💾  Encrypted backup", backupDialog],
     ["✦  Raazdar Plus", planDialog], ["🏢  Organisation (Work)", ACTIONS.org],
-    ["🔑  Change passcode", passDialog], ["🕵️  Stealth (disguise, decoy)", stealthDialog], ["🚨  Panic settings", panicSettings],
+    ["🔑  Change passcode", passDialog], ["🔓  Unlock & auto-lock", unlockDialog], ["🕵️  Stealth (disguise, decoy)", stealthDialog], ["🚨  Panic settings", panicSettings],
     ["🛡️  Security details", securityDialog], ...(NATIVE ? [["📶  Offline Bluetooth mesh", meshDialog]] : []), ["🔔  Enable notifications", enableNotifs],
     ["🔒  Lock now", lockNow], ["🔥  Erase everything (panic)", wipeDialog, "danger"],
   ]);
@@ -2698,6 +2700,7 @@ function signOutDialog() {
 }
 async function signOutNow() {
   if (wiping) return; wiping = true;
+  bioOff(); // signing out always forgets fingerprint unlock
   try {
     await flush();
     if (!S.settings.other || S.settings.other === "dummy") { await localErase(); location.replace(NATIVE ? "/index.html" : "/app"); return; } // only account here: clear everything, back to the welcome screen
@@ -2729,7 +2732,7 @@ document.addEventListener("visibilitychange", () => {
   if (!wiping) $("#shield").classList.toggle("hidden", !document.hidden || !S);
   if (document.hidden) hiddenAt = Date.now();
   else {
-    if (S && hiddenAt && Date.now() - hiddenAt > AUTO_LOCK) return lockNow();
+    if (S && hiddenAt && Date.now() - hiddenAt > autoLockMs()) return lockNow();
     if (S && current && conv(current)) { conv(current).unread = 0; persist(); renderList(); }
   }
 });
@@ -2737,7 +2740,7 @@ window.addEventListener("pagehide", () => { if (S) flush(); });
 
 $("#unlock-form").onsubmit = async (e) => {
   e.preventDefault();
-  const btn = $("#unlock-btn"), pass = $("#unlock-pass").value;
+  const btn = $("#unlock-btn"), pass = $("#unlock-pass").value, viaBio = bioTry; bioTry = false;
   btn.disabled = true; err("#unlock-err", ""); btn.textContent = BUILTIN_CRYPTO ? "Unlocking… (up to ~10 s on iPhone)" : "Unlocking…";
   // try both slots at once: same time and same work whichever one (if any) opens
   const [a, b, duress] = await Promise.all([
@@ -2752,12 +2755,54 @@ $("#unlock-form").onsubmit = async (e) => {
     LS.set("fails", "0"); LS.set("seen", String(Date.now())); $("#unlock-pass").value = "";
     await enter(v);
   } else {
+    if (viaBio) { bioOff(); $("#unlock-pass").value = ""; $("#unlock-bio").classList.add("hidden"); err("#unlock-err", "Fingerprint unlock is out of date and was turned off. Unlock with your passcode."); btn.disabled = false; btn.textContent = "Unlock"; return; }
     const fails = (+LS.get("fails") || 0) + 1; LS.set("fails", String(fails));
     if (fails >= MAX_FAILS) return panicWipe("/wipe?home=1");
     err("#unlock-err", `Wrong passcode. ${MAX_FAILS - fails} attempt${MAX_FAILS - fails === 1 ? "" : "s"} left before everything is erased.`);
   }
   btn.disabled = false; btn.textContent = "Unlock";
 };
+
+// ---------------- fingerprint / face unlock (Android app; see Bio.kt) ----------------
+// The passcode is stored encrypted by a key in the phone's secure chip that only opens after a strong
+// fingerprint or face check, and is destroyed if a fingerprint is added. It's deleted on erase, panic,
+// sign-out and passcode change. A duress passcode can never be stored this way (only one that opens the vault).
+const bioCan = () => { try { return !!(NATIVE && NATIVE.bioAvail && NATIVE.bioAvail()); } catch { return false; } };
+const bioIsOn = () => { try { return !!(NATIVE && NATIVE.bioOn && NATIVE.bioOn()); } catch { return false; } };
+function bioOff() { try { if (NATIVE && NATIVE.bioOff) NATIVE.bioOff(); } catch {} }
+let bioWait = null, bioAsked = false, bioTry = false;
+window.onBio = (r) => { const f = bioWait; bioWait = null; if (f) f(r || {}); };
+const bioCall = (fn) => new Promise((res) => { bioWait = res; try { fn(); } catch { res({ kind: "error" }); } });
+async function bioOffer(auto) {
+  const b = $("#unlock-bio"), on = bioIsOn() && !LS.get("gpass") && !$("#lock").classList.contains("hidden");
+  b.classList.toggle("hidden", !on); if (!on || (auto && bioAsked) || bioWait) return; bioAsked = true;
+  const r = await bioCall(() => NATIVE.bioUnlock());
+  if (r.kind === "pass") { bioTry = true; $("#unlock-pass").value = r.pass; $("#unlock-form").requestSubmit(); }
+  else if (r.kind === "changed" || r.kind === "off") { b.classList.add("hidden"); if (r.kind === "changed") err("#unlock-err", "The fingerprints on this phone changed, so fingerprint unlock was turned off for safety. Unlock with your passcode, then turn it on again in Menu → Unlock & auto-lock."); }
+  else if (r.kind === "error") err("#unlock-err", "Fingerprint didn't work. Use your passcode, or try again.");
+}
+$("#unlock-bio").onclick = () => bioOffer(false);
+function unlockDialog() {
+  const cur = S.settings.autolock === undefined ? 3 : S.settings.autolock, can = bioCan(), on = bioIsOn();
+  const opts = [[1, "1 minute"], [3, "3 minutes (default)"], [5, "5 minutes"], [15, "15 minutes"], [60, "1 hour"], [0, "Only when I close Raazdar"]];
+  const bio = !NATIVE ? `<p class="muted small mt">Fingerprint and face unlock are in the Android app. In a browser, Raazdar never lets the browser save your passcode, so it can't leak from there.</p>`
+    : !can ? `<p class="muted small mt">To use fingerprint unlock, first set up a fingerprint or face unlock in your phone's Settings → Security.</p>`
+    : on ? `<h4 class="mt">Fingerprint unlock is on</h4><p class="small">Raazdar opens with your fingerprint or face. Your passcode stays locked in this phone's secure chip.</p><p class="muted small">Under pressure? Tap <b>Use passcode</b> and type your duress passcode instead.</p>`
+    : `<h4 class="mt">Fingerprint or face unlock</h4><p class="small">Open Raazdar with your fingerprint instead of typing your passcode. The passcode is locked in this phone's secure chip and only comes out after your fingerprint. It never leaves the phone and is deleted if anyone adds a new fingerprint.</p><input id="bio-pass" type="password" class="mt" placeholder="Type your passcode to turn it on" /><p id="bio-err" class="err"></p>`;
+  modal("Unlock & auto-lock", `<p class="small">Lock Raazdar after it's been in the background for:</p><select id="al-sel">${opts.map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${l}</option>`).join("")}</select>
+    <p class="muted small">Shorter is safer. Raazdar always locks when you close it or restart the phone.</p>${bio}`,
+    [...(NATIVE && can ? [[on ? "Turn off fingerprint unlock" : "Turn on fingerprint unlock", async () => {
+      if (on) { bioOff(); toast("Fingerprint unlock is off"); return; }
+      const p = $("#bio-pass").value; if (!p) return err("#bio-err", "Type your passcode first");
+      err("#bio-err", "Checking…");
+      if (!(await openVault(await IDB.get(slot), p).then(() => true, () => false))) return err("#bio-err", "That's not the passcode for this account");
+      $("#bio-pass").value = ""; err("#bio-err", "Touch the sensor…");
+      const r = await bioCall(() => NATIVE.bioEnroll(p));
+      if (r.kind === "enrolled") { toast("Fingerprint unlock is on ✓"); return; }
+      return err("#bio-err", r.kind === "cancel" ? "Cancelled. Nothing was saved." : "Couldn't turn it on on this phone. Nothing was saved.");
+    }, on ? "danger" : "primary"]] : []), ["Done", () => {}]]);
+  $("#al-sel").onchange = () => { S.settings.autolock = +$("#al-sel").value; persist(); toast("Auto-lock: " + opts.find(([v]) => v === S.settings.autolock)[1].replace(" (default)", "")); };
+}
 
 // ---------------- DPDP consent ----------------
 const NOTICE_V = "2026-11"; // version of the privacy notice at /privacy

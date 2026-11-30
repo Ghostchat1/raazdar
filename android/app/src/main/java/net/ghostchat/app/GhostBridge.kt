@@ -54,6 +54,13 @@ class GhostBridge(private val a: MainActivity) {
     @JavascriptInterface
     fun store(): Boolean = BuildConfig.STORE
 
+    // Fingerprint / face unlock (see Bio.kt). Results come back through window.onBio(...)
+    @JavascriptInterface fun bioAvail(): Boolean = a.bio.available()
+    @JavascriptInterface fun bioOn(): Boolean = a.bio.enabled()
+    @JavascriptInterface fun bioEnroll(pass: String) { a.bio.enroll(pass) }
+    @JavascriptInterface fun bioUnlock() { a.bio.unlock() }
+    @JavascriptInterface fun bioOff() { a.bio.off() }
+
     @JavascriptInterface
     fun ring(on: Boolean) { a.runOnUiThread { a.ring(on) } }
 

@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     lateinit var web: WebView
     lateinit var mesh: Mesh
     lateinit var tor: Tor
+    lateinit var bio: Bio
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingMic: PermissionRequest? = null
     private var pendingRes: Array<String> = arrayOf()
@@ -126,6 +127,7 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(GhostBridge(this), "GhostNative")
+        bio = Bio(this) { j -> web.post { web.evaluateJavascript("window.onBio&&onBio($j)", null) } }
         tor = Tor(this) { st -> web.evaluateJavascript("window.onTorStatus&&onTorStatus(${q(st)})", null) }
         // "Hide my IP" on: route everything through Tor (fail-closed) BEFORE the app makes any connection
         tor.boot { web.loadUrl("https://$HOST/index.html") }
