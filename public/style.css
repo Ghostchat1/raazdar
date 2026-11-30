@@ -576,8 +576,11 @@ input.secret-in.shown { -webkit-text-security: none; text-security: none; }
 .famp .mono { overflow: hidden; text-overflow: ellipsis; }
 .tag.family { background: rgba(226,194,122,.15); color: #e2c27a; } .tag.adviser { background: rgba(111,211,162,.13); color: #6fd3a2; }
 .famgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.famgrid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); font-size: 22px; }
-.famgrid button span { font-size: 12.5px; color: var(--text, #eee); }
+.famgrid button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 14px 13px; border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025)); border: 1px solid rgba(226,194,122,.14); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s, transform .08s; }
+.famgrid button:hover { border-color: rgba(226,194,122,.35); } .famgrid button:active { transform: scale(.98); }
+.famgrid .fai { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(226,194,122,.1); margin-bottom: 6px; }
+.famgrid .fai svg { width: 21px; height: 21px; fill: none; stroke: #e2c27a; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.famgrid b { font-size: 14px; font-weight: 600; color: var(--text, #f3efe7); } .famgrid small { font-size: 11.5px; color: var(--muted, #8f8a80); line-height: 1.3; }
 .famrow2 { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
 .famedit { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin: 6px 0; } .famedit select, .famedit input { margin: 0; }
 .famrule { color: #e2c27a; }

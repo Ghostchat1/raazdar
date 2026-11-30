@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.14"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.15"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -1690,6 +1690,15 @@ async function famLoad() {
   } catch { /* not a member yet, or offline: try again next time */ }
 }
 const ROLE = { family: "Family", adviser: "Adviser", staff: "Staff" };
+const FAM_IC = { // gold line icons, matching the rest of Raazdar
+  invite: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><path d="M14 14h2.5v2.5M20.5 14v6.5H14M17.5 17.5h.01"/></svg>',
+  members: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .6 3.2 2.3 3.5 5.2"/></svg>',
+  dir: '<svg viewBox="0 0 24 24"><path d="M6 3.5h11.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><circle cx="11.5" cy="10" r="2.5"/><path d="M7.5 16.5c.6-2 2.1-3 4-3s3.4 1 4 3M4 7.5h2M4 12h2M4 16.5h2"/></svg>',
+  remove: '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2M9.5 8.5l5 5M14.5 8.5l-5 5"/></svg>',
+  notice: '<svg viewBox="0 0 24 24"><path d="M4 10v4a1 1 0 0 0 1 1h2l7 4.5v-15L7 9H5a1 1 0 0 0-1 1z"/><path d="M17.5 9a4 4 0 0 1 0 6M7 15l1.2 5"/></svg>',
+  rule: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 8h6M9 11h6M13.5 8c1.8 0 2 3 0 3H9.5l4.5 5"/></svg>',
+  health: '<svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>',
+};
 function familyDialog() {
   if (!FAM) return;
   const d = FAM.dirOk ? FAM.dir.entries : [], me = S.me.id;
@@ -1698,12 +1707,9 @@ function familyDialog() {
   const dirHtml = FAM.dir && !FAM.dirOk ? `<p class="mshield s-warn">⚠️ The family directory's signature didn't check out, so it isn't shown. Ask a family admin to sign it again.</p>`
     : d.length ? ["family", "adviser", "staff"].map((r) => group(r).length ? `<h4 class="mt">${{ family: "Family", adviser: "Advisers", staff: "Staff" }[r]}</h4>${rows(group(r))}` : "").join("") + `<p class="muted small">✓ Signed by ${esc(memberName(FAM.dir.by))} on ${new Date(FAM.dir.ts).toLocaleDateString("en-IN")}</p>`
     : `<p class="muted small">No family directory yet.${FAM.admin ? " Create it below." : " A family admin can create one."}</p>`;
-  const adm = FAM.admin ? `<h4 class="mt">Manage the family</h4><div class="famgrid">
-      <button data-fa="invite">📷<span>Invite in person</span></button><button data-fa="members">👥<span>Invites &amp; members</span></button>
-      <button data-fa="dir">📇<span>Family directory</span></button><button data-fa="remove">🚫<span>Lost phone</span></button>
-      <button data-fa="notice">📢<span>Family notice</span></button><button data-fa="rule">💸<span>Payment rule</span></button>
-      <button data-fa="health">🛡️<span>Server health</span></button></div>` : "";
-  modal("👨‍👩‍👧 " + (FAM.name || "Family"), `<p class="muted small">Private Raazdar server · only invited people can join.${FAM.rule ? ` Payments of ${esc(payAmt({ amt: FAM.rule.over, cur: "INR" }))} or more need ${FAM.rule.need} approvals.` : ""}</p>${FAM.notice ? `<div class="paystate">📢 ${esc(FAM.notice)}</div>` : ""}${dirHtml}${adm}`, [["Close", () => {}]]);
+  const adm = FAM.admin ? `<h4 class="mt">Manage the family</h4><div class="famgrid">${[["invite", "Invite in person", "Show a QR code to scan"], ["members", "Invites & members", "Who has joined"], ["dir", "Family directory", "Names and roles, signed"], ["remove", "Lost phone", "Remove an ID at once"], ["notice", "Family notice", "A banner for everyone"], ["rule", "Payment rule", "Approvals for large sums"], ["health", "Server health", "Checked every 5 minutes"]]
+      .map(([k, t, sub]) => `<button data-fa="${k}"><span class="fai">${FAM_IC[k]}</span><b>${esc(t)}</b><small>${esc(sub)}</small></button>`).join("")}</div>` : "";
+  modal(FAM.name || "Family", `<p class="muted small">Private Raazdar server · only invited people can join.${FAM.rule ? ` Payments of ${esc(payAmt({ amt: FAM.rule.over, cur: "INR" }))} or more need ${FAM.rule.need} approvals.` : ""}</p>${FAM.notice ? `<div class="paystate">📢 ${esc(FAM.notice)}</div>` : ""}${dirHtml}${adm}`, [["Close", () => {}]]);
   document.querySelectorAll("[data-fdm]").forEach((b) => (b.onclick = async () => { closeModal(); try { await addContact(b.dataset.fdm); } catch (e) { toast(e.message); } }));
   const A = { invite: famInvite, members: famMembers, dir: famDirectory, remove: famRemove, notice: famNotice, rule: famRule, health: famHealth };
   document.querySelectorAll("[data-fa]").forEach((b) => (b.onclick = () => A[b.dataset.fa]()));
