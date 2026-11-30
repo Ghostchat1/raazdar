@@ -8,9 +8,14 @@ on:
   push:
     paths: ["public/**", "ios/**", ".github/workflows/ios.yml"]
 
+concurrency: { group: ios-build, cancel-in-progress: true } # only the newest push is built
+
 jobs:
   build:
-    runs-on: macos-15
+    # Intel Macs: GitHub's Apple-chip (arm64) Macs were too busy to pick up our jobs
+    # ("not acquired by Runner … capacity constraints"). Same Xcode, same result.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
