@@ -552,3 +552,20 @@ input.secret-in.shown { -webkit-text-security: none; text-security: none; }
 
 /* private (invite-only) servers */
 .priv-note { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(226,194,122,.35); background: rgba(226,194,122,.07); color: var(--gold, #e2c27a); font-size: 13.5px; text-align: left; }
+
+/* payment approvals */
+.paycard { display: flex; flex-direction: column; gap: 8px; min-width: 240px; max-width: 330px; }
+.payamt { font-size: 24px; font-weight: 750; letter-spacing: -.01em; color: var(--gold, #e2c27a); }
+.paykv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13.5px; } .paykv span { color: var(--muted, #8f8a80); } .paykv b { font-weight: 600; word-break: break-word; }
+.paypics { display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,.2); border-radius: 10px; padding: 6px 10px; } .paypics b { font-size: 20px; letter-spacing: 4px; }
+.paystate { font-weight: 650; font-size: 13.5px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.pay-ok .paystate { color: #6fd3a2; background: rgba(111,211,162,.1); } .pay-no .paystate, .pay-bad .paystate { color: #ff6b6b; background: rgba(255,107,107,.1); } .pay-cancel .paystate { color: var(--muted, #8f8a80); }
+.payacts { display: flex; gap: 8px; flex-wrap: wrap; } .btn-sm.danger { color: #ff6b6b; }
+.paypics-b { font-size: 22px; letter-spacing: 4px; }
+
+/* staff accounts */
+.tag.staff { background: rgba(120,160,255,.15); color: #9db8ff; }
+.staff-banner { margin: 8px 10px; padding: 8px 12px; border-radius: 10px; background: rgba(120,160,255,.1); color: #9db8ff; font-size: 12.5px; }
+
+.legtext { white-space: pre-wrap; background: rgba(0,0,0,.25); border-radius: 12px; padding: 12px; max-height: 50vh; overflow: auto; font-size: 14.5px; }
+.leg-ok { color: #6fd3a2; }

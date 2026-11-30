@@ -22,17 +22,33 @@ Public page: https://raazdar.app/private
 1. **What they get:** their own invite-only server, setup in person, a phone safety check for every person, training, the Guardian, the handover pack, the care plan.
 2. **Server:** where it lives and in whose name (always theirs).
 3. **People and devices:** a number.
-4. **Care plan** (pick one):
+4. **Tier** (pick one):
 
-| Plan | Response time | Includes |
-|---|---|---|
-| Essential | Next working day | Updates every quarter, Guardian alerts to you and their IT person |
-| Priority | 4 hours, 9 AM to 9 PM | Monthly updates, a phone safety re-check every 6 months |
-| Concierge | 1 hour, any time | Updates within a week of release, a re-check every quarter, an in-person visit each year |
+| Tier | Server | Phone safety checks | Response | Setup | Yearly |
+|---|---|---|---|---|---|
+| **Signature** | Own server in India | Every 6 months | Next working day | ₹8–12 lakh | ₹12–20 lakh |
+| **Sovereign** | Switzerland or EU, plus a standby server | Every 3 months | 4 hours | ₹15–25 lakh | ₹25–40 lakh |
+| **Dynasty** | Several countries, pre-hardened phones | Every 3 months + yearly in-person review | 1 hour, any time | ₹30 lakh+ | ₹50 lakh+ |
 
-5. **Price:** one-time setup plus yearly care. Indicative ranges, to adjust after the first deals: setup ₹3–10 lakh, care ₹6–25 lakh a year. Buyers at this level judge quality by price; don't discount the first quote.
+5. **Price:** these are starting estimates, not market data; adjust after the first two deals. Buyers at this level judge quality by price: don't discount the first quote, and offer a lower price only to the first one or two families in return for a reference. Limit the number of families you take each year (for example 12), and say so.
 6. **Continuity:** they own everything; the Guardian, backup person, handover pack and sealed passwords (section 5).
 7. **Honest limits:** iPhone currently uses the web app; the independent audit status; Raazdar can't protect a phone that is already compromised, which is why the phone safety check matters.
+
+### Where to put the server
+
+Messages are encrypted on the phones, so **no server location can read them**. Location decides:
+- whose laws apply to the server, and who could order it switched off or handed over,
+- where the record of *when* phones connect sits,
+- how fast it feels (India is fastest; Europe adds roughly a tenth of a second, which nobody notices in chat and is fine for calls).
+
+| Option | Good for | Watch out for |
+|---|---|---|
+| India | Speed, simplest compliance | Indian orders apply to the server |
+| Switzerland | Strong privacy reputation, outside Indian and EU jurisdiction | Switzerland has its own surveillance law; costs more |
+| EU (e.g. Germany, Finland) | Strong data-protection law (GDPR), many providers | EU orders apply |
+| Two countries | Keeps working if one server is blocked or seized | Twice the servers to look after (the Guardian runs on both) |
+
+Indian law: the DPDP Act allows personal data to go to any country unless the government restricts it, and no country had been restricted as of late 2025; the cross-border rules apply from May 2027. Ask the family's lawyer to confirm, including whether CERT-In's log rules apply to their setup. Always rent the server in the family's company name, never yours.
 
 ## 3. Setup day
 
@@ -43,7 +59,7 @@ Public page: https://raazdar.app/private
 - [ ] `ghostchat-update` once: the Guardian is switched on automatically.
 - [ ] Owner panel: change the admin key, turn on two-step sign-in, turn on phone alerts.
 - [ ] Private & continuity: turn on **invite-only**, name it (e.g. "K Family"), add the **backup person**.
-- [ ] Make one invite per person, labelled with their first name and role.
+- [ ] Make one invite per person, labelled with their first name and role. Drivers, house and office staff get **Staff** invites.
 
 **With each person (in person, phone in their hand)**
 - [ ] Phone safety check (section 4).
@@ -57,8 +73,17 @@ Public page: https://raazdar.app/private
 
 **Training (30 minutes, family together)**
 - [ ] How to verify a safety number in person.
+- [ ] **Payment approvals:** agree a family rule (e.g. any payment over ₹5 lakh needs two approvals). Show how to send one (+ → Payment approval), how approvers must call the requester and compare the 4 check pictures, and the "Record" button for the accounts file. Raazdar never moves money; payments still go through the bank.
+- [ ] **Legacy letters** (for the elders, privately, one at a time): Menu → Legacy letters. Explain that the letter is released only if they stop opening Raazdar for the period they choose, so they should choose a period longer than any holiday or illness (90 days or more).
+- [ ] **Staff accounts:** show the family the blue "Staff" label, and tell them staff can't forward, save files or start new chats. These limits live in the app, so give staff only the access they need.
 - [ ] What to do if a phone is lost: call the IT person, who removes the ID in the owner panel; then a new invite.
 - [ ] Never share a passcode, never send an invite link in a group.
+
+## 3b. What the new tools can and can't do (say this honestly)
+
+- **Payment approvals** stop the most common fraud on wealthy families: a fake or altered payment request ("Sir here, send ₹40 lakh to this account urgently"). They can't stop a genuine approver who is fooled on the phone, so the call-back rule matters.
+- **Legacy letters** are sealed to each heir's own key and signed by the writer. The server can't read them and doesn't know who wrote them. The release is triggered only by not opening Raazdar, so a very long absence can release a letter early; choose the period accordingly. Not a substitute for a registered will.
+- **Staff accounts** are labelled by the server, so a staff member can't pretend to be family. Their limits are enforced by their app; a technically skilled person could get around app limits, so staff should only ever be given information they need.
 
 ## 4. Phone safety check (each person)
 

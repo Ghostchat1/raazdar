@@ -131,7 +131,7 @@ APP_REF = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazd
 def write(name, content):
     with open(os.path.join(OUT, name), "w") as f: f.write(content)
 
-APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.9", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
+APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.10", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
   "description": "Private messenger with no phone number, email or name. End-to-end and post-quantum encrypted chats, calls and files, sealed sender, scam checker and panic wipe.", "url": SITE, "downloadUrl": SITE + "/download", "inLanguage": ["en-IN", "hi-IN"],
   "publisher": {"@id": SITE + "/#org"}, "isAccessibleForFree": True,
   "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 month)", "price": "79", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 year)", "price": "699", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Work (per colleague, 1 month)", "price": "249", "priceCurrency": "INR"}],
@@ -1039,6 +1039,7 @@ write("child-safety.html", page("/child-safety", "Child Safety Policy | Raazdar"
 
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
+ ("7.9.10", "1 Dec 2026", ["Payment approvals: ask for approval of a payment inside a chat (+ → Payment approval). Approvers confirm by phone and approve; every phone shows the same 4 check pictures, so a forged or altered request is caught. Raazdar never moves money", "Legacy letters: a sealed letter for named people, released only if you stop opening Raazdar for a period you choose (Menu → Legacy letters)", "Staff accounts on private servers: labelled “Staff”, with forwarding, saving files and new chats limited"]),
  ("7.9.9", "1 Dec 2026", ["Raazdar Private for families and family offices: invite-only servers where nobody can join without a one-time invite, and the server never records who used which invite", "Guardian: a self-repair agent that checks and fixes a Raazdar server every 5 minutes and alerts the owner, and a backup person, when it can't", "A handover pack for each private server, so it keeps running even if the person who set it up is unavailable"]),
  ("7.9.8", "30 Nov 2026", ["Fingerprint and face unlock on Android: your passcode is locked in the phone's secure chip and only opens after your fingerprint. It's deleted if a new fingerprint is added, and on erase, panic, sign-out or a passcode change", "Choose when Raazdar locks itself: 1, 3, 5, 15 or 60 minutes in the background, or only when you close it (Menu → Unlock & auto-lock)"]),
  ("7.9.7", "30 Nov 2026", ["Your passcode is never offered to your browser's password manager any more, so it can't end up saved in, or synced to, a Google or Apple account. Passcode and key boxes are still shown as dots", "Android: password managers and autofill are switched off inside Raazdar"]),
@@ -1332,7 +1333,9 @@ write("for-business.html", page("/for-business", "Secure Messaging for Law Firms
 # ------------------------------------------------------------------ Raazdar Private (families & family offices)
 priv_faq = [
  ("Can Raazdar, or the person who set it up, read our messages?", "No. Messages are encrypted on each phone before they leave it. Your server only passes on sealed envelopes it can't open, and it holds no chats, contacts, phone numbers or names. Whoever runs the server, including us, can't read them."),
- ("Where does our server live?", "Wherever you choose: a data centre in India in your company's name, or a small server in your office. You own it, the domain and every password."),
+ ("Where does our server live?", "Where you choose: a data centre in India, Switzerland or the EU in your company's name, or a small server in your office. For the highest tiers we add a standby server in a second country. You own the servers, the domain and every password."),
+ ("Does a server in Switzerland make our messages safer?", "Your messages are encrypted on your phones, so no server, anywhere, can read them. What a server's location changes is whose laws apply to the server itself, who could order it switched off, and where the record of when phones connect is kept. We'll explain the trade-offs honestly and help your lawyers choose."),
+ ("Can Raazdar send or hold money for us?", "No, and that's deliberate. Payment approvals make sure no large payment is made without the right people confirming it, but the money itself always moves through your bank, normally and lawfully."),
  ("What if the person who set it up is unavailable?", "Nothing stops. A self-repair agent (the Guardian) checks and fixes the server every 5 minutes, a second person of your choosing gets the same alerts, and you receive a printed handover pack plus a sealed envelope of passwords to keep with your lawyer. The full source code is public, so any competent engineer can take over."),
  ("Who can join?", "Only people you invite. Each invite works once and expires. Even someone who finds your server's address can't create an account on it."),
  ("Does it work on iPhone?", "Yes, today through the web app in Safari (added to the home screen). The full Android app adds screenshot blocking, fingerprint unlock and built-in Tor. A native iPhone app is in preparation."),
@@ -1347,10 +1350,13 @@ privp = f'''
 <ul><li><b>Phone numbers are the weak point.</b> Every popular messenger is tied to a number, and a number can be taken over with a SIM swap or found in a leaked database. Raazdar needs no number at all.</li><li><b>Shared servers are shared risk.</b> On a public service you share infrastructure, rules and outages with millions of strangers. On Raazdar Private you share nothing.</li><li><b>Chats outlive the people who should have them.</b> Staff and advisers leave with years of conversations. Here, removing someone takes one tap, and office rules can make chats disappear on a schedule.</li><li><b>Backups leak.</b> Cloud chat backups are a common way private messages escape. Raazdar keeps everything encrypted on the phone, with no cloud copy.</li></ul>
 <h2>What you get</h2>
 <div class="tbl-scroll"><table><thead><tr><th>Included</th><th>What it means</th></tr></thead><tbody>
-<tr><td>Your own server</td><td>In India in your company's name, or in your office. You own the server, the domain and every password</td></tr>
+<tr><td>Your own server</td><td>In India, Switzerland or the EU in your company's name, or in your office. You own the server, the domain and every password</td></tr>
 <tr><td>Invite-only</td><td>Nobody can join without a one-time invite from your owner panel; the server keeps no record of who used which invite</td></tr>
 <tr><td>Set up in person</td><td>We install everything, set up each person's phone with them, and train the family and staff</td></tr>
 <tr><td>Phone safety check</td><td>A check of each phone for signs of spyware and risky apps, plus protection against SIM-swap and account takeover</td></tr>
+<tr><td>Payment approvals</td><td>No large payment goes out without the right people approving it inside Raazdar, after a call. Each phone turns the exact details into check pictures, so a forged or altered request is caught before money moves</td></tr>
+<tr><td>Legacy letters</td><td>Sealed letters for named heirs, released only if the writer stops opening Raazdar for a period they choose. Nobody can read them before then, and heirs can see they're genuine</td></tr>
+<tr><td>Staff accounts</td><td>Drivers, house and office staff get limited IDs, clearly labelled “Staff”, that can't forward, save files, start groups or message anyone who hasn't messaged them first</td></tr>
 <tr><td>Everything in Raazdar</td><td>Groups for each business, voice and video calls, disappearing messages, linked computers, panic wipe and a duress passcode</td></tr>
 <tr><td>Guardian</td><td>A self-repair agent on your server that checks and fixes it every 5 minutes and alerts your phone if it can't</td></tr>
 <tr><td>Continuity</td><td>A backup person for alerts, a printed handover pack, sealed passwords with your lawyer, and public source code</td></tr>
@@ -1358,6 +1364,13 @@ privp = f'''
 </tbody></table></div>
 <h2>You are never dependent on one person</h2>
 <p>Private infrastructure is only private if it keeps working when people change. That's why Raazdar Private is built so that you own everything from day one, the server repairs itself, a second person is always alerted, and the handover pack lets any competent engineer take over. The code is open source under the AGPL licence, so it can never be taken away from you.</p>
+<h2>Three levels of care</h2>
+<div class="tbl-scroll"><table><thead><tr><th>Signature</th><th>Sovereign</th><th>Dynasty</th></tr></thead><tbody>
+<tr><td>Your own server in India</td><td>Your server in Switzerland or the EU, with a standby server</td><td>Servers in several countries</td></tr>
+<tr><td>Phone safety check every 6 months</td><td>Every 3 months</td><td>Every 3 months, plus a yearly in-person security review</td></tr>
+<tr><td>Next-working-day response</td><td>4-hour response</td><td>1-hour response, any time, and pre-hardened phones</td></tr>
+</tbody></table></div>
+<p>We take on a small number of families each year, so that each gets the founder's personal attention. Pricing is shared privately.</p>
 <h2>How it works</h2>
 <ol><li><b>A private conversation</b> about who needs to talk to whom, and what worries you.</li><li><b>A written proposal</b> with the server location, number of people and devices, and the care plan.</li><li><b>Setup in person</b>, usually within a week: server, phones, training and the phone safety check.</li><li><b>Handover</b>: the owner panel, the handover pack and the sealed passwords are given to the family.</li></ol>
 <h2>Discreet by design</h2>
@@ -1441,7 +1454,7 @@ Key facts:
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.9 (1 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.10 (1 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home]({SITE}/): what Raazdar is

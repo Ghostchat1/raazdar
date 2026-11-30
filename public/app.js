@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.9"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.10"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -326,13 +326,13 @@ async function fetchVerifiedKeys(id) {
   const main = k.spk && (await spkGood(k.spk, "")) ? { id: k.spk.id, pub: k.spk.pub, kem: k.spk.kem } : null;
   if (k.spk && !main) throw new Error("Bad prekey signature — possible tampering");
   if (!main && !Object.keys(devs).length) throw new Error("Bad prekey signature — possible tampering");
-  return { sign: k.sign, ecdh: k.ecdh, spk: main, devs, dlTs, spkAt: Date.now() };
+  return { sign: k.sign, ecdh: k.ecdh, spk: main, devs, dlTs, spkAt: Date.now(), staff: !!k.staff };
 }
 async function refreshKeys(c, force) {
   if (force || (!c.spk && !c.devs) || Date.now() - (c.spkAt || 0) > 10 * 60e3) {
     const k = await fetchVerifiedKeys(c.id);
     if (k.sign !== c.sign || k.ecdh !== c.ecdh) throw new Error("This contact's identity changed — not sending");
-    c.spk = k.spk; c.spkAt = k.spkAt;
+    c.spk = k.spk; c.spkAt = k.spkAt; c.staff = k.staff;
     if (k.dlTs >= (c.dlTs || 0)) { c.devs = k.devs; c.dlTs = k.dlTs; } // never accept an older device list
     if (c.id !== S.me.id) persist();
   }
@@ -566,10 +566,12 @@ function connect() {
     if (m.t === "challenge") {
       const sig = await subtle.sign(SIG, K.sign, enc.encode("gc2-auth:" + m.nonce));
       inbox.send(JSON.stringify({ t: "auth", id: S.me.id, sig: b64(sig), ...(myDev() ? { dev: myDev() } : {}) }));
+    } else if (m.t === "legacy" && Array.isArray(m.items)) { legacyReceive(m.items);
     } else if (m.t === "ready") {
       ready = true; retry = 1000; setConn();
       const cur = S.spks[S.spks.length - 1];
       if (m.spk !== cur.id) inbox.send(JSON.stringify({ t: "spk", spk: spkPublic(cur) }));
+      if (!!S.staffMode !== !!m.staff) { S.staffMode = !!m.staff; S.staffServer = m.server || ""; persist(); staffBanner(); }
       syncPush(); sendPass();
       if (S.dl && (!m.dl || +m.dl.ts < +S.dl.ts)) inbox.send(JSON.stringify({ t: "devs", dl: S.dl })); // after a server restart
       else if (m.dl && (!S.dl || +m.dl.ts > +S.dl.ts)) { S.dl = { ts: +m.dl.ts, devs: m.dl.devs, sig: m.dl.sig }; persist(); }
@@ -636,7 +638,7 @@ const displayName = (c) => (c.gid ? c.name || "Group" : c.customName || c.name |
 const memberName = (id) => (id === S.me.id ? "You" : peer(id) ? displayName(peer(id)) : "Anonymous " + id.slice(0, 4));
 const callTitle = (m) => (m.cst === "missed" ? "Missed " + (m.video ? "video" : "voice") + " call" : m.video ? "Video call" : "Voice call");
 const callSub = (m) => ({ ok: fmtCallDur(m.dur || 0), noanswer: "No answer", declined: "Declined", busy: "Busy", cancelled: "Cancelled", missed: "Tap to call back" }[m.cst] || "");
-const preview = (m) => (m.deleted ? "Message deleted" : m.kind === "call" ? (m.video ? "🎥 " : "📞 ") + callTitle(m) : m.kind === "img" ? (m.once ? "📷 View-once photo" : "📷 Photo") : m.kind === "file" ? "📄 " + (m.name || "File") : m.kind === "voice" ? "🎤 Voice message (" + fmtDur(m.dur || 0) + ")" : m.kind === "poll" ? "📊 Poll: " + m.q : m.kind === "contact" ? "👤 Contact: " + (m.cname || m.cid) : m.text);
+const preview = (m) => (m.deleted ? "Message deleted" : m.kind === "call" ? (m.video ? "🎥 " : "📞 ") + callTitle(m) : m.kind === "img" ? (m.once ? "📷 View-once photo" : "📷 Photo") : m.kind === "file" ? "📄 " + (m.name || "File") : m.kind === "voice" ? "🎤 Voice message (" + fmtDur(m.dur || 0) + ")" : m.kind === "poll" ? "📊 Poll: " + m.q : m.kind === "pay" ? "💸 Payment approval: " + payAmt(m) + " to " + m.payee : m.kind === "contact" ? "👤 Contact: " + (m.cname || m.cid) : m.text);
 async function ensurePeer(id) {
   if (id === S.me.id || peer(id)) return peer(id);
   S.hidden = S.hidden || {};
@@ -804,7 +806,7 @@ async function onEnvelope(m, viaMesh) {
   const target = conv(cid);
   if (!target) return;
   if (isGroup(cid) && !target.members.includes(from)) return; // not a member: ignore
-  if (target.ann && from !== target.admin && !(target.admins || []).includes(from) && k !== "react" && k !== "vote") return; // announcement channel: only the admin posts
+  if (target.ann && from !== target.admin && !(target.admins || []).includes(from) && k !== "react" && k !== "vote" && k !== "payok") return; // announcement channel: only the admin posts
   const list = msgs(cid), mid = safeMid(body.mid);
   if (list.some((x) => x.mid === mid)) return;
   if (k === "pin") { const ref = String(body.ref || ""); if (list.some((x) => x.mid === ref)) { target.pinMsg = body.on ? ref : target.pinMsg === ref ? null : target.pinMsg; persist(); if (current === cid) renderMessages(true); } return; }
@@ -817,6 +819,15 @@ async function onEnvelope(m, viaMesh) {
     const ref = String(body.ref || ""), m = list.find((x) => x.mid === ref); if (!m || m.kind !== "poll") return;
     const sel = [...new Set([].concat(body.sel || []).map((x) => Math.floor(+x)).filter((x) => x >= 0 && x < m.opts.length))].slice(0, m.multi ? 10 : 1);
     m.votes = m.votes || {}; if (sel.length) m.votes[from] = sel; else delete m.votes[from];
+    persist(); if (current === cid) renderMessages(true); return;
+  }
+  if (k === "payok") { // payment approval decision: only a named approver (never the requester) counts
+    const ref = String(body.ref || ""), m = list.find((x) => x.mid === ref); if (!m || m.kind !== "pay") return;
+    if (body.cancel && from === m.from) { m.cancelled = Date.now(); persist(); if (current === cid) renderMessages(true); return; }
+    if (!m.approvers.includes(from) || from === m.from || (m.dec || {})[from]) return;
+    const mine = await payHash(m);
+    m.dec = m.dec || {}; m.dec[from] = { ok: !!body.ok, t: Date.now(), match: body.h === mine, note: String(body.note || "").slice(0, 200) };
+    if (!m.dec[from].match) sysMsg(cid, `⚠️ ${memberName(from)} saw different payment details for “${m.payee}”. Don't pay: check with everyone by phone.`);
     persist(); if (current === cid) renderMessages(true); return;
   }
   if (k === "react" || k === "del") {
@@ -840,6 +851,8 @@ async function onEnvelope(m, viaMesh) {
   } else if (k === "text") msg = { mid, from, me: false, text: String(body.text || "").slice(0, 4000), ts, exp, ...re, ...(Array.isArray(body.men) && body.men.includes(S.me.id) ? { men: true } : {}) };
   else if (k === "poll" && typeof body.q === "string" && Array.isArray(body.opts) && body.opts.length >= 2 && body.opts.length <= 10)
     msg = { mid, from, me: false, kind: "poll", q: body.q.slice(0, 200), opts: body.opts.map((o) => String(o).slice(0, 100)), multi: !!body.multi, votes: {}, ts, exp, ...re };
+  else if (k === "pay" && Number.isFinite(+body.amt) && +body.amt > 0 && typeof body.payee === "string" && Array.isArray(body.approvers))
+    msg = { mid, from, me: false, kind: "pay", amt: Math.round(+body.amt * 100) / 100, cur: /^[A-Z]{3}$/.test(body.cur) ? body.cur : "INR", payee: body.payee.replace(/[<>]/g, "").slice(0, 80), acct: String(body.acct || "").replace(/[<>]/g, "").slice(0, 60), why: String(body.why || "").replace(/[<>]/g, "").slice(0, 300), approvers: body.approvers.filter((x) => ID_RE.test(x) && x !== from).slice(0, 10), need: Math.max(1, Math.min(10, Math.floor(+body.need || 1))), by: from, dec: {}, ts, exp: 0, ...re };
   else if (k === "contact" && ID_RE.test(String(body.cid || ""))) msg = { mid, from, me: false, kind: "contact", cid: body.cid, cname: String(body.cname || "").replace(/[<>]/g, "").slice(0, 40), ts, exp, ...re };
   else if (k === "img" && typeof body.data === "string" && body.data.length < 700000) msg = { mid, from, me: false, kind: "img", data: cleanImg, once: !!body.once, w: +body.w || 0, h: +body.h || 0, ts, exp, ...re };
   else if (k === "file" && body.blob && typeof body.blob === "object" && /^[A-Za-z0-9]{16,40}$/.test(body.blob.id) && unb64(String(body.blob.k || "")).length === 32 && unb64(String(body.blob.iv || "")).length === 12 && /^[0-9a-f]{64}$/.test(body.blob.h))
@@ -1208,6 +1221,7 @@ function headerFor(c) {
   const tmr = timerFor(c), ext = S.org && S.org.policy && S.org.policy.external && !c.gid && !isColleague(c.id);
   if (!c.gid && isColleague(c.id)) { const o = document.createElement("span"); o.className = "tag org"; o.textContent = "🏢 " + S.org.name; $("#chat-name").appendChild(o); }
   if (ext) { const o = document.createElement("span"); o.className = "tag ext"; o.textContent = "External"; $("#chat-name").appendChild(o); }
+  if (!c.gid && c.staff) { const o = document.createElement("span"); o.className = "tag staff"; o.textContent = "Staff"; o.title = "Joined with a staff invite on this private server"; $("#chat-name").appendChild(o); }
   $("#chat-sub").textContent = (c.ann ? "📢 Announcements · " : "") + (c.gid ? c.members.map(memberName).join(", ") : c.id) + (tmr ? " · ⏱ " + timerLabel(tmr) : "");
 }
 function openChat(id) {
@@ -1321,6 +1335,7 @@ function bubbleBody(m) {
     return `<div class="poll"><b class="pq">📊 ${esc(m.q)}</b><span class="muted small">${m.multi ? "Select one or more" : "Select one"}</span>${m.opts.map((o, i) =>
       `<button class="popt ${mine.includes(i) ? "on" : ""}" data-poll="${esc(m.mid)}" data-i="${i}"><span class="pbar" data-w="${Math.round((tally[i] / top) * 100)}"></span><span class="pck">${mine.includes(i) ? "✓" : ""}</span><span class="pt">${esc(o)}</span><span class="pc">${tally[i] || ""}</span></button>`).join("")}<span class="muted small pv">${voters} ${voters === 1 ? "vote" : "votes"}${voters ? ` · <button class="linkish" data-pollwho="${esc(m.mid)}">See votes</button>` : ""}</span></div>`;
   }
+  if (m.kind === "pay") return payCard(m);
   if (m.kind === "contact") return `<div class="ccard"><span class="cav">${identicon(m.cid)}</span><span class="cinfo"><b>${esc(m.cname || "Raazdar contact")}</b><span class="mono small muted">${esc(m.cid)}</span></span><button class="btn-sm" data-addc="${esc(m.cid)}">${m.cid === S.me.id ? "You" : "Message"}</button></div>`;
   if (m.kind !== "img" && !m.me && m.text && !m.revealed && (m.scam === undefined ? (m.scam = scamCheck(m.text).level === "danger") : m.scam)) return esc(m.text) + `<button class="mshield s-danger scam-tag" data-scam="${esc(m.mid)}">🛑 This looks like a scam. Tap to see why.</button>`;
   if (m.kind !== "img") return mentionHtml(esc(m.text)) + (!m.me && conv(current) && conv(current).request && RISKY_LINK.test(m.text || "") ? `<div class="mshield s-warn">⚠️ This message from someone you haven't added contains a link. Scammers use fake invitations, prizes and bank alerts. Don't open it or share codes.</div>` : "");
@@ -1402,6 +1417,7 @@ $("#messages").addEventListener("click", (e) => {
   const p = e.target.closest("[data-play]"); if (p) return toggleVoice(p.dataset.play);
   if (e.target.closest("[data-spd]")) { voiceRate = voiceRate === 1 ? 1.5 : voiceRate === 1.5 ? 2 : 1; $("#player").playbackRate = voiceRate; document.querySelectorAll("[data-spd]").forEach((b) => (b.textContent = voiceRate + "×")); return; }
   const pl = e.target.closest("[data-poll]"); if (pl) return votePoll(pl.dataset.poll, +pl.dataset.i);
+  const pa = e.target.closest("[data-pay]"); if (pa) return payAction(pa.dataset.pay, pa.dataset.act);
   const pw = e.target.closest("[data-pollwho]"); if (pw) return pollVotesDialog(pw.dataset.pollwho);
   const ad = e.target.closest("[data-addc]"); if (ad) { const id = ad.dataset.addc; if (id === S.me.id) return; if (S.contacts[id]) return openChat(id); return addContact(id).catch((er) => toast(er.message)); }
   const sc = e.target.closest("[data-scam]"); if (sc) { const m = msgs(current).find((x) => x.mid === sc.dataset.scam); if (m) scamDialog(m); return; }
@@ -1558,6 +1574,7 @@ function forwardMany(list) {
 }
 // Forwarding: the count travels inside the encrypted message, so "Forwarded many times" works without the server knowing anything.
 function forwardDialog(m) {
+  if (staffBlock("Forwarding")) return;
   if (orgRule(conv(current), "noForward")) return toast("Your organisation doesn't allow forwarding from work chats");
   if (m.verdict && m.verdict.level === "danger") return toast("Dangerous files can't be forwarded");
   if (!m.me && conv(current) && conv(current).request) return toast("Accept this chat before forwarding its messages");
@@ -1634,6 +1651,169 @@ function pollVotesDialog(mid) {
   const v = m.votes || {};
   modal("Votes", m.opts.map((o, i) => { const who = Object.keys(v).filter((id) => v[id].includes(i)); return `<p class="small"><b>${esc(o)}</b> · ${who.length}<br><span class="muted">${who.map((id) => esc(id === S.me.id ? "You" : memberName(id))).join(", ") || "No votes"}</span></p>`; }).join(""), [["Close", () => {}]]);
 }
+// ---------------- staff accounts (private servers) ----------------
+// An ID that joined a private server with a staff invite: family members' apps show a verified "Staff" label,
+// and the staff member's own app can't forward, save files, start groups or message people who haven't
+// messaged them first. (These limits live in the app; give staff only the access they need.)
+function staffBlock(what) { if (!S || !S.staffMode) return false; toast(what + " is switched off for staff accounts"); return true; }
+function staffBanner() {
+  let b = $("#staff-banner");
+  if (!S || !S.staffMode) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "staff-banner"; b.className = "staff-banner"; const l = $("#list-pane"); if (l) l.prepend(b); }
+  b.textContent = "👔 Staff account" + (S.staffServer ? " · " + S.staffServer : "") + ". Forwarding, saving files and new chats are limited.";
+}
+
+// ---------------- legacy letters ----------------
+// A letter for named heirs, released only if you stop opening Raazdar for the period you choose. Each copy is
+// sealed on this phone to one heir's identity key and signed with yours, so the server can't read it and the heir
+// can tell it's really from you. Opening Raazdar checks in automatically and pushes the release date back.
+const LEG_PERIODS = [[30, "30 days"], [60, "60 days"], [90, "90 days"], [180, "6 months"], [365, "1 year"]];
+async function legacySeal(heir, payload) {
+  const c = S.contacts[heir] || (S.hidden || {})[heir]; if (!c || !c.ecdh) throw new Error("Add each heir as a contact first");
+  const eph = await subtle.generateKey(ECDH, true, ["deriveBits"]), ephRaw = new Uint8Array(await subtle.exportKey("raw", eph.publicKey));
+  const salt = rand(32), iv = rand(12), key = await hkdf(await dh(eph.privateKey, await importPub(unb64(c.ecdh), ECDH)), salt, "raazdar-legacy-v1|" + heir);
+  const ct = await aesEnc(key, iv, enc.encode(JSON.stringify(payload)), enc.encode("raazdar-legacy|" + heir));
+  return btoa(JSON.stringify({ e: b64(ephRaw), s: b64(salt), iv: b64(iv), c: b64(ct) }));
+}
+async function legacyOpen(blob) {
+  const o = JSON.parse(atob(blob)), key = await hkdf(await dh(K.ecdh, await importPub(unb64(o.e), ECDH)), unb64(o.s), "raazdar-legacy-v1|" + S.me.id);
+  const p = JSON.parse(new TextDecoder().decode(await aesDec(key, unb64(o.iv), unb64(o.c), enc.encode("raazdar-legacy|" + S.me.id))));
+  const signRaw = unb64(p.signPub), body = JSON.stringify([p.from, p.name, p.text, p.at, p.to]);
+  const ok = p.to === S.me.id && (await idFromSignKey(signRaw)) === p.from && (await subtle.verify(SIG, await importPub(signRaw, ECDSA, ["verify"]), unb64(p.sig), enc.encode(body)));
+  return { ...p, ok };
+}
+async function legacySave(text, heirs, every) {
+  const at = Date.now(), items = [];
+  for (const to of heirs) {
+    const body = JSON.stringify([S.me.id, S.me.name || "", text, at, to]);
+    const sig = b64(new Uint8Array(await subtle.sign(SIG, K.sign, enc.encode(body))));
+    items.push({ to, blob: await legacySeal(to, { from: S.me.id, name: S.me.name || "", text, at, to, signPub: S.me.signPub, sig }) });
+  }
+  const L = S.legacy || {}, token = L.token || b64(rand(32)).replace(/[+/=]/g, (ch) => ({ "+": "-", "/": "_", "=": "" }[ch]));
+  const r = await fetch(BASE() + "/api/legacy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "put", vid: L.vid, token, every, items }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't reach the server");
+  S.legacy = { vid: j.vid, token, every, heirs, text, next: j.next, saved: at }; persist();
+}
+async function legacyCheckin() {
+  if (!S || !S.legacy || !S.legacy.vid) return;
+  try {
+    const r = await fetch(BASE() + "/api/legacy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "checkin", vid: S.legacy.vid, token: S.legacy.token }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { S.legacy.next = j.next; persist(); }
+    else if (r.status === 404) { S.legacy.gone = true; persist(); } // already released, or the server lost it
+  } catch {}
+}
+async function legacyReceive(items) {
+  const got = [];
+  for (const it of items) {
+    try { const p = await legacyOpen(it.blob); S.legacyIn = S.legacyIn || []; if (!S.legacyIn.some((x) => x.at === p.at && x.from === p.from)) S.legacyIn.push({ from: p.from, name: p.name, text: p.text, at: p.at, ok: p.ok, got: Date.now() }); got.push(it.lid);
+      const c = S.contacts[p.from]; if (c) sysMsg(p.from, "📜 " + (c.name || p.name || "They") + " left you a legacy letter. Open it from Menu → Legacy letters.");
+    } catch { got.push(it.lid); } // not for this key: drop it
+  }
+  persist(); if (got.length) try { inbox.send(JSON.stringify({ t: "legacyack", lids: got })); } catch {}
+  if (S.legacyIn && S.legacyIn.length) toast("📜 You received a legacy letter. Open Menu → Legacy letters");
+}
+function legacyDialog() {
+  const L = S.legacy, inn = S.legacyIn || [], people = Object.values(S.contacts).filter((c) => !c.request);
+  const recv = inn.length ? `<h4 class="mt">Letters left for you</h4>${inn.map((x, i) => `<button class="btn ghost full mt" data-leg="${i}">📜 From ${esc(x.name || x.from)} · ${new Date(x.at).toLocaleDateString("en-IN")}${x.ok ? " ✓" : " ⚠️"}</button>`).join("")}` : "";
+  const mine = L && !L.gone ? `<div class="paystate">Sealed for ${L.heirs.map((h) => esc(memberName(h))).join(", ")}. Released if you don't open Raazdar for ${esc(LEG_PERIODS.find((p) => p[0] === L.every)[1])}${L.next ? " (not before " + new Date(L.next).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) + ")" : ""}.</div><p class="muted small">Opening Raazdar checks in automatically and moves the date forward.</p>`
+    : L && L.gone ? `<p class="small">Your earlier letter was released or is no longer on the server. You can write a new one.</p>` : "";
+  modal("Legacy letters", `<p class="small">Leave a sealed letter for the people who matter: where documents are kept, wishes, passwords to a safe deposit. It's released to them only if you stop opening Raazdar for the period you choose. Nobody, including the server, can read it before then, and they'll know it's really from you.</p>${mine}
+    <textarea id="lg-text" rows="6" maxlength="20000" placeholder="Write your letter…">${esc(L && !L.gone ? L.text : "")}</textarea>
+    <p class="small mt"><b>Who receives it?</b></p><div id="lg-who">${people.length ? people.map((c) => `<label class="opt"><input type="checkbox" value="${esc(c.id)}"${L && !L.gone && L.heirs.includes(c.id) ? " checked" : ""} /> ${esc(displayName(c))}</label>`).join("") : `<p class="muted small">Add your heirs as contacts first.</p>`}</div>
+    <label class="small">Release if I don't open Raazdar for <select id="lg-every">${LEG_PERIODS.map(([d, l]) => `<option value="${d}"${(L && !L.gone ? L.every : 90) === d ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+    <p class="muted small">Choose a period longer than you'd ever go without opening Raazdar. Each heir must be on this server.</p><p id="lg-err" class="err"></p>${recv}`,
+    [["Seal and save", async () => {
+      const text = $("#lg-text").value.trim(), heirs = [...document.querySelectorAll("#lg-who input:checked")].map((i) => i.value);
+      if (text.length < 5) return err("#lg-err", "Write your letter first");
+      if (!heirs.length) return err("#lg-err", "Choose at least one person");
+      err("#lg-err", "Sealing…");
+      try { await legacySave(text, heirs, +$("#lg-every").value); toast("Legacy letter sealed ✓"); } catch (e) { return err("#lg-err", e.message); }
+    }, "primary"], ...(L && !L.gone ? [["Delete my letter", async () => {
+      try { await fetch(BASE() + "/api/legacy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "delete", vid: L.vid, token: L.token }) }); } catch {}
+      delete S.legacy; persist(); toast("Legacy letter deleted");
+    }, "danger"]] : []), ["Close", () => {}]]);
+  document.querySelectorAll("[data-leg]").forEach((b) => (b.onclick = () => { const x = inn[+b.dataset.leg];
+    modal("Letter from " + (x.name || x.from), `${x.ok ? `<p class="small leg-ok">✓ Signed by ${esc(x.from)}</p>` : `<p class="err">⚠️ The signature didn't check out. Treat this letter with caution.</p>`}<p class="muted small">Written ${new Date(x.at).toLocaleString("en-IN")}</p><div class="rep-text legtext">${esc(x.text)}</div>`, [["Close", () => {}]]); }));
+}
+
+// ---------------- payment approvals (two-person rule for large payments) ----------------
+// A request names the payee, amount and approvers. Each approver must confirm it by phone or in person and
+// approve; the requester can never approve their own request. Every phone turns the exact details into
+// 4 pictures: if anyone was sent different details (a fake or altered request) the pictures differ and the
+// approval is flagged. Raazdar never moves money: the payment itself is made through the bank as usual.
+const payAmt = (m) => (m.cur === "INR" ? "₹" + Number(m.amt).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : m.cur + " " + Number(m.amt).toLocaleString("en-IN"));
+async function payHash(m) {
+  const canon = JSON.stringify(["raazdar-pay-v1", m.mid, m.by || m.from || S.me.id, +m.amt, m.cur, m.payee, m.acct, m.why, [...m.approvers].sort(), m.need]);
+  return b64(new Uint8Array(await subtle.digest("SHA-256", enc.encode(canon))));
+}
+async function payPics(m) { const h = unb64(await payHash(m)); return [0, 1, 2, 3].map((i) => CALL_EMOJI[h[i] & 63]).join(" "); }
+function payState(m) {
+  const d = m.dec || {}, oks = Object.keys(d).filter((x) => d[x].ok && d[x].match), no = Object.keys(d).filter((x) => !d[x].ok), bad = Object.keys(d).filter((x) => !d[x].match);
+  if (m.cancelled) return { k: "cancel", t: "Cancelled by the requester" };
+  if (bad.length) return { k: "bad", t: "⚠️ Details don't match on every phone. Don't pay" };
+  if (no.length) return { k: "no", t: "Rejected by " + no.map((x) => (x === S.me.id ? "you" : memberName(x))).join(", ") };
+  if (oks.length >= m.need) return { k: "ok", t: `Approved (${oks.length} of ${m.need})` };
+  return { k: "wait", t: `Waiting: ${oks.length} of ${m.need} approval${m.need > 1 ? "s" : ""}` };
+}
+function payCard(m) {
+  const st = payState(m), me = S.me.id, by = m.me ? me : m.from, d = (m.dec || {})[me];
+  const canAct = st.k === "wait" && m.approvers.includes(me) && by !== me && !d;
+  setTimeout(() => payPics(m).then((p) => { const e = document.querySelector(`[data-paypics="${CSS.escape(m.mid)}"]`); if (e) e.textContent = p; }), 0);
+  return `<div class="paycard pay-${st.k}"><b class="pq">💸 Payment approval</b><div class="payamt">${esc(payAmt(m))}</div>
+    <div class="paykv"><span>To</span><b>${esc(m.payee)}</b>${m.acct ? `<span>Account</span><b>${esc(m.acct)}</b>` : ""}${m.why ? `<span>For</span><b>${esc(m.why)}</b>` : ""}<span>Asked by</span><b>${by === me ? "You" : esc(memberName(by))}</b><span>Approvers</span><b>${m.approvers.map((x) => (x === me ? "You" : esc(memberName(x)))).join(", ")}</b></div>
+    <div class="paypics"><span class="muted small">Check pictures</span><b data-paypics="${esc(m.mid)}">…</b></div>
+    <div class="paystate">${esc(st.t)}</div>
+    ${canAct ? `<div class="payacts"><button class="btn-sm" data-pay="${esc(m.mid)}" data-act="ok">Approve</button><button class="btn-sm danger" data-pay="${esc(m.mid)}" data-act="no">Reject</button></div>` : ""}
+    <div class="payacts"><button class="linkish" data-pay="${esc(m.mid)}" data-act="rec">Record</button>${by === me && st.k === "wait" ? `<button class="linkish" data-pay="${esc(m.mid)}" data-act="cancel">Cancel request</button>` : ""}</div></div>`;
+}
+function payDialog() {
+  const c = conv(current); if (!c) return;
+  const members = isGroup(current) ? c.members.filter((x) => x !== S.me.id) : [current];
+  modal("Payment approval", `<p class="small muted">Ask for approval before a payment is made. Approvers confirm with you by phone or in person, then approve here. Raazdar doesn't move money: once approved, pay through your bank as usual.</p>
+    <input id="py-amt" inputmode="decimal" placeholder="Amount in ₹, e.g. 500000" />
+    <input id="py-payee" class="mt" maxlength="80" placeholder="Pay to (name of person or company)" />
+    <input id="py-acct" class="mt" maxlength="60" placeholder="Bank account or UPI (e.g. HDFC ••4417)" />
+    <input id="py-why" class="mt" maxlength="300" placeholder="What it's for" />
+    <p class="small mt"><b>Who must approve?</b></p><div id="py-who">${members.map((x) => `<label class="opt"><input type="checkbox" value="${esc(x)}" checked /> ${esc(memberName(x))}</label>`).join("")}</div>
+    <label class="small">Approvals needed <select id="py-need">${members.map((_, i) => `<option value="${i + 1}"${i + 1 === Math.min(2, members.length) ? " selected" : ""}>${i + 1}</option>`).join("")}</select></label>
+    <p id="py-err" class="err"></p>`,
+    [["Send for approval", () => {
+      const amt = +String($("#py-amt").value).replace(/[₹,\s]/g, ""), payee = $("#py-payee").value.trim(), who = [...document.querySelectorAll("#py-who input:checked")].map((i) => i.value), need = +$("#py-need").value;
+      if (!(amt > 0)) return err("#py-err", "Enter the amount");
+      if (!payee) return err("#py-err", "Who is the payment to?");
+      if (!who.length) return err("#py-err", "Choose at least one approver");
+      if (need > who.length) return err("#py-err", "You need at least as many approvers as approvals");
+      const clean = (v, n) => v.replace(/[<>]/g, "").slice(0, n); // exactly as every receiving phone stores it, so the pictures match
+      sendKind(current, "pay", { amt: Math.round(amt * 100) / 100, cur: "INR", payee: clean(payee, 80), acct: clean($("#py-acct").value.trim(), 60), why: clean($("#py-why").value.trim(), 300), approvers: who, need, by: S.me.id, dec: {} });
+    }, "primary"], ["Cancel", () => {}]]);
+}
+async function payAction(mid, act) {
+  const m = msgs(current).find((x) => x.mid === mid); if (!m || m.kind !== "pay") return;
+  if (act === "rec") return payRecord(m);
+  if (act === "cancel") { m.cancelled = Date.now(); persist(); renderMessages(true); return sendCtl(current, { k: "payok", mid: rid(), ref: mid, cancel: true }); }
+  const pics = await payPics(m), by = m.me ? S.me.id : m.from;
+  if (act === "no") return modal("Reject this payment?", `<p>${esc(payAmt(m))} to <b>${esc(m.payee)}</b></p><input id="pr-note" maxlength="200" placeholder="Reason (optional)" />`,
+    [["Reject", async () => { const h = await payHash(m); m.dec = m.dec || {}; m.dec[S.me.id] = { ok: false, t: Date.now(), match: true, note: $("#pr-note").value }; persist(); renderMessages(true); sendCtl(current, { k: "payok", mid: rid(), ref: mid, ok: false, h, note: $("#pr-note").value }); }, "danger"], ["Cancel", () => {}]]);
+  modal("Approve this payment?", `<p class="payamt">${esc(payAmt(m))}</p><p>To <b>${esc(m.payee)}</b>${m.acct ? " · " + esc(m.acct) : ""}${m.why ? "<br>For: " + esc(m.why) : ""}</p>
+    <p class="small">Check pictures: <b class="paypics-b">${pics}</b><br><span class="muted">Ask ${esc(memberName(by))} to read their pictures to you. They must match exactly.</span></p>
+    <label class="opt"><input type="checkbox" id="pa-call" /> I confirmed this payment with ${esc(memberName(by))} by phone or in person, and the pictures match</label>
+    <input id="pa-amt" class="mt" inputmode="decimal" placeholder="Type the amount again to approve" /><p id="pa-err" class="err"></p>`,
+    [["Approve", async () => {
+      if (!$("#pa-call").checked) return err("#pa-err", "Confirm with them by phone or in person first. Fake requests are common");
+      if (+String($("#pa-amt").value).replace(/[₹,\s]/g, "") !== +m.amt) return err("#pa-err", "The amount doesn't match");
+      const h = await payHash(m); m.dec = m.dec || {}; m.dec[S.me.id] = { ok: true, t: Date.now(), match: true };
+      persist(); renderMessages(true); sendCtl(current, { k: "payok", mid: rid(), ref: mid, ok: true, h }); toast("Approved");
+    }, "primary"], ["Cancel", () => {}]]);
+}
+async function payRecord(m) {
+  const by = m.me ? S.me.id : m.from, d = m.dec || {}, st = payState(m), fmt = (t) => new Date(t).toLocaleString("en-IN");
+  const txt = [`Raazdar payment approval record`, `Amount: ${payAmt(m)}`, `Pay to: ${m.payee}`, m.acct ? `Account: ${m.acct}` : "", m.why ? `For: ${m.why}` : "", `Asked by: ${by === S.me.id ? "me" : memberName(by)} (${by}) on ${fmt(m.ts)}`, `Approvals needed: ${m.need}`,
+    ...m.approvers.map((x) => `${memberName(x)} (${x}): ${d[x] ? (d[x].ok ? "approved" : "rejected") + " on " + fmt(d[x].t) + (d[x].match ? "" : " (DETAILS DIFFERED)") + (d[x].note ? " · " + d[x].note : "") : "no answer yet"}`),
+    `Status: ${st.t}`, `Check pictures: ${await payPics(m)}`, `Fingerprint: ${await payHash(m)}`].filter(Boolean).join("\n");
+  modal("Approval record", `<textarea class="keybox" rows="10" readonly>${esc(txt)}</textarea><p class="muted small">Keep this with the payment voucher for your accounts.</p>`, [["Copy", () => { copy(txt, "Copied"); return true; }, "primary"], ["Close", () => {}]]);
+}
+
 function shareContactDialog() {
   const list = Object.values(S.contacts).filter((c) => c.id !== current);
   menu("Share a contact", `<p class="muted small">Sends their Raazdar ID and the nickname you gave them. Nothing else.</p>`,
@@ -1668,10 +1848,11 @@ function attachSheet() {
       <button data-a="file"><span class="ai">${IC.doc}</span>Document</button>
       <button data-a="sched"><span class="ai">${IC.timer}</span>Schedule</button>
       <button data-a="poll"><span class="ai">📊</span>Poll</button>
+      <button data-a="pay"><span class="ai">💸</span>Payment approval</button>
       <button data-a="contact"><span class="ai">👤</span>Contact</button>
     </div><p class="muted small center mt">Photos are cleaned of location and camera data. Files and videos up to ${fmtSize(BIG_MAX)}.</p>`, [["Cancel", () => {}]]);
   document.querySelectorAll(".attach-grid button").forEach((b) => b.onclick = () => {
-    closeModal(); if (b.dataset.a === "sched") return scheduleDialog(); if (b.dataset.a === "poll") return pollDialog(); if (b.dataset.a === "contact") return shareContactDialog(); const f = $("#file");
+    closeModal(); if (b.dataset.a === "sched") return scheduleDialog(); if (b.dataset.a === "poll") return pollDialog(); if (b.dataset.a === "pay") return payDialog(); if (b.dataset.a === "contact") return shareContactDialog(); const f = $("#file");
     const d = $("#file-doc");
     if (b.dataset.a === "file" || b.dataset.a === "video") { if (b.dataset.a === "video") d.setAttribute("accept", "video/*"); else d.removeAttribute("accept"); return d.click(); }
     if (b.dataset.a === "camera") f.setAttribute("capture", "environment"); else f.removeAttribute("capture");
@@ -1739,6 +1920,7 @@ async function hydrateVideos() {
 }
 const SAFE_TYPES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", txt: "text/plain" };
 async function saveFile(mid) {
+  if (staffBlock("Saving files")) return;
   const m = msgs(current).find((x) => x.mid === mid), c = conv(current); if (!m || (!m.data && !m.blob)) return;
   if (orgRule(c, "noSave") && !m.me) return toast("Your organisation doesn't allow saving files from work chats");
   if (!m.me && c && c.request) return toast("Accept this chat first. Files from people you haven't added stay locked");
@@ -1821,6 +2003,7 @@ async function addContact(raw) {
   if (!m) throw new Error("That doesn't look like a Raazdar ID");
   const id = m[0].replace(/-/g, "").match(/.{4}/g).join("-");
   if (id === S.me.id) throw new Error("That's your own ID");
+  if (S.staffMode && !S.contacts[id] && !(S.hidden || {})[id]) throw new Error("Staff accounts can only message people who have messaged them first");
   if (!S.contacts[id]) { S.contacts[id] = { id, ...(await fetchVerifiedKeys(id)), name: "", request: false, timer: 0, unread: 0, added: Date.now() }; persist(); }
   renderList(); openChat(id);
 }
@@ -1971,6 +2154,7 @@ function parseIds(text) {
   return [...new Set((String(text).toUpperCase().match(new RegExp(ID_FIND.source, "g")) || []).map((x) => x.replace(/-/g, "").match(/.{4}/g).join("-")))].filter((x) => x !== S.me.id);
 }
 function newGroupDialog() {
+  if (staffBlock("Creating groups")) return;
   const cs = Object.values(S.contacts);
   modal("New group", `<label class="field"><span>Group name</span><input id="gn" maxlength="40" placeholder="e.g. Team" /></label>
     ${cs.length ? `<p class="small">Members from your chats:</p>` + cs.map((c) => `<label class="opt"><input type="checkbox" class="gm" value="${c.id}" /> ${esc(displayName(c))} <span class="muted small mono">${c.id}</span></label>`).join("") : ""}
@@ -2192,7 +2376,7 @@ function mainMenu() {
   menu("Menu", "", [
     ["🪪  My ID & invite link", myIdDialog], ["✏️  Nickname", renameSelf], ["💾  Encrypted backup", backupDialog],
     ["✦  Raazdar Plus", planDialog], ["🏢  Organisation (Work)", ACTIONS.org],
-    ["🔑  Change passcode", passDialog], ["🔓  Unlock & auto-lock", unlockDialog], ["🕵️  Stealth (disguise, decoy)", stealthDialog], ["🚨  Panic settings", panicSettings],
+    ["🔑  Change passcode", passDialog], ["📜  Legacy letters", legacyDialog], ["🔓  Unlock & auto-lock", unlockDialog], ["🕵️  Stealth (disguise, decoy)", stealthDialog], ["🚨  Panic settings", panicSettings],
     ["🛡️  Security details", securityDialog], ...(NATIVE ? [["📶  Offline Bluetooth mesh", meshDialog]] : []), ["🔔  Enable notifications", enableNotifs],
     ["🔒  Lock now", lockNow], ["🔥  Erase everything (panic)", wipeDialog, "danger"],
   ]);
@@ -2903,6 +3087,7 @@ async function enter(v) {
 }
 let started = false;
 async function start() {
+  setTimeout(staffBanner, 0); setTimeout(legacyCheckin, 4000);
   if (!K) await loadKeys();
   show("main"); applyTheme(); renderList(); await maintainKeys(); connect(); connectDrop(); sweep(); fetchNotice(); renewalBanner();
   if (!started) setInterval(runDue, 20e3); setTimeout(runDue, 3000);

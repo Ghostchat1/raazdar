@@ -13,8 +13,8 @@ async function loadPrivate() {
     $("#pvon").textContent = PV.on ? "Save name" : "Turn on invite-only"; $("#pvoff").classList.toggle("hidden", !PV.on);
     if (document.activeElement !== $("#pvname")) $("#pvname").value = PV.name || "";
     const open = PV.invites.filter((i) => i.status === "open").length, used = PV.invites.filter((i) => i.status === "used").length;
-    $("#pvstats").textContent = `${nf(PV.members)} IDs on this server · ${open} invite${open === 1 ? "" : "s"} waiting · ${used} used`;
-    $("#ivtable").innerHTML = PV.invites.map((i) => `<tr><td class="sens">${esc(i.label || "–")}</td><td>${fmtD(i.t)}</td><td>${fmtD(i.exp)}</td><td><span class="st ${i.status}">${IVST[i.status]}${i.status === "used" ? " " + fmtD(i.used) : ""}</span></td><td>${i.status === "open" ? `<button class="btn ghost sm" data-rv="${esc(i.h)}">Cancel</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">No invites yet.</td></tr>`;
+    $("#pvstats").textContent = `${nf(PV.members)} IDs on this server${PV.staff ? " (" + nf(PV.staff) + " staff)" : ""} · ${open} invite${open === 1 ? "" : "s"} waiting · ${used} used`;
+    $("#ivtable").innerHTML = PV.invites.map((i) => `<tr><td class="sens">${esc(i.label || "–")}</td><td>${i.role === "staff" ? "Staff" : "Member"}</td><td>${fmtD(i.t)}</td><td>${fmtD(i.exp)}</td><td><span class="st ${i.status}">${IVST[i.status]}${i.status === "used" ? " " + fmtD(i.used) : ""}</span></td><td>${i.status === "open" ? `<button class="btn ghost sm" data-rv="${esc(i.h)}">Cancel</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No invites yet.</td></tr>`;
     $$("#ivtable [data-rv]").forEach((b) => (b.onclick = async () => {
       if (!(await confirmBox("Cancel this invite?", "The link will stop working. Anyone who already joined stays.", "Cancel invite"))) return;
       try { await api("invite_revoke", { h: b.dataset.rv }); toast("Invite cancelled", "ok"); loadPrivate(); } catch (e) { handle(e); }
@@ -36,7 +36,7 @@ $("#pvoff").onclick = async () => {
 $("#ivmake").onclick = async () => {
   try {
     if (PV && !PV.on) toast("Tip: turn on invite-only above, or anyone can still join without an invite", "bad");
-    const j = await api("invite_make", { label: $("#ivlabel").value, days: +$("#ivdays").value || 7, count: +$("#ivcount").value || 1 });
+    const j = await api("invite_make", { label: $("#ivlabel").value, days: +$("#ivdays").value || 7, count: +$("#ivcount").value || 1, role: $("#ivrole").value });
     INVITES = j.codes;
     $("#ivlist").innerHTML = j.codes.map((c, i) => `<div class="ivitem"><div class="qrbox" id="ivq${i}">${self.QR ? self.QR(ivLink(c), "#111") : ""}</div><div><b>${esc(($("#ivlabel").value || "Invite") + (j.codes.length > 1 ? " " + (i + 1) : ""))}</b><code>${esc(ivLink(c))}</code><span class="tiny muted">Code: ${esc(c)} · valid ${j.days} days</span></div></div>`).join("");
     $("#ivout").classList.remove("hidden"); secret($("#ivlist"), "invites"); remask($("#ivlist"));

@@ -233,7 +233,7 @@ let plans = null, licKey = null;
 function savePlans() {
   const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], banned: plans.banned || [], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "",
     // fix: online orders (7 days) and paid counts were kept in memory only and lost on every restart
-    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {}, legal: plans.legal || [], legalSeq: plans.legalSeq || {}, priv: plans.priv || null, invites: plans.invites || {} };
+    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {}, legal: plans.legal || [], legalSeq: plans.legalSeq || {}, priv: plans.priv || null, invites: plans.invites || {}, legacy: plans.legacy || {}, legacyOut: plans.legacyOut || {} };
   try { fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify(out), { mode: 0o600 }); fs.renameSync(STATE_FILE + ".tmp", STATE_FILE); } catch {}
 }
 async function loadPlans() {
@@ -410,6 +410,26 @@ function privMark() { try { if (isPrivate()) fs.writeFileSync(PRIV_MARK, "1"); e
 const invHash = (code) => createHash("sha256").update("rz-invite:" + String(code || "").trim().toUpperCase()).digest("hex");
 function inviteFor(code) { const h = invHash(code), v = plans && plans.invites && plans.invites[h]; return v && !v.used && !v.revoked && v.exp > Date.now() ? [h, v] : null; }
 const inviteTries = new Map(); setInterval(() => inviteTries.clear(), 3600e3).unref();
+// ---- Legacy letters: sealed letters released to named heirs if the writer stops opening Raazdar ----
+// Each letter is encrypted on the writer's phone to one heir's identity key: this server can't read it and
+// doesn't know who wrote it. It keeps only: the sealed letters, the heirs' IDs, the check-in period, the last
+// check-in time and a hash of the writer's secret token. Kept on disk (plans.json) so a reboot can't lose them.
+const LEG_MAX_VAULTS = 5000, LEG_BLOB = 96 * 1024, LEG_DAY = +process.env.LEGACY_DAY_MS || 864e5; // LEGACY_DAY_MS only shortens "a day" for tests
+const legTok = (t) => createHash("sha256").update("rz-legacy:" + String(t || "")).digest("hex");
+function legacyTick() {
+  if (!plans || !plans.legacy) return; const now = Date.now(); let changed = false;
+  for (const [vid, v] of Object.entries(plans.legacy)) {
+    if (now - v.last < v.every * LEG_DAY) continue;
+    plans.legacyOut = plans.legacyOut || {};
+    for (const it of v.items) (plans.legacyOut[it.to] = plans.legacyOut[it.to] || []).push({ lid: crypto.randomBytes(9).toString("hex"), blob: it.blob, t: now });
+    delete plans.legacy[vid]; changed = true;
+    for (const it of v.items) for (const ws of online.get(it.to) || []) legacyPush(ws, it.to);
+  }
+  for (const [to, list] of Object.entries(plans.legacyOut || {})) { const keep = list.filter((x) => now - x.t < 400 * 864e5); if (keep.length !== list.length) { changed = true; if (keep.length) plans.legacyOut[to] = keep; else delete plans.legacyOut[to]; } }
+  if (changed) savePlans();
+}
+setInterval(legacyTick, Math.min(3600e3, LEG_DAY / 10)).unref();
+function legacyPush(ws, id) { const l = plans && plans.legacyOut && plans.legacyOut[id]; if (l && l.length) try { ws.send(JSON.stringify({ t: "legacy", items: l.map((x) => ({ lid: x.lid, blob: x.blob })) })); } catch {} }
 const reportRate = new Map(); // RAM only, cleared hourly: limits spam, never logged
 setInterval(() => reportRate.clear(), 3600e3).unref();
 function reportsPrune() { const r = plans.reports || {}, cut = Date.now() - 180 * 864e5; for (const [k, v] of Object.entries(r)) if (["resolved", "closed"].includes(v.status) && (v.doneAt || v.t) < cut) delete r[k]; }
@@ -502,6 +522,23 @@ const server = http.createServer(async (req, res) => {
       await plansReady;
       return sendJson(res, 200, { private: isPrivate(), name: isPrivate() ? String(plans.priv.name || "") : "" });
     }
+    if (req.method === "POST" && url.pathname === "/api/legacy") {
+      await plansReady; plans.legacy = plans.legacy || {};
+      let b; try { b = await readBody(req, 1200 * 1024); } catch { return sendJson(res, 413, { error: "Too large" }); }
+      const tok = typeof b.token === "string" && /^[A-Za-z0-9_-]{32,64}$/.test(b.token) ? b.token : null; if (!tok) return sendJson(res, 400, { error: "bad request" });
+      const v = typeof b.vid === "string" ? plans.legacy[b.vid] : null, owns = v && crypto.timingSafeEqual(Buffer.from(v.tok), Buffer.from(legTok(tok)));
+      if (b.action === "checkin") { if (!owns) return sendJson(res, 404, { error: "gone" }); v.last = Date.now(); savePlans(); return sendJson(res, 200, { next: v.last + v.every * LEG_DAY }); }
+      if (b.action === "delete") { if (owns) { delete plans.legacy[b.vid]; savePlans(); } return sendJson(res, 200, { ok: true }); }
+      if (b.action !== "put") return sendJson(res, 400, { error: "bad request" });
+      const every = [30, 60, 90, 180, 365].includes(+b.every) ? +b.every : 0;
+      const items = Array.isArray(b.items) ? b.items.slice(0, 10).filter((it) => it && validId(String(it.to || "")) && db.users[it.to] && typeof it.blob === "string" && it.blob.length <= LEG_BLOB && /^[A-Za-z0-9+/=]+$/.test(it.blob)) : [];
+      if (!every || !items.length) return sendJson(res, 400, { error: "Choose at least one heir and a period" });
+      if (b.vid && v && !owns) return sendJson(res, 403, { error: "forbidden" });
+      if (!v && Object.keys(plans.legacy).length >= LEG_MAX_VAULTS) return sendJson(res, 503, { error: "Please try again later" });
+      const vid = v ? b.vid : crypto.randomBytes(12).toString("base64url");
+      plans.legacy[vid] = { tok: legTok(tok), every, last: Date.now(), items: items.map((it) => ({ to: it.to, blob: it.blob })) };
+      savePlans(); return sendJson(res, 200, { vid, next: Date.now() + every * LEG_DAY });
+    }
     if (req.method === "POST" && url.pathname === "/api/register") {
       const { sign, ecdh, sig, spk, pow, consent, invite } = await readBody(req);
       await plansReady;
@@ -524,7 +561,7 @@ const server = http.createServer(async (req, res) => {
       const rec = consent && typeof consent.v === "string" && /^[\w.-]{1,20}$/.test(consent.v) && Number.isFinite(+consent.ts) ? { v: consent.v, ts: +consent.ts } : undefined;
       if (!u) { db.users[id] = { sign, ecdh, sig, spk: pubSpk(spk), ...(rec ? { consent: rec } : {}) }; if (plans) { dayRec().ids++; dailyDirty = true; } }
       else if (u.sign === sign) { u.ecdh = ecdh; u.sig = sig; u.spk = pubSpk(spk); if (rec) u.consent = rec; }
-      if (inv) { inv[1].used = Date.now(); savePlans(); } // which ID used it is deliberately not recorded
+      if (inv) { inv[1].used = Date.now(); if (inv[1].role === "staff") db.users[id].staff = true; savePlans(); save(); } // which ID used which invite is deliberately not recorded; only that a staff invite makes a staff ID
       save();
       return sendJson(res, 200, { id });
     }
@@ -755,15 +792,15 @@ const server = http.createServer(async (req, res) => {
         if (typeof body.on === "boolean") plans.priv.on = body.on;
         if (typeof body.name === "string") plans.priv.name = body.name.replace(/[\r\n<>]/g, "").trim().slice(0, 60);
         if (typeof body.on === "boolean" || typeof body.name === "string") { savePlans(); privMark(); secLog("owner panel: private server " + (plans.priv.on ? "on" : "off")); }
-        const now = Date.now(), list = Object.entries(plans.invites || {}).map(([h, v]) => ({ h: h.slice(0, 12), label: v.label, t: v.t, exp: v.exp, used: v.used || 0, revoked: !!v.revoked, status: v.revoked ? "revoked" : v.used ? "used" : v.exp < now ? "expired" : "open" })).sort((a, b) => b.t - a.t);
-        return sendJson(res, 200, { on: plans.priv.on, name: plans.priv.name, members: Object.keys(db.users).length, invites: list });
+        const now = Date.now(), list = Object.entries(plans.invites || {}).map(([h, v]) => ({ h: h.slice(0, 12), label: v.label, role: v.role || "member", t: v.t, exp: v.exp, used: v.used || 0, revoked: !!v.revoked, status: v.revoked ? "revoked" : v.used ? "used" : v.exp < now ? "expired" : "open" })).sort((a, b) => b.t - a.t);
+        return sendJson(res, 200, { on: plans.priv.on, name: plans.priv.name, members: Object.keys(db.users).length, staff: Object.values(db.users).filter((u) => u.staff).length, legacy: Object.keys(plans.legacy || {}).length, invites: list });
       }
       if (op === "invite_make") {
         const n = Math.min(50, Math.max(1, +body.count || 1)), days = Math.min(90, Math.max(1, +body.days || 7)), label = String(body.label || "").replace(/[\r\n<>]/g, "").trim().slice(0, 60);
         plans.invites = plans.invites || {}; const codes = [];
         for (let i = 0; i < n; i++) {
           const raw = crypto.randomBytes(10).toString("hex").toUpperCase(), code = "RZI-" + raw.match(/.{4}/g).join("-");
-          plans.invites[invHash(code)] = { label: n > 1 && label ? label + " " + (i + 1) : label, t: Date.now(), exp: Date.now() + days * 864e5 }; codes.push(code);
+          plans.invites[invHash(code)] = { label: n > 1 && label ? label + " " + (i + 1) : label, t: Date.now(), exp: Date.now() + days * 864e5, ...(body.role === "staff" ? { role: "staff" } : {}) }; codes.push(code);
         }
         for (const [h, v] of Object.entries(plans.invites)) if ((v.used || v.revoked || v.exp < Date.now()) && Date.now() - v.t > 180 * 864e5) delete plans.invites[h];
         savePlans(); secLog(`owner panel: ${n} invite(s) made, ${days} days`);
@@ -793,7 +830,7 @@ const server = http.createServer(async (req, res) => {
         secLog("owner panel: lookup " + id);
         return sendJson(res, 200, { id, registered: !!u, removed: (plans.banned || []).includes(id), online: online.has(id),
           consent: u && u.consent ? { version: u.consent.v, at: new Date(u.consent.ts).toISOString() } : null,
-          keys: u ? { sign: u.sign, ecdh: u.ecdh } : null, waitingMessages: q.length, linkedDevices: u && u.dl ? u.dl.devs.length : 0, notifications: !!(u && u.push), checkedAt: new Date().toISOString() });
+          keys: u ? { sign: u.sign, ecdh: u.ecdh } : null, waitingMessages: q.length, linkedDevices: u && u.dl ? u.dl.devs.length : 0, notifications: !!(u && u.push), staff: !!(u && u.staff), checkedAt: new Date().toISOString() });
       }
       if (op === "ban" || op === "unban") { // remove an ID that broke the terms (e.g. a child-safety report); it can't sign up again
         const id = String(body.id || "").toUpperCase().trim(); if (!validId(id)) return sendJson(res, 400, { error: "Not a Raazdar ID" });
@@ -903,7 +940,7 @@ const server = http.createServer(async (req, res) => {
       if (!u) return sendJson(res, 404, { error: "not found" });
       const devs = {};
       if (u.dl) for (const d of u.dl.devs) if (u.devs && u.devs[d] && u.devs[d].spk) devs[d] = u.devs[d].spk;
-      return sendJson(res, 200, { id, sign: u.sign, ecdh: u.ecdh, sig: u.sig, spk: u.spk || null, ...(u.dl ? { dl: u.dl, devs } : {}) });
+      return sendJson(res, 200, { id, sign: u.sign, ecdh: u.ecdh, sig: u.sig, spk: u.spk || null, ...(u.dl ? { dl: u.dl, devs } : {}), ...(u.staff ? { staff: true } : {}) });
     }
     // Panic. POST /wipe tells the browser to delete EVERYTHING this site stored (storage, cache, cookies,
     // service workers). It needs a custom header, which other websites cannot send (VAPT fix H14), so a
@@ -980,11 +1017,17 @@ wss.on("connection", (ws) => {
       if (!online.has(addr)) online.set(addr, new Set());
       online.get(addr).add(ws);
       const mine = dev ? u.devs[dev].spk : u.spk;
-      ws.send(JSON.stringify({ t: "ready", spk: mine && mine.id, ...(u.dl ? { dl: u.dl } : {}) }));
+      ws.send(JSON.stringify({ t: "ready", spk: mine && mine.id, ...(u.dl ? { dl: u.dl } : {}), ...(u.staff ? { staff: true, server: isPrivate() ? String(plans.priv.name || "") : "" } : {}) }));
       for (const q of db.queue[addr] || []) ws.send(JSON.stringify({ t: "msg", mid: q.mid, env: q.env }));
+      await plansReady; legacyPush(ws, id); // legacy letters released to this person
       return;
     }
 
+    if (m.t === "legacyack" && ws.uid && Array.isArray(m.lids)) { // the heir's app has opened and saved them
+      const l = plans && plans.legacyOut && plans.legacyOut[ws.uid]; if (!l) return;
+      const keep = l.filter((x) => !m.lids.includes(x.lid)); if (keep.length) plans.legacyOut[ws.uid] = keep; else delete plans.legacyOut[ws.uid];
+      savePlans(); return;
+    }
     if (m.t === "drop") { // anonymous: no sender recorded anywhere
       const [toId, toDev] = String(m.to || "").split(".");
       const to = toDev ? toId.toUpperCase() + "." + toDev : toId.toUpperCase(), tu = validId(toId.toUpperCase()) && db.users[toId.toUpperCase()];
