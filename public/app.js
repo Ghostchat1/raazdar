@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.2"; // keep in step with the "can't start here" message and sw.js
+const APP_VER = "Raazdar 7.9.3"; // keep in step with the "can't start here" message and sw.js
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -1113,6 +1113,11 @@ function renderYou() {
       ${rowItem("info", "Help and feedback", "FAQ, contact, what's new", 'data-act="help"')}
       ${rowItem("heart", "Invite a friend", "Share your private invite link", 'data-act="invite"')}
     </div>
+    <div class="card-h">Sign out</div>
+    <div class="card">
+      ${rowItem("lock", "Lock (sign out for now)", "Your chats stay here, locked; unlock with your passcode", 'data-act="lock"')}
+      ${rowItem("phone", myDev() ? "Sign out and unlink this device" : "Sign out of this device", myDev() ? "Removes Raazdar from this device; your main phone keeps everything" : "Removes this account from this device only; your ID keeps working", 'data-act="signout"', "danger")}
+    </div>
     <p class="ver">${APP_VER} · no phone · no email · no trace</p>`;
   $("#you-name").onclick = renameSelf;
   $("#you-qr").onclick = myQrDialog;
@@ -1186,7 +1191,7 @@ function renderSecurity() {
     </div>
     <div class="card">${rowItem("fire", "Erase everything", "Instantly destroys this account and all chats", 'data-act="wipe"', "danger")}</div>`;
 }
-const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(), a2hs: () => a2hsDialog(), devices: () => devicesDialog(),
+const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(), signout: () => signOutDialog(), a2hs: () => a2hsDialog(), devices: () => devicesDialog(),
   secinfo: () => securityDialog(), privacy: () => privacyDialog(), move: () => moveDialog(), invite: () => shareInvite(), panic: () => panicSettings(), stealth: () => stealthDialog(), lock: () => lockNow(), wipe: () => wipeDialog(),
   broadcast: () => broadcastDialog(), check: () => checkTextDialog(), guestlink: () => guestLinkDialog(), storage: () => storageDialog(), help: () => helpDialog(),
   plus: () => planDialog(), org: () => { const inv = Object.keys(S.orgInvites || {}); if (!S.org && inv.length) return orgInviteDialog(inv[0]); orgDialog(); }, theme: () => themeDialog() };
@@ -2669,6 +2674,31 @@ function unlinkSelfDialog() {
   modal("Unlink this device?", `<p>Erases Raazdar from this device only. Your ID, chats and contacts stay on your main phone.</p>`,
     [["Unlink and erase", async () => { if (ready) await new Promise((res) => { onDeleted = res; inbox.send(JSON.stringify({ t: "delete_account" })); setTimeout(res, 3000); }); unlinkedHere(); }, "danger"], ["Cancel", () => {}]]);
 }
+// Sign out of this device: removes this account's encrypted copy from this device only. Nothing is
+// deleted on the server and contacts aren't told, so the ID keeps working: sign back in from a backup,
+// a transfer link or another linked device. A second account on the same device is left untouched.
+function signOutDialog() {
+  if (myDev()) return unlinkSelfDialog();
+  const bk = S.settings.backupAt ? "Last backup: " + fmtTime(S.settings.backupAt) + "." : "<b>You have no backup yet.</b>";
+  modal("Sign out of this device?", `<p>This removes your account and chats from <b>this device only</b>. Your ID isn't deleted: contacts can still message you, and messages wait on the server for up to 7 days.</p>
+    <p class="small warn">To sign back in you need an <b>Encrypted backup</b> and your passcode (or a transfer link from another device). ${bk} Messages that arrived after the backup are on this device only.</p>
+    <p class="muted small">Want to stop being reachable altogether? Use Security → Erase everything instead.</p>`,
+    [["Make a backup first", () => backupDialog(), "primary"], ["Sign out", () => signOutNow(), "danger"], ["Cancel", () => {}]]);
+}
+async function signOutNow() {
+  if (wiping) return; wiping = true;
+  try {
+    await flush();
+    if (!S.settings.other || S.settings.other === "dummy") { await localErase(); location.replace(NATIVE ? "/index.html" : "/app"); return; } // only account here: clear everything, back to the welcome screen
+    const cur = await IDB.get(slot); // a second account lives in the other slot: replace only this one
+    clearTimeout(saveT); clearTimeout(noiseT);
+    S = null; K = null; vaultKey = null; vaultSalt = null;
+    try { inbox && inbox.close(); drop && drop.close(); } catch {}
+    if (NATIVE) try { NATIVE.meshStop(); } catch {}
+    await IDB.set(slot, await dummyLike(cur && cur.ct ? cur.ct.length : 4096)); // overwrite with random bytes of the same size
+  } catch {}
+  location.replace(NATIVE ? "/index.html" : "/app");
+}
 function eraseAfterMove() {
   modal("Erase this device?", `<p>Only do this after your new device has opened your account. Your ID, contacts and chats stay on the new device; nothing is erased anywhere else.</p>`,
     [["Erase this device", async () => { wiping = true; await localErase(); location.replace("/app"); }, "danger"], ["Not yet", () => {}]]);
@@ -3689,7 +3719,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.9.2 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.9.3 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions
