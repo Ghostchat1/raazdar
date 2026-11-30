@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "62").toInt() + 100
-        versionName = "7.7"
+        versionName = "7.8"
         // Play Store build (the .aab): hides the "Buy" link, because store rules require their own billing
         buildConfigField("boolean", "STORE", (project.findProperty("storeBuild") ?: "false").toString())
     }
@@ -49,6 +49,10 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
+    // "Hide my IP": Tor built into the app (Guardian Project, the same Tor used by Orbot)
+    implementation("info.guardianproject:tor-android:0.4.8.17.2")
+    implementation("info.guardianproject:jtorctl:0.4.5.7")
+    implementation("androidx.localbroadcastmanager:localbroadcastmanager:1.1.0")
 }
 
 // Bundle the web app INSIDE the APK, so the app's code is never downloaded from the server.

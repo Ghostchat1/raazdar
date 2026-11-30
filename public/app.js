@@ -1051,7 +1051,7 @@ function renderSecurity() {
     [!!LS.get("duress"), "Duress passcode", "A second passcode that silently erases everything", "panic", "Set up"],
     [(+LS.get("autoerase") || 0) > 0, "Auto-erase", "Wipe the app if it isn't unlocked for a while", "panic", "Turn on"],
     [S.settings.burnRemote !== false, "Remote erase", "Panic also asks contacts' apps to delete your chats", "panic", "Turn on"],
-    [IS_ONION, IS_ONION ? "Hidden connection (Tor)" : "Fast connection", IS_ONION ? "Your IP address is hidden from the server" : "Messages are encrypted, but the server can see your IP. Use the .onion address for full anonymity."],
+    [IP_HIDDEN(), IP_HIDDEN() ? "Hidden connection (Tor)" : "Fast connection", IP_HIDDEN() ? "Your IP address is hidden from the server" : TOR_OK() ? "Messages are encrypted, but the server can see your IP. Turn on \"Hide my IP\" to hide it." : "Messages are encrypted, but the server can see your IP. Use the .onion address for full anonymity.", TOR_OK() ? "tor" : "", "Turn on"],
   ];
   const scored = checks.slice(0, 6), ok = scored.filter((c) => c[0]).length, pct = Math.round((ok / scored.length) * 100), C = 2 * Math.PI * 30; // the connection type is shown, not scored
   $("#sec-body").innerHTML = `
@@ -1065,12 +1065,13 @@ function renderSecurity() {
     <div class="card">
       ${rowItem("siren", "Panic settings", "Duress passcode, auto-erase, wipe gestures", 'data-act="panic"')}
       ${rowItem("ghost", "Stealth", "Calculator disguise, decoy account", 'data-act="stealth"')}
+      ${TOR_OK() ? rowItem("shield", "Hide my IP (Tor)", TOR_ON() ? "On · calls are off while it's on" : "Off · the server can see your IP", 'data-act="tor"') : ""}
       ${rowItem("shield", "Security details", "", 'data-act="secinfo"')}
       ${rowItem("lock", "Lock now", "", 'data-act="lock"')}
     </div>
     <div class="card">${rowItem("fire", "Erase everything", "Instantly destroys this account and all chats", 'data-act="wipe"', "danger")}</div>`;
 }
-const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(),
+const ACTIONS = { backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(),
   secinfo: () => securityDialog(), privacy: () => privacyDialog(), move: () => moveDialog(), invite: () => shareInvite(), panic: () => panicSettings(), stealth: () => stealthDialog(), lock: () => lockNow(), wipe: () => wipeDialog(),
   broadcast: () => broadcastDialog(), check: () => checkTextDialog(), guestlink: () => guestLinkDialog(), storage: () => storageDialog(), help: () => helpDialog(),
   plus: () => planDialog(), org: () => { const inv = Object.keys(S.orgInvites || {}); if (!S.org && inv.length) return orgInviteDialog(inv[0]); orgDialog(); }, theme: () => themeDialog() };
@@ -1282,7 +1283,7 @@ $("#messages").addEventListener("click", (e) => {
   const pw = e.target.closest("[data-pollwho]"); if (pw) return pollVotesDialog(pw.dataset.pollwho);
   const ad = e.target.closest("[data-addc]"); if (ad) { const id = ad.dataset.addc; if (id === S.me.id) return; if (S.contacts[id]) return openChat(id); return addContact(id).catch((er) => toast(er.message)); }
   const sc = e.target.closest("[data-scam]"); if (sc) { const m = msgs(current).find((x) => x.mid === sc.dataset.scam); if (m) scamDialog(m); return; }
-  const cb = e.target.closest("[data-callback]"); if (cb) { const c = conv(current); if (c && !c.gid) { if (!CALL_OK()) return toast(IS_ONION ? "Calls need the normal address, not Tor" : "Calls aren't supported in this browser"); startCall(cb.dataset.callback === "video"); } return; }
+  const cb = e.target.closest("[data-callback]"); if (cb) { const c = conv(current); if (c && !c.gid) { if (!CALL_OK()) return toast(CALL_OFF_MSG()); startCall(cb.dataset.callback === "video"); } return; }
   const rv = e.target.closest("[data-reveal]"); if (rv) { const m = msgs(current).find((x) => x.mid === rv.dataset.reveal); if (m) { m.revealed = true; renderMessages(true); } return; }
   const rq = e.target.closest("[data-req]"); if (rq) { const c = conv(current); if (!c) return; if (rq.dataset.req === "accept") { c.request = false; persist(); renderList(); renderMessages(true); toast("Accepted"); } else if (c.gid) leaveGroup(c); else toggleBlock(c.id); return; }
   const f = e.target.closest("[data-file]"); if (f) return saveFile(f.dataset.file);
@@ -1775,7 +1776,7 @@ function wipeDialog() {
 function securityDialog() {
   const cur = S.spks[S.spks.length - 1];
   modal("Security", `
-    <div class="kv"><b>Key exchange</b><span>ECDH P-384 + ML-KEM-768 (hybrid)</span><b>Post-quantum</b><span>✓ NIST FIPS 203</span><b>Per-message keys</b><span>✓ Double Ratchet (self-healing)</span><b>Encryption</b><span>AES-256-GCM</span><b>Key derivation</b><span>HKDF-SHA-384</span><b>Signatures</b><span>ECDSA P-384</span><b>Device vault</b><span>PBKDF2-SHA-384 ×600k</span><b>Crypto engine</b><span>${BUILTIN_CRYPTO ? "Raazdar built-in (audited @noble)" : "Browser built-in"}</span><b>Prekey age</b><span>${Math.round((Date.now() - cur.created) / 3600e3)} h (rotates daily)</span><b>App code</b><span>${NATIVE ? "Bundled in the app ✓" : "Loaded from server"}</span><b>Screenshots</b><span>${NATIVE ? "Blocked ✓" : "Not blockable in a browser"}</span><b>Cover traffic</b><span>${S.settings.cover !== false ? "On ✓" : "Off"}</span><b>Connection</b><span>${location.hostname.endsWith(".onion") ? "Tor onion service ✓" : "⚠ Not via Tor"}</span></div>
+    <div class="kv"><b>Key exchange</b><span>ECDH P-384 + ML-KEM-768 (hybrid)</span><b>Post-quantum</b><span>✓ NIST FIPS 203</span><b>Per-message keys</b><span>✓ Double Ratchet (self-healing)</span><b>Encryption</b><span>AES-256-GCM</span><b>Key derivation</b><span>HKDF-SHA-384</span><b>Signatures</b><span>ECDSA P-384</span><b>Device vault</b><span>PBKDF2-SHA-384 ×600k</span><b>Crypto engine</b><span>${BUILTIN_CRYPTO ? "Raazdar built-in (audited @noble)" : "Browser built-in"}</span><b>Prekey age</b><span>${Math.round((Date.now() - cur.created) / 3600e3)} h (rotates daily)</span><b>App code</b><span>${NATIVE ? "Bundled in the app ✓" : "Loaded from server"}</span><b>Screenshots</b><span>${NATIVE ? "Blocked ✓" : "Not blockable in a browser"}</span><b>Cover traffic</b><span>${S.settings.cover !== false ? "On ✓" : "Off"}</span><b>Connection</b><span>${location.hostname.endsWith(".onion") ? "Tor onion service ✓" : TOR_ON() ? "Through Tor (Hide my IP) ✓" : "⚠ Not via Tor"}</span></div>
     <p class="small"><b>Sealed sender:</b> the server can't see who sent a message. <b>Padding:</b> it can't tell how long a message is. <b>Cover traffic:</b> it can't tell when you're really chatting.</p>
     <p class="muted small">No app can protect you if your phone itself is hacked, if someone sees your screen, or if the person you're messaging shares your messages.</p>`,
     [["Close", () => {}]]);
@@ -1790,6 +1791,32 @@ function meshDialog() {
     <p class="muted small">Works automatically with phones you've paired in Bluetooth settings. To reach unpaired phones, tap "Make me visible" (lasts 5 minutes).</p>`,
     [["Make me visible", () => { NATIVE.meshVisible(); return true; }, "primary"], ["Close", () => {}]]);
 }
+
+// ---------------- Hide my IP: Tor built into the Android app ----------------
+function torInfo() { try { return NATIVE && NATIVE.torGet ? JSON.parse(NATIVE.torGet()) : null; } catch { return null; } }
+function TOR_OK() { const t = torInfo(); return !!(t && t.available); }
+function TOR_ON() { const t = torInfo(); return !!(t && t.on); }
+function IP_HIDDEN() { return IS_ONION || TOR_ON(); }
+const CALL_OFF_MSG = () => IP_HIDDEN() ? "Calls are off while your IP is hidden: a call would reveal it. Turn off \"Hide my IP\" to call" : "Calls aren't supported in this browser";
+const TOR_TXT = { OFF: "Off", STARTING: "Connecting to Tor…", ON: "On ✓ your IP is hidden", ERROR: "Couldn't start on this phone" };
+function torDialog() {
+  const t = torInfo() || {};
+  const st = t.on ? (t.status === "OFF" ? "STARTING" : t.status) : (t.status === "ERROR" ? "ERROR" : "OFF");
+  modal("Hide my IP (Tor)", `
+    <p class="small">Sends all of Raazdar's traffic through the Tor network, built into the app. Our server (and anyone watching the Wi-Fi) then can't see your IP address or location. Your messages were already end-to-end encrypted; this hides <b>where</b> you are.</p>
+    <div class="kv"><b>Status</b><span id="tor-st">${TOR_TXT[st] || st}</span></div>
+    <p class="muted small">• Slower: messages take a second or two longer, and the first connection can take up to a minute.<br>• Calls are off while this is on, because calls can't go through Tor and would reveal your IP.<br>• Safe by design: until Tor is connected, the app sends nothing at all.</p>`,
+    t.on ? [["Turn off", () => { NATIVE.torSet(false); toast("Hide my IP: off"); }, "danger"], ["Close", () => {}]]
+         : [["Turn on", () => { if (call || gcall) { toast("End the call first"); return true; } NATIVE.torSet(true); toast("Connecting to Tor…"); }, "primary"], ["Close", () => {}]]);
+}
+// The Android app calls this whenever Tor's state changes. Reconnect so every socket goes the new way.
+window.onTorStatus = (st) => {
+  const el = $("#tor-st"); if (el) el.textContent = TOR_TXT[st] || st;
+  if (st === "ON" || st === "OFF") { try { inbox && inbox.close(); } catch {} try { drop && drop.close(); } catch {} }
+  if (st === "ON") toast("Hide my IP: connected through Tor ✓");
+  if (st === "ERROR") toast("Tor couldn't start on this phone");
+  if (S && $("#sec-body")) try { renderSecurity(); } catch {}
+};
 
 // ---------------- groups UI ----------------
 function parseIds(text) {
@@ -2039,7 +2066,7 @@ function chatMenu() {
 // nobody can sit in the middle. Media is DTLS-SRTP encrypted and forced through our TURN relay
 // (iceTransportPolicy "relay"), so the two people never learn each other's IP address.
 let call = null, turnWait = null;
-const CALL_OK = () => !IS_ONION && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection && window.isSecureContext);
+const CALL_OK = () => !IP_HIDDEN() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection && window.isSecureContext);
 function getTurn() {
   return new Promise((res) => {
     if (!inbox || !ready) return res({ error: "offline" });
@@ -2129,7 +2156,7 @@ function ringBackStop() { clearInterval(ringBackT); ringBackT = null; }
 async function startCall(video) {
   const c = conv(current); if (c && c.gid) return startGroupCall(video);
   if (!c || call || gcall) return;
-  if (!CALL_OK()) return toast(IS_ONION ? "Calls are off on the Tor address because they would reveal your IP. Use the normal web address for calls" : "Calls aren't supported in this browser");
+  if (!CALL_OK()) return toast(IS_ONION ? "Calls are off on the Tor address because they would reveal your IP. Use the normal web address for calls" : CALL_OFF_MSG());
   if ((S.blocked || {})[c.id]) return toast("Unblock this contact to call");
   const cfg = await getTurn();
   if (cfg.error) return toast(cfg.error === "calls not set up" ? "Calls aren't switched on for this server yet" : "Couldn't reach the server");
@@ -3186,7 +3213,7 @@ let gcall = null; // {gid, id, video, stream, peers: Map(uid -> {pc}), joined:Se
 const gSig = async (uid, body) => { try { await post(await ensurePeer(uid), { k: "gcall", mid: rid(), ...body }); } catch {} };
 async function startGroupCall(video) {
   const g = conv(current); if (!g || !g.gid || call || gcall) return;
-  if (!CALL_OK()) return toast(IS_ONION ? "Calls need the normal address, not Tor" : "Calls aren't supported in this browser");
+  if (!CALL_OK()) return toast(CALL_OFF_MSG());
   if (!hasPlus()) return upsell("Group calls are part of Raazdar Plus and Work.");
   const max = video ? GCALL_MAX.video : GCALL_MAX.voice;
   if (g.members.length > max) return toast(`Group ${video ? "video" : "voice"} calls work with up to ${max} people. This group has ${g.members.length}.`);
@@ -3311,7 +3338,7 @@ function renderCalls() {
     el.onclick = (e) => { const cid = el.dataset.cid; setTab("chats"); openChat(cid); if (e.target.closest(".cb-again")) callNow(el.dataset.v === "1"); };
   });
 }
-function callNow(video) { if (!CALL_OK()) return toast(IS_ONION ? "Calls need the normal address, not Tor" : "Calls aren't supported in this browser"); startCall(video); }
+function callNow(video) { if (!CALL_OK()) return toast(CALL_OFF_MSG()); startCall(video); }
 function clearCallLog() {
   modal("Clear call log?", `<p class="muted">Removes every call from your history and chats on this device.</p>`, [["Clear", () => { for (const id of Object.keys(S.msgs)) S.msgs[id] = S.msgs[id].filter((m) => m.kind !== "call"); persist(); renderCalls(); renderList(); }, "danger"], ["Cancel", () => {}]]);
 }
@@ -3442,7 +3469,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
 (async function boot() {
   if (!subtle || !self.PQ) {
     const miss = [!self.PQ && "crypto bundle (pq.js) didn't load", !subtle && (IS_ONION ? "crypto engine" : "secure connection (use the .onion address in Tor/Onion Browser)")].filter(Boolean);
-    document.body.textContent = "Raazdar v7.7 can't start here. Missing: " + miss.join("; ") + ".";
+    document.body.textContent = "Raazdar v7.8 can't start here. Missing: " + miss.join("; ") + ".";
     return;
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions

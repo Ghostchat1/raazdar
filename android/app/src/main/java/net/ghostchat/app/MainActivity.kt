@@ -43,6 +43,7 @@ import java.io.IOException
 class MainActivity : Activity() {
     lateinit var web: WebView
     lateinit var mesh: Mesh
+    lateinit var tor: Tor
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingMic: PermissionRequest? = null
     private var pendingRes: Array<String> = arrayOf()
@@ -124,7 +125,9 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(GhostBridge(this), "GhostNative")
-        web.loadUrl("https://$HOST/index.html")
+        tor = Tor(this) { st -> web.evaluateJavascript("window.onTorStatus&&onTorStatus(${q(st)})", null) }
+        // "Hide my IP" on: route everything through Tor (fail-closed) BEFORE the app makes any connection
+        tor.boot { web.loadUrl("https://$HOST/index.html") }
     }
 
     /** Serves files from assets/www/ with a strict security policy: scripts may only come from the app itself. */
@@ -335,6 +338,7 @@ class MainActivity : Activity() {
     }
     override fun onDestroy() {
         try { mesh.stop() } catch (e: Exception) { }
+        try { tor.destroy() } catch (e: Exception) { }
         web.destroy()
         super.onDestroy()
     }

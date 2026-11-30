@@ -96,6 +96,13 @@ class GhostBridge(private val a: MainActivity) {
     @JavascriptInterface
     fun meshStatus(): String = a.mesh.status()
 
+    /** "Hide my IP" (Tor): {"available":bool,"on":bool,"status":"OFF|STARTING|ON|ERROR"} */
+    @JavascriptInterface
+    fun torGet(): String = a.tor.json()
+
+    @JavascriptInterface
+    fun torSet(on: Boolean) { a.runOnUiThread { a.tor.setOn(on) } }
+
     @JavascriptInterface
     fun meshVisible() { a.runOnUiThread { a.makeVisible() } }
 }
