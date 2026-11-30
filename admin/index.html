@@ -55,6 +55,21 @@
     </section>
 
     <section class="card">
+      <h2>Look up or remove an ID</h2>
+      <p class="muted">For serious abuse reports (child safety, threats, fraud). Removes the ID from the server and stops it signing up again. Follow the steps in <b>docs/legal/CHILD-SAFETY-PROCESS.md</b> first: save the report and file it with the police.</p>
+      <input id="banid" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" />
+      <div class="row"><button id="lookup" class="ghost">Look up (everything we hold)</button><button id="ban" class="danger">Remove ID</button><button id="unban" class="ghost">Undo removal</button></div>
+      <p id="banmsg" class="muted"></p>
+      <pre id="lookupout" class="hidden"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Security logs</h2>
+      <p class="muted">Server logins, blocked attacks and owner-panel activity for the last 180 days (CERT-In directions). Nothing about users. <b>Download once a month and keep the file in India</b> (your laptop plus a pen drive or Google Drive).</p>
+      <button id="seclogs" class="ghost">Download security logs</button> <span id="seclogmsg" class="muted"></span>
+    </section>
+
+    <section class="card">
       <h2>Suggested prices</h2>
       <table>
         <tr><th>Plan</th><th>Monthly</th><th>Yearly</th></tr>

@@ -55,7 +55,7 @@
 <tr><td>An anonymous push address, only if notifications are switched on</td><td>Contact lists, groups, IP address logs, location</td></tr>
 <tr><td>While the ID is connected: whether it shows a valid Plus or Work pass (memory only)</td><td>Which ID bought a plan, or how anyone paid</td></tr>
 </tbody></table>
-<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk: the serial numbers of office codes already used and the random part of blind Plus codes already used (so a code works only once); random numbers of removed Work seats; and, for 7 days, each online payment's reference with its plan and, for Work, the office code shown. Plus codes are never seen by the server. None of these is linked to an ID.</p>
+<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk 180 days of security logs about the server itself (server logins, blocked attacks, owner-panel activity; never about users), and: the serial numbers of office codes already used and the random part of blind Plus codes already used (so a code works only once); random numbers of removed Work seats; and, for 7 days, each online payment's reference with its plan and, for Work, the office code shown. Plus codes are never seen by the server. None of these is linked to an ID.</p>
 <h2>How we handle requests</h2>
 <ol>
 <li>We check that the request is valid under Indian law and issued by a competent authority.</li>
@@ -63,6 +63,7 @@
 <li>We provide only what exists and is specifically required.</li>
 <li>Where the law allows, we tell the affected user (inside the app) and publish the request here.</li>
 </ol>
+<p>The full process, and how authorities should send a request, is on our <a href="/law-enforcement">law enforcement requests</a> page.</p>
 <h2>Security assessments</h2>
 <table><thead><tr><th>Date</th><th>Type</th><th>Result</th></tr></thead><tbody>
 <tr><td>November 2026</td><td>Internal security assessment (VAPT, OWASP ASVS L2 / MASVS), commissioned and approved by Mohit Sharma (CEH), Hyperviz Labs. Not an independent audit.</td><td>0 critical, 1 high, 5 medium, 6 low. All fixed except 1 low. <a href="https://github.com/Ghostchat1/raazdar/blob/main/security/INTERNAL-ASSESSMENT-2026-11.md" rel="noopener">Read the full report</a></td></tr>
@@ -71,6 +72,10 @@
 <h2>Report history</h2>
 <table><thead><tr><th>Period</th><th>Requests</th><th>Data provided</th></tr></thead><tbody>
 <tr><td>Launch to {{UPDATED}}</td><td>0</td><td>None</td></tr>
+</tbody></table>
+<h2>IDs removed for breaking our Terms</h2>
+<table><thead><tr><th>Period</th><th>Child safety</th><th>Other abuse</th></tr></thead><tbody>
+<tr><td>Launch to {{UPDATED}}</td><td>0</td><td>0</td></tr>
 </tbody></table>
 <p class="note">Legal requests should be sent to our Grievance Officer at <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>, {{ADDRESS}}.</p>
 </div>
@@ -83,7 +88,7 @@
       <div><h5>Product</h5><a href="/features">Features</a><a href="/security">Security</a><a href="/plus">Pricing</a><a href="/download">Download</a><a href="/changelog">What's new</a></div>
       <div><h5>Use cases</h5><a href="/whatsapp-alternative">WhatsApp alternative</a><a href="/scam-check">Scam message checker</a><a href="/for-business">For law &amp; CA firms</a><a href="/hi">हिन्दी में Raazdar</a></div>
       <div><h5>Company</h5><a href="/about">About &amp; our promises</a><a href="/transparency">Transparency report</a><a href="/press">Press kit</a><a href="/faq">FAQ</a><a href="/contact">Contact &amp; grievances</a></div>
-      <div><h5>Legal</h5><a href="/privacy">Privacy notice</a><a href="/hi/privacy">गोपनीयता सूचना (हिन्दी)</a><a href="/terms">Terms of use</a><a href="/contact#grievance">Grievance officer</a></div>
+      <div><h5>Legal</h5><a href="/privacy">Privacy notice</a><a href="/hi/privacy">गोपनीयता सूचना (हिन्दी)</a><a href="/terms">Terms of use</a><a href="/law-enforcement">Law enforcement requests</a><a href="/child-safety">Child safety</a><a href="/contact#grievance">Grievance officer</a></div>
     </div>
     <div class="bottom"><span>© 2026 {{COMPANY}}. All rights reserved.</span><span>No cookies · No trackers · No ads</span></div>
   </div>

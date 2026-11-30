@@ -22,3 +22,4 @@ table { width:100%; border-collapse: collapse; margin: 6px 0; } td, th { text-al
 .hidden { display:none !important; } .okc { color: var(--ok); }
 .paycode { font: 600 20px ui-monospace, Menlo, monospace; letter-spacing: 1px; user-select: all; -webkit-user-select: all; background: #0f0f11; padding: 14px; border-radius: 12px; border: 1px solid var(--line); word-break: break-all; }
 h1 { color: var(--gold); }
+pre { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 12px; font-size: 12.5px; white-space: pre-wrap; word-break: break-all; }

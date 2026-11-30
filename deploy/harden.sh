@@ -32,7 +32,7 @@ rm -rf /var/log/journal/* 2>/dev/null; ok "System logs kept in memory only (eras
 # old copies of web-server messages forwarded to syslog may hold visitor IPs: remove them
 [ -f /var/log/syslog ] && sed -i '/caddy/d' /var/log/syslog; rm -f /var/log/syslog.* 2>/dev/null
 [ -d /etc/rsyslog.d ] && printf ':programname, isequal, "caddy" stop\n:programname, isequal, "turnserver" stop\n' > /etc/rsyslog.d/10-raazdar-nolog.conf && systemctl restart rsyslog 2>/dev/null; ok "Old web-server log lines removed"
-command -v ufw >/dev/null && ufw logging off >/dev/null 2>&1 && ok "Firewall logging off"
+command -v ufw >/dev/null && ufw logging low >/dev/null 2>&1 && ok "Firewall logs blocked attacks only (CERT-In security logs; normal traffic is never logged)"
 
 # M4 — supported Node.js (Ubuntu's Node 18 no longer gets free security updates)
 NODEV=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)

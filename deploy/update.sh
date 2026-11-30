@@ -34,6 +34,8 @@ bash /root/ghostchat/deploy/update.sh
 UPD
 chmod +x /usr/local/bin/ghostchat-update
 
+bash "$SRC/deploy/security-logs.sh" || true
+
 systemctl daemon-reload
 systemctl restart ghostchat
 sleep 2

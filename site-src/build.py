@@ -116,7 +116,7 @@ def page(path, title, desc, body, active="", lang="en", ld=None, crumb=None, pri
       <div><h5>Product</h5><a href="/features">Features</a><a href="/security">Security</a><a href="/plus">Pricing</a><a href="/download">Download</a><a href="/changelog">What's new</a></div>
       <div><h5>Use cases</h5><a href="/whatsapp-alternative">WhatsApp alternative</a><a href="/scam-check">Scam message checker</a><a href="/for-business">For law &amp; CA firms</a><a href="/hi">हिन्दी में Raazdar</a></div>
       <div><h5>Company</h5><a href="/about">About &amp; our promises</a><a href="/transparency">Transparency report</a><a href="/press">Press kit</a><a href="/faq">FAQ</a><a href="/contact">Contact &amp; grievances</a></div>
-      <div><h5>Legal</h5><a href="/privacy">Privacy notice</a><a href="/hi/privacy">गोपनीयता सूचना (हिन्दी)</a><a href="/terms">Terms of use</a><a href="/contact#grievance">Grievance officer</a></div>
+      <div><h5>Legal</h5><a href="/privacy">Privacy notice</a><a href="/hi/privacy">गोपनीयता सूचना (हिन्दी)</a><a href="/terms">Terms of use</a><a href="/law-enforcement">Law enforcement requests</a><a href="/child-safety">Child safety</a><a href="/contact#grievance">Grievance officer</a></div>
     </div>
     <div class="bottom"><span>© 2026 {{{{COMPANY}}}}. All rights reserved.</span><span>No cookies · No trackers · No ads</span></div>
   </div>
@@ -252,7 +252,7 @@ home = f'''
   <div class="wrap">
     <div class="s-head rv"><span class="eyebrow">How it works</span><h2>Private in under a minute.</h2><p>No forms, no verification codes, no waiting.</p></div>
     <div class="grid g3 steps">
-      <div class="card step rv"><h3>Create your anonymous ID</h3><p>Pick a passcode. Your phone generates your ID and encryption keys in seconds. Nothing personal is asked.</p></div>
+      <div class="card step rv"><h3>Create your private ID</h3><p>Pick a passcode. Your phone generates your ID and encryption keys in seconds. Nothing personal is asked.</p></div>
       <div class="card step rv"><h3>Share your QR code</h3><p>Let someone scan your code or send them your invite link. Only people you give it to can find you.</p></div>
       <div class="card step rv"><h3>Talk without a trace</h3><p>Chat, call it a day, and let messages disappear. If you ever need to, one long press erases everything.</p></div>
     </div>
@@ -542,7 +542,7 @@ download = f'''
     <ol><li>Open the <b>latest desktop release</b> and download the file for your computer: <b>Setup .exe</b> (Windows), <b>.dmg</b> (Mac), <b>.AppImage</b> or <b>.deb</b> (Linux).</li><li><b>Windows:</b> if SmartScreen warns, choose <i>More info → Run anyway</i>. <b>Mac:</b> the first time, right-click the app and choose <i>Open</i>.</li></ol>
     <div class="cta-row"><a class="btn gold" href="https://github.com/Ghostchat1/raazdar/releases?q=desktop" rel="noopener">Desktop downloads {ic("save")}</a> <a class="btn ghost" href="/signin" data-open>Use in browser {ic("arrow")}</a></div>
     <p class="small muted">The desktop apps aren't code-signed by Microsoft or Apple yet, which is why your computer warns. Check your file against the release's SHA256SUMS.txt.</p></div>
-  <div class="card rv" id="tor"><div class="ico">{ic("onion")}</div><h3>Tor (maximum anonymity)</h3><p>Hide your IP address from everyone, including us. Use <b>Tor Browser</b> on a computer or <b>Onion Browser</b> on iPhone, and open:</p>
+  <div class="card rv" id="tor"><div class="ico">{ic("onion")}</div><h3>Tor (hide your IP address)</h3><p>Hide your IP address from everyone, including us. Use <b>Tor Browser</b> on a computer or <b>Onion Browser</b> on iPhone, and open:</p>
     <p><code>{{{{ONION}}}}</code></p><p class="small muted">Accounts on the Tor address and the normal address are separate.</p></div>
 </div>
 <div class="card rv" id="verify"><div class="ico">{ic("shield")}</div><h3>Verify your Android download</h3>
@@ -590,7 +590,7 @@ pricing = f"""
 <div class="grid g3 how">
   <div class="card rv"><div class="ico">{ic("mail")}</div><h3>1 · Pay</h3><p>Pay by UPI or card. Your browser then makes your private code (<code>RZP-…</code>) on the spot. For Work, choose how many colleagues and you get an office code (<code>RZD-…</code>).</p></div>
   <div class="card rv"><div class="ico">{ic("key")}</div><h3>2 · Redeem</h3><p>In Raazdar open <b>You → Raazdar Plus</b>, type the code and tap <b>Redeem</b>. That's it.</p></div>
-  <div class="card rv"><div class="ico">{ic("shield")}</div><h3>3 · Stay anonymous</h3><p>Your Plus code is made on your own device and our server signs it blind, so it can't link the code to your payment, even if it wanted to. <a href="/whitepaper#codes">How</a></p></div>
+  <div class="card rv"><div class="ico">{ic("shield")}</div><h3>3 · Stay private</h3><p>Your Plus code is made on your own device and our server signs it blind, so it can't link the code to your payment, even if it wanted to. <a href="/whitepaper#codes">How</a></p></div>
 </div>
 <div class="s-head rv"><span class="eyebrow">FAQ</span><h2>Pricing questions</h2></div>
 {faq_html(PRICE_FAQ)}
@@ -621,7 +621,9 @@ DATA_ROWS = [
  ("Payment details (only if you buy a code)", "To take payment and, for businesses, issue a GST invoice", "Our payment provider (e.g. Razorpay/UPI) and our accounts. <b>Plus codes are signed blind, so they can't be linked to your Raazdar ID.</b> A Work code is linked to the firm's invoice and to the admin who redeems it, never to colleagues", "As required by tax law (usually 8 years)"),
  ("Organisation membership (Work only)", "To run your organisation: directory of colleagues' names and IDs, office rules, seat certificates", "Your organisation admin's and colleagues' devices, end-to-end encrypted. Our server checks seat certificates in memory only and stores removed seats as random numbers", "Until you leave or are removed"),
  ("Guest account (only if you join from a guest link)", "To let you message the person who invited you without choosing a passcode", "<b>Only your device</b>. Its passcode is generated and kept on your device", "Erased after 30 days without use, or when you erase it"),
- ("Payment reference and code (only if you pay online)", "To show you your code again if you reload the page", "Our server, on disk. <b>Not linked to any ID</b>", "7 days"),
+ ("Payment reference (only if you pay online)", "To make sure each payment gets one code, and for refunds. Plus codes themselves are made on your device and never reach us; for Work, the office code is kept so it can be shown again", "Our server, on disk. <b>Not linked to any ID</b>", "7 days"),
+ ("Security logs about our server (not about you)", "To detect and investigate attacks, as India's CERT-In directions (2022) require: server logins, connections our firewall blocks, and owner-panel activity. They never contain your messages, your use of Raazdar or the IP addresses of people using it normally", "Our server, and a monthly copy kept by us in India", "180 days"),
+ ("Removed IDs (only if an ID breaks our Terms)", "To stop an ID removed for serious abuse, such as child-safety violations, from signing up again", "Our server, on disk", "Until we decide the removal can end"),
  ("Emails you send us", "To answer you or resolve a grievance", "Our email provider", "Up to 12 months after resolution, unless law requires longer"),
 ]
 rows = "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td><td>{d}</td></tr>" for a, b, c, d in DATA_ROWS)
@@ -703,7 +705,7 @@ terms = f'''
 <h2>1. Agreement</h2><p>By creating a Raazdar account you agree to these Terms and confirm you have read our <a href="/privacy">Privacy notice</a>. If you don't agree, don't use Raazdar.</p>
 <h2>2. Who can use Raazdar</h2><p>You must be at least <b>18 years old</b> and legally able to enter into a contract under Indian law.</p>
 <h2>3. Your account</h2><ul><li>Your account exists only on your device and is protected by your passcode. <b>We cannot recover a lost passcode or account.</b> Keep an encrypted backup.</li><li>You are responsible for keeping your device, passcode and backups safe.</li><li>Erasing your account (by panic, duress passcode, auto-erase or withdrawal of consent) is permanent.</li></ul>
-<h2>4. Acceptable use</h2><p>You must not use Raazdar to host, share or transmit anything that is unlawful under Indian law, including content that:</p>
+<h2>4. Acceptable use</h2><p>We have zero tolerance for child sexual abuse material and the exploitation of children. See our <a href="/child-safety">child safety policy</a>: we remove such IDs and report them to the police as Indian law requires.</p><p>You must not use Raazdar to host, share or transmit anything that is unlawful under Indian law, including content that:</p>
 <ul><li>sexually exploits or abuses children, or is obscene or pornographic;</li><li>threatens the unity, integrity, defence, security or sovereignty of India, or incites violence or terrorism;</li><li>harasses, defames, threatens, impersonates or invades the privacy of another person;</li><li>promotes fraud, scams, money laundering, illegal gambling or trade in prohibited goods;</li><li>contains malware or is used to attack, spam or overload our service or anyone else's;</li><li>infringes another person's intellectual property.</li></ul>
 <p>We cannot read messages, but we may suspend access for any ID that we reasonably believe violates these rules, for example based on a report with evidence or a lawful order.</p>
 <h2>5. Reporting abuse</h2><p>If someone sends you unlawful content, you can block the sender (open the chat → ⋮ → Block) and report them (⋮ → Report). To report it, email <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a> with the sender's ID and screenshots. We will act as required by the Information Technology Act, 2000 and the IT Rules, 2021.</p>
@@ -781,7 +783,7 @@ signin = f'''
   <div class="auth-main">
     <div class="auth-box">
       <div class="tabs"><button data-m="new" class="on">New to Raazdar</button><button data-m="in">I have an account</button></div>
-      <div id="t-new"><h2>Create your anonymous ID</h2><p>It takes under a minute. First, please review how we handle your data.</p></div>
+      <div id="t-new"><h2>Create your private ID</h2><p>It takes under a minute. First, please review how we handle your data.</p></div>
       <div id="t-in" class="hidden"><h2>Sign in</h2><p>You'll unlock with your passcode on the next screen. On a new device, choose <b>Restore from encrypted backup</b> there.</p></div>
       <div id="consented" class="done hidden">✓ You gave consent on this device on <span id="c-when"></span>. <a href="#" id="c-withdraw">Withdraw</a></div>
       <div class="notice">
@@ -793,13 +795,13 @@ signin = f'''
         <label class="chk"><input type="checkbox" id="c-adult" /><span>I confirm I am <b>18 years of age or older</b>.</span></label>
         <label class="chk"><input type="checkbox" id="c-terms" /><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of use</a>.</span></label>
       </div>
-      <button class="btn gold" id="c-go" disabled>Agree &amp; create my anonymous ID</button>
+      <button class="btn gold" id="c-go" disabled>Agree &amp; create my private ID</button>
       <p class="fine">Consent is stored on your device and with your anonymous ID. You can withdraw it at any time inside the app.</p>
     </div>
   </div>
 </div>
 '''
-write("signin.html", page("/signin", "Sign In or Create Your Anonymous ID | Raazdar", "Create an anonymous Raazdar ID or unlock your account. No phone number or email needed.", signin, crumb="Sign in", prio=0.6))
+write("signin.html", page("/signin", "Sign In or Create Your Private ID | Raazdar", "Create a private Raazdar ID or unlock your account. No phone number or email needed.", signin, crumb="Sign in", prio=0.6))
 
 
 # ------------------------------------------------------------------ ABOUT
@@ -849,7 +851,7 @@ transparency = f'''
 <tr><td>An anonymous push address, only if notifications are switched on</td><td>Contact lists, groups, IP address logs, location</td></tr>
 <tr><td>While the ID is connected: whether it shows a valid Plus or Work pass (memory only)</td><td>Which ID bought a plan, or how anyone paid</td></tr>
 </tbody></table>
-<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk: the serial numbers of office codes already used and the random part of blind Plus codes already used (so a code works only once); random numbers of removed Work seats; and, for 7 days, each online payment's reference with its plan and, for Work, the office code shown. Plus codes are never seen by the server. None of these is linked to an ID.</p>
+<p>All of this lives in memory only and disappears when the server reboots. Separately, the server keeps on disk 180 days of security logs about the server itself (server logins, blocked attacks, owner-panel activity; never about users), and: the serial numbers of office codes already used and the random part of blind Plus codes already used (so a code works only once); random numbers of removed Work seats; and, for 7 days, each online payment's reference with its plan and, for Work, the office code shown. Plus codes are never seen by the server. None of these is linked to an ID.</p>
 <h2>How we handle requests</h2>
 <ol>
 <li>We check that the request is valid under Indian law and issued by a competent authority.</li>
@@ -857,6 +859,7 @@ transparency = f'''
 <li>We provide only what exists and is specifically required.</li>
 <li>Where the law allows, we tell the affected user (inside the app) and publish the request here.</li>
 </ol>
+<p>The full process, and how authorities should send a request, is on our <a href="/law-enforcement">law enforcement requests</a> page.</p>
 <h2>Security assessments</h2>
 <table><thead><tr><th>Date</th><th>Type</th><th>Result</th></tr></thead><tbody>
 <tr><td>November 2026</td><td>Internal security assessment (VAPT, OWASP ASVS L2 / MASVS), commissioned and approved by Mohit Sharma (CEH), Hyperviz Labs. Not an independent audit.</td><td>0 critical, 1 high, 5 medium, 6 low. All fixed except 1 low. <a href="https://github.com/Ghostchat1/raazdar/blob/main/security/INTERNAL-ASSESSMENT-2026-11.md" rel="noopener">Read the full report</a></td></tr>
@@ -866,13 +869,101 @@ transparency = f'''
 <table><thead><tr><th>Period</th><th>Requests</th><th>Data provided</th></tr></thead><tbody>
 <tr><td>Launch to {{{{UPDATED}}}}</td><td>0</td><td>None</td></tr>
 </tbody></table>
+<h2>IDs removed for breaking our Terms</h2>
+<table><thead><tr><th>Period</th><th>Child safety</th><th>Other abuse</th></tr></thead><tbody>
+<tr><td>Launch to {{{{UPDATED}}}}</td><td>0</td><td>0</td></tr>
+</tbody></table>
 <p class="note">Legal requests should be sent to our Grievance Officer at <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>, {{{{ADDRESS}}}}.</p>
 </div>
 '''
 write("transparency.html", page("/transparency", "Transparency Report | Raazdar", "Every legal request for Raazdar user data and exactly what we could provide: almost nothing. Plus our security assessments.", transparency, crumb="Transparency", prio=0.4))
 
+lawe = """
+<section class="phead"><div class="wrap"><span class="eyebrow">Legal requests</span><h1>Law enforcement and<br><span class="gold-text">government requests</span></h1><p>We follow Indian law and answer every lawful order. By design, we hold almost nothing to give.</p></div></section>
+<section class="s"><div class="wrap prose">
+<p class="meta">Last updated {{UPDATED}} · Operated by {{COMPANY}}, India</p>
+<div class="tldr"><h3>In short</h3><p>Raazdar is end-to-end encrypted and collects no names, phone numbers or emails. We cannot read messages, see who talks to whom, or see contact lists. When we receive a valid legal order, we provide what exists for the ID named in it, quickly and in writing. We will not weaken the encryption that protects every user.</p></div>
+
+<h2>What exists, and what doesn't</h2>
+<table><thead><tr><th>We can provide, if it exists</th><th>Does not exist on our servers</th></tr></thead><tbody>
+<tr><td>Whether a Raazdar ID is registered, and its public encryption keys</td><td>Messages, photos, files, voice notes, call audio or video</td></tr>
+<tr><td>The privacy-notice version the ID agreed to, and when</td><td>Who sent any message, or who called whom</td></tr>
+<tr><td>Whether the ID is connected right now (live only, not stored)</td><td>Contact lists, groups, nicknames</td></tr>
+<tr><td>For Work plans: the firm's invoice and the admin ID that redeemed its code</td><td>Name, phone number, email or address of a user</td></tr>
+<tr><td>For online payments: the payment reference and plan (payment details are with our payment provider)</td><td>A link between a Plus payment and any ID (codes are signed blind)</td></tr>
+<tr><td>Security logs about our own server (180 days)</td><td>Logs of users' IP addresses, connections or activity</td></tr>
+</tbody></table>
+<p>Messages waiting for delivery and encrypted files waiting for download are held in memory for at most 7 days. We cannot open them; we can only confirm that they exist.</p>
+
+<h2>How to send a request</h2>
+<ol>
+<li>Send it <b>in writing</b>, on official letterhead, signed by an officer authorised under Indian law, to our Grievance Officer at <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> or {{ADDRESS}}.</li>
+<li>State the <b>legal provision</b> it is issued under (for example section 69 of the IT Act, rule 3(1)(j) of the IT Rules 2021, or section 94 of the BNSS).</li>
+<li>Name the <b>Raazdar ID</b> (16 characters, like <code>ABCD-EF23-GH45-JK67</code>) and say <b>what information</b> is sought and why.</li>
+<li>Give a <b>phone number and email at the issuing office</b>. Because fake police notices are a common scam, we confirm every request by contacting the issuing office through its official number before acting.</li>
+</ol>
+<p>We respond to a valid order within <b>72 hours</b>, as the IT Rules require.</p>
+
+<h2>Emergencies</h2>
+<p>If there is an imminent risk of death or serious injury, write to <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> with "EMERGENCY" in the subject. We respond as fast as we can with what exists, and ask for the formal order to follow.</p>
+
+<h2>Keeping data safe for an investigation</h2>
+<p>On a written request, we can preserve what exists for a named ID (such as its registration and keys) while the formal order is obtained. We cannot preserve messages we never had.</p>
+
+<h2>Our principles</h2>
+<ul>
+<li><b>Lawful and specific.</b> We act on valid orders that name a specific ID. We push back on requests that are vague, too broad or have no legal basis.</li>
+<li><b>Only what exists.</b> We never create new records or guess.</li>
+<li><b>No backdoors.</b> We will not weaken the encryption or the app for everyone. If an order requires that, we will challenge it before the appropriate court.</li>
+<li><b>Users are told where the law allows.</b> Unless the order or the law requires secrecy, we tell the affected user.</li>
+<li><b>Published.</b> We count every request in our <a href="/transparency">transparency report</a>.</li>
+</ul>
+
+<h2>Requests from outside India</h2>
+<p>We answer foreign requests through Indian authorities, under India's mutual legal assistance treaties and letters rogatory.</p>
+
+<h2>Child safety</h2>
+<p>We have zero tolerance for child sexual abuse material. Reports we receive are preserved, the ID is removed, and the report is filed with the police as Indian law requires. See our <a href="/child-safety">child safety policy</a>.</p>
+</div></section>
+"""
+write("law-enforcement.html", page("/law-enforcement", "Law Enforcement & Government Requests | Raazdar", "How Raazdar answers lawful requests from Indian authorities: what data exists, what doesn't, how to send a request, and our no-backdoor principle.", lawe, crumb="Law enforcement requests", prio=0.4))
+
+childs = """
+<section class="phead"><div class="wrap"><span class="eyebrow">Child safety</span><h1>Zero tolerance for<br><span class="gold-text">child abuse</span></h1><p>Raazdar must never be used to harm a child. Here is what we do, and what you can do.</p></div></section>
+<section class="s"><div class="wrap prose">
+<p class="meta">Last updated {{UPDATED}}</p>
+<p>Sharing, requesting or producing child sexual abuse material (CSAM), grooming a child, or sexually exploiting a child is forbidden on Raazdar and is a serious crime under India's POCSO Act and IT Act. Raazdar is end-to-end encrypted, so we cannot scan messages. We rely on reports, and we act on every one.</p>
+
+<h2>If you see it: do this</h2>
+<ol>
+<li><b>Don't forward it or save it,</b> even to report it. Sharing it is a crime.</li>
+<li><b>Report it to the police:</b> use the "Report Women/Child Related Crime" section at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a>, which lets you report sexual content involving children without giving your name, or call <b>1930</b>. If a child is in danger now, call <b>112</b>. For a child needing help, call <b>1098</b> (Childline).</li>
+<li><b>Report the ID to us:</b> in the chat, open the menu → <b>Report</b>. Describe what happened. Do not attach the images.</li>
+</ol>
+
+<h2>What we do with a report</h2>
+<ol>
+<li>We act within <b>24 hours</b>.</li>
+<li>We <b>preserve</b> the report securely.</li>
+<li>We <b>remove the ID</b> from our servers and block it from signing up again.</li>
+<li>We <b>report it to the police</b> through the National Cyber Crime Reporting Portal, as section 19 of the POCSO Act requires.</li>
+<li>We co-operate fully with the investigation, providing everything that exists for that ID (see <a href="/law-enforcement">law enforcement requests</a>).</li>
+</ol>
+
+<h2>How Raazdar helps protect young people</h2>
+<ul>
+<li>No one can find you by phone number or search: people can message you only if you share your ID or link.</li>
+<li>Block anyone instantly; blocked IDs can't reach you.</li>
+<li>Raazdar is only for people aged 18 or older, and everyone confirms this before creating an account.</li>
+</ul>
+<p>Write to our Grievance Officer at <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> with any child-safety concern. These emails are always read first.</p>
+</div></section>
+"""
+write("child-safety.html", page("/child-safety", "Child Safety Policy | Raazdar", "Raazdar has zero tolerance for child sexual abuse material. How to report it, and how we remove IDs and report them to the police under POCSO.", childs, crumb="Child safety", prio=0.4))
+
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
+ ("7.6.1", "30 Nov 2026", ["New pages: how we answer law enforcement requests, and our child safety policy", "Security logs about our server (never about users), kept 180 days as India's CERT-In rules require", "Clearer privacy notice and transparency report"]),
  ("7.6", "29 Nov 2026", ["Blind Plus codes: your browser makes your code and our server signs it without seeing it, so a payment can't be linked to your Raazdar ID", "Published protocol whitepaper and a threat model on the Security page", "Clearer wording on what panic and remote erase can and can't do", "iPhone app and Google Play builds prepared"]),
  ("7.5", "29 Nov 2026", ["“Is this safe?” scam checker: long-press any message, or paste one in You → Check a message. Obvious scams are flagged automatically. Runs on your phone only", "Group voice calls (up to 8) and video calls (up to 4) with Plus or Work, end-to-end encrypted and relayed", "Plus: scheduled messages, message reminders and chat folders", "Work: several admins, invite many colleagues at once, usage report with CSV directory", "Guest links: clients message you with one tap, no setup", "Buy Plus or Work online and get your code instantly", "Reminders before your plan ends"]),
  ("7.4", "29 Nov 2026", ["New call screen: big picture, labelled Speaker / Mute / Code / End buttons for voice calls", "Video calls show your own camera full-screen while ringing, then a small preview in the corner", "Minimise a call and keep chatting; a green bar takes you back", "Chat and switch-camera buttons on the call screen", "A “Back” option in the message More… menu"]),
@@ -1216,7 +1307,7 @@ Key facts:
 - [Raazdar Work]({SITE}/for-business): for law firms, CA firms and offices
 - [Download]({SITE}/download): install on any device
 - [FAQ]({SITE}/faq): answers to common questions
-- [Privacy notice]({SITE}/privacy) · [Terms]({SITE}/terms) · [Transparency report]({SITE}/transparency) · [Hindi]({SITE}/hi)
+- [Privacy notice]({SITE}/privacy) · [Terms]({SITE}/terms) · [Transparency report]({SITE}/transparency) · [Law enforcement requests]({SITE}/law-enforcement) · [Child safety]({SITE}/child-safety) · [Hindi]({SITE}/hi)
 
 ## FAQ
 {faq_md(FAQ)}

@@ -61,3 +61,25 @@ $("#cancel").onclick = async () => {
 $("#savenotice").onclick = async () => { try { await api("notice", { text: $("#notice").value }); $("#savenotice").textContent = "Saved ✓"; setTimeout(() => ($("#savenotice").textContent = "Save notice"), 1500); } catch (e) { alert(e.message); } };
 if (KEY) signIn.call(null, ($("#key").value = KEY));
 setInterval(() => { if (KEY) refresh(); }, 15000);
+
+$("#seclogs").onclick = async () => {
+  $("#seclogmsg").textContent = "Preparing…";
+  try {
+    const r = await fetch("/api/admin/seclogs", { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Key": KEY }, body: "{}" });
+    if (!r.ok) throw new Error("Error " + r.status);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob());
+    a.download = "raazdar-security-logs-" + new Date().toISOString().slice(0, 10) + ".txt"; a.click();
+    $("#seclogmsg").textContent = "Downloaded ✓ Keep it with last month's copies.";
+  } catch (e) { $("#seclogmsg").textContent = e.message; }
+};
+
+for (const op of ["ban", "unban"]) $("#" + op).onclick = async () => {
+  const id = $("#banid").value.trim().toUpperCase();
+  if (op === "ban" && !confirm("Remove " + id + " from Raazdar? It won't be able to sign up again.")) return;
+  try { await api(op, { id }); $("#banmsg").textContent = (op === "ban" ? "Removed " : "Allowed again: ") + id; } catch (e) { $("#banmsg").textContent = e.message; }
+};
+
+$("#lookup").onclick = async () => {
+  try { const j = await api("lookup", { id: $("#banid").value.trim().toUpperCase() }); $("#lookupout").textContent = JSON.stringify(j, null, 2); $("#lookupout").classList.remove("hidden"); $("#banmsg").textContent = "This is the complete list of what exists on the server for this ID."; }
+  catch (e) { $("#banmsg").textContent = e.message; }
+};

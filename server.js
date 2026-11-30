@@ -203,7 +203,7 @@ const LIMITS = {
 const TIERS = { 1: "plus", 2: "work" }, TIER_N = { plus: 1, work: 2 };
 let plans = null, licKey = null;
 function savePlans() {
-  const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "" };
+  const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], banned: plans.banned || [], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "" };
   try { fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify(out), { mode: 0o600 }); fs.renameSync(STATE_FILE + ".tmp", STATE_FILE); } catch {}
 }
 async function loadPlans() {
@@ -259,6 +259,24 @@ function readCode(code) {
     return { tier: "plus", months: t.plan === "plus-12" ? 12 : 1, seats: 0, spent: "b:" + VOPRF.hex(t.t), blind: true };
   }
   const v = readVoucher(code); return v && { ...v, spent: v.tier + ":" + v.serial };
+}
+// Security log (CERT-In directions, 2022): admin activity only, kept 180 days, never anything about users.
+// The daily system job (deploy/security-logs.sh) adds server logins and blocked network attacks beside it.
+const SECLOG_DIR = path.join(STATE_DIR, "security"), SECLOG_DAYS = 180;
+function secLog(line) {
+  try {
+    fs.mkdirSync(SECLOG_DIR, { recursive: true, mode: 0o700 });
+    const f = path.join(SECLOG_DIR, "admin.log"), cut = Date.now() - SECLOG_DAYS * 864e5;
+    let old = ""; try { old = fs.readFileSync(f, "utf8"); } catch {}
+    const keep = old.split("\n").filter((l) => l && Date.parse(l.slice(0, 24)) >= cut);
+    keep.push(new Date().toISOString() + " " + String(line).replace(/[\r\n]/g, " ").slice(0, 300));
+    fs.writeFileSync(f, keep.join("\n") + "\n", { mode: 0o600 });
+  } catch {}
+}
+function secLogsText() {
+  let out = "Raazdar security logs (last " + SECLOG_DAYS + " days). Generated " + new Date().toISOString() + "\nContains: owner-panel activity, server logins, blocked network attacks. Never user activity, messages or users' IP addresses.\n";
+  try { for (const n of fs.readdirSync(SECLOG_DIR).sort()) out += "\n===== " + n + " =====\n" + fs.readFileSync(path.join(SECLOG_DIR, n), "utf8"); } catch {}
+  return out;
 }
 const passText = (p) => `rzpass1|${p.id}|${p.tier}|${p.exp}|${p.seats || 0}|${p.org || ""}`;
 const seatText = (c) => `rzseat1|${c.org}|${c.id}|${c.seat}|${c.cid}|${c.exp}`;
@@ -335,7 +353,7 @@ const SITE_PAGES = { "/": "index.html", "/features": "features.html", "/security
   "/privacy": "privacy.html", "/terms": "terms.html", "/contact": "contact.html", "/signin": "signin.html",
   "/about": "about.html", "/transparency": "transparency.html", "/changelog": "changelog.html", "/press": "press.html",
   "/hi": "hi-index.html", "/hi/faq": "hi-faq.html", "/hi/privacy": "hi-privacy.html", "/plus": "plus.html", "/pricing": "plus.html", "/work": "for-business.html",
-  "/whatsapp-alternative": "whatsapp-alternative.html", "/scam-check": "scam-check.html", "/for-business": "for-business.html", "/whitepaper": "whitepaper.html" };
+  "/whatsapp-alternative": "whatsapp-alternative.html", "/scam-check": "scam-check.html", "/for-business": "for-business.html", "/whitepaper": "whitepaper.html", "/law-enforcement": "law-enforcement.html", "/child-safety": "child-safety.html" };
 // Operator details (company, grievance officer…) live in public/site/config.json and fill {{TOKENS}} in the pages.
 function siteConfig() { try { return JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, "site", "config.json"), "utf8")); } catch { return {}; } }
 function sendFile(res, file, code = 200) {
@@ -383,6 +401,7 @@ const server = http.createServer(async (req, res) => {
       if (!(await verify(signRaw, sig, ecdhRaw)) || !(await spkOk(signRaw, spk))) return sendJson(res, 400, { error: "bad request" });
       if (!powOk(sign, pow)) return sendJson(res, 400, { error: "proof of work required", bits: powBits() });
       const id = await idFromSignKey(signRaw);
+      if ((plans.banned || []).includes(id)) return sendJson(res, 403, { error: "This ID was removed for breaking Raazdar's terms" });
       const u = db.users[id];
       if (!u && (Object.keys(db.users).length >= MAX_USERS || memTight())) return sendJson(res, 503, { error: "server full" });
       // DPDP Act s.6(10): keep a record of which privacy-notice version this anonymous ID consented to, and when
@@ -426,10 +445,14 @@ const server = http.createServer(async (req, res) => {
       if (!key || given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
         if (now - adminLock.t > 15 * 60e3) { adminLock.t = now; adminLock.n = 0; }
         if (++adminLock.n >= 8) adminLock.until = now + 15 * 60e3;
+        // a failed owner-panel login is an attack on us, not a user: record where it came from
+        secLog("owner panel: wrong key from " + String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim() + (adminLock.until > now ? " (panel locked 15 min)" : ""));
         return sendJson(res, 401, { error: "Wrong admin key" });
       }
       const body = await readBody(req, 4096);
       const op = url.pathname.slice(11);
+      if (op === "seclogs") { secLog("owner panel: security logs downloaded"); res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename="raazdar-security-logs-${new Date().toISOString().slice(0, 10)}.txt"`, "Cache-Control": "no-store" }); return res.end(secLogsText()); }
+      if (!["stats", "check", "lookup", "ban", "unban"].includes(op)) secLog("owner panel: " + op + (op === "vouchers" ? ` (${body.count || "?"} × ${body.tier === "work" ? "work" : "plus"} ${body.months || "?"}m)` : ""));
       if (op === "stats") {
         let plus = 0, work = 0, sockets = 0; for (const ws of wss.clients) { sockets++; if (ws.tier === "plus") (ws.org ? work++ : plus++); else if (ws.tier === "work") work++; }
         return sendJson(res, 200, {
@@ -455,6 +478,23 @@ const server = http.createServer(async (req, res) => {
       if (op === "cancel") { // block an unused code (refund, leaked code)
         const v = readCode(body.code); if (!v) return sendJson(res, 400, { error: "Not a valid code" });
         plans.spentSet.add(v.spent); savePlans(); return sendJson(res, 200, { ok: true });
+      }
+      if (op === "lookup") { // everything that exists for one ID: for answering a lawful request (see docs/legal)
+        const id = String(body.id || "").toUpperCase().trim(); if (!validId(id)) return sendJson(res, 400, { error: "Not a Raazdar ID" });
+        const u = db.users[id], q = db.queue[id] || [];
+        secLog("owner panel: lookup " + id);
+        return sendJson(res, 200, { id, registered: !!u, removed: (plans.banned || []).includes(id), online: online.has(id),
+          consent: u && u.consent ? { version: u.consent.v, at: new Date(u.consent.ts).toISOString() } : null,
+          keys: u ? { sign: u.sign, ecdh: u.ecdh } : null, waitingMessages: q.length, notifications: !!(u && u.push), checkedAt: new Date().toISOString() });
+      }
+      if (op === "ban" || op === "unban") { // remove an ID that broke the terms (e.g. a child-safety report); it can't sign up again
+        const id = String(body.id || "").toUpperCase().trim(); if (!validId(id)) return sendJson(res, 400, { error: "Not a Raazdar ID" });
+        plans.banned = (plans.banned || []).filter((x) => x !== id);
+        if (op === "ban") {
+          plans.banned.push(id); delete db.users[id]; delete db.queue[id]; save();
+          for (const ws of wss.clients) if (ws.uid === id) try { ws.close(4003, "removed"); } catch {}
+        }
+        savePlans(); secLog(`owner panel: ${op} ${id}`); return sendJson(res, 200, { ok: true, banned: plans.banned.length });
       }
       if (op === "notice") { plans.notice = String(body.text || "").replace(/[<>]/g, "").slice(0, 280); savePlans(); return sendJson(res, 200, { ok: true, notice: plans.notice }); }
       return sendJson(res, 404, { error: "unknown" });
