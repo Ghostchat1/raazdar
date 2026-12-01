@@ -17,6 +17,7 @@ async def main():
         await a.click("#fab"); await a.click("[data-nc=contact]"); await a.fill("#add-id",bid); await a.click("#modal-actions button:has-text('Start chat')")
         await a.fill("#msg-input","hi"); await a.press("#msg-input","Enter")
         await bp.wait_for_selector(".chat-item",timeout=30000); await bp.click(".chat-item")
+        await bp.click("[data-req=accept]"); await bp.wait_for_timeout(500)  # calls from people you haven't accepted are silenced
         # video call
         print("callok", await a.evaluate("[CALL_OK(), IS_ONION, !!window.RTCPeerConnection, isSecureContext, ready]"))
         print("turn:", await a.evaluate("getTurn().then(x=>JSON.stringify(x))")); print("btn", await a.evaluate("[document.querySelector('#btn-vcall').className, current, !!conv(current)]"))

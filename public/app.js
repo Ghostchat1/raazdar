@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.17"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.18"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2559,7 +2559,13 @@ async function newPC(cfg) {
     if (IS_IOS && call && !call.video && st && !st.getVideoTracks().length) {
       try { if (!blankTrack) { const cv = document.createElement("canvas"); cv.width = cv.height = 2; cv.getContext("2d").fillRect(0, 0, 2, 2); blankTrack = cv.captureStream(1).getVideoTracks()[0]; } st = new MediaStream([...st.getAudioTracks(), blankTrack]); } catch {}
     }
-    if (v.srcObject !== st) { v.srcObject = st; v.play && v.play().catch(() => {}); }
+    if (v.srcObject !== st) { v.srcObject = st; }
+    // The other person's voice plays from its own audio player on every call (a hidden video element doesn't
+    // reliably play sound on some phones). iPhone Safari keeps using the video element for earpiece routing.
+    const snd = $("#call-sound");
+    if (IS_IOS) { v.muted = false; if (snd) snd.srcObject = null; }
+    else { v.muted = true; if (snd && e.streams[0] && (!snd.srcObject || snd.srcObject.id !== e.streams[0].id)) snd.srcObject = e.streams[0]; }
+    callSound();
     webRoute();
   };
   pc.onconnectionstatechange = () => {
@@ -2703,6 +2709,7 @@ async function callCode() {
 }
 function onCallConnected() {
   if (!call || call.t0) return;
+  callSound(); setTimeout(callSound, 1500); // make sure the other person's voice is playing
   callCode().then((code) => { const e = document.querySelector("#call .call-e2e"); if (e && code && call) { e.innerHTML = `🔒 Call code <b class="callcode">${code}</b><small>Read the pictures to each other. Same on both screens = no one in the middle.</small>`; } });
   clearTimeout(call.timeout); call.t0 = Date.now(); $("#call").classList.add("live"); ringBackStop();
   applyAudioRoute(); setTimeout(applyAudioRoute, 800);
@@ -2738,15 +2745,23 @@ function endCall(text, missed) {
   const ce = document.querySelector("#call .call-e2e"); if (ce) ce.innerHTML = ce.dataset.orig || ce.innerHTML;
   $("#call-btns-in").classList.add("hidden"); $("#call-btns-live").classList.add("hidden");
   $("#call-pill").classList.add("hidden");
-  setTimeout(() => { if (!call) { $("#call").classList.add("hidden"); $("#call-remote").srcObject = null; $("#call-local").srcObject = null; } }, 1300);
+  setTimeout(() => { if (!call) { $("#call").classList.add("hidden"); $("#call-remote").srcObject = null; $("#call-local").srcObject = null; $("#call-sound").srcObject = null; $("#call-tapsound").classList.add("hidden"); } }, 1300);
 }
 // Earpiece vs loudspeaker. Voice calls start on the earpiece and video calls on the speaker, like a normal phone.
+// Start the other person's sound; if the phone blocks it, retry and offer a button to tap.
+const soundEl = () => (IS_IOS ? $("#call-remote") : $("#call-sound"));
+function callSound() {
+  const el = soundEl(), v = $("#call-remote"); if (!call || !el || !el.srcObject) return;
+  if (v && v !== el && v.srcObject && v.paused) v.play().catch(() => {}); // the picture (muted)
+  if (!el.paused) { $("#call-tapsound").classList.add("hidden"); return; }
+  el.play().then(() => $("#call-tapsound").classList.add("hidden")).catch(() => $("#call-tapsound").classList.remove("hidden"));
+}
 // The Android app can choose the earpiece; iPhone Safari is asked for a phone-call style audio session.
 const CAN_ROUTE = !!(NATIVE && NATIVE.callAudio);
 let blankTrack = null, webOuts = null;
 // Browser routing (iPhone Safari 18+ and some Android browsers): choose earpiece / speaker / Bluetooth by device
 async function webRoute() {
-  const el = $("#call-remote"); if (!call || !el || !el.setSinkId || CAN_ROUTE) return false;
+  const el = soundEl(); if (!call || !el || !el.setSinkId || CAN_ROUTE) return false;
   try {
     const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput" && d.deviceId);
     webOuts = outs.length > 1 ? outs : null; if (!webOuts) return false;
@@ -4141,6 +4156,8 @@ $("#cb-min").onclick = () => minimiseCall();
 $("#cb-chat").onclick = () => { if (!call) return; const id = call.peer; minimiseCall(); setTab("chats"); if (conv(id)) openChat(id); };
 $("#call-pill").onclick = () => { $("#call").classList.remove("hidden"); $("#call-pill").classList.add("hidden"); };
 $("#cb-code").onclick = () => { const e = document.querySelector("#call .call-e2e"); if (e) { e.classList.toggle("has-code"); toast(call && call.t0 ? "Compare the pictures out loud with the other person" : "The code appears when the call connects"); } };
+$("#call-tapsound").onclick = (e) => { e.stopPropagation(); callSound(); };
+$("#call").addEventListener("click", () => { if (call) callSound(); }, true); // any tap on the call screen also unlocks sound
 $("#cb-screen").onclick = toggleScreen; $("#cb-mute").onclick = (e) => toggleTrack("audio", e.currentTarget); $("#cb-cam").onclick = (e) => toggleTrack("video", e.currentTarget); $("#cb-flip").onclick = flipCamera; $("#cb-spk").onclick = toggleSpeaker; $("#find-close").onclick = closeFind;
 $("#find-input").oninput = (e) => { findQ = e.target.value.trim(); renderMessages(); };
 $("#rb-close").onclick = cancelReply;
