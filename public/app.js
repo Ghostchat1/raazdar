@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.15"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.16"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -841,7 +841,8 @@ async function onEnvelope(m, viaMesh) {
   const re = body.re && typeof body.re === "object" ? { re: { mid: safeMid(body.re.mid), who: ID_RE.test(body.re.who) ? body.re.who : "", text: String(body.re.text || "").slice(0, 140) } } : {};
   const fwd = Math.max(0, Math.min(99, Math.floor(+body.fwd || 0))); if (fwd) re.fwd = fwd; // how many times this was forwarded
   let msg, cleanImg = null;
-  if (k === "img" && typeof body.data === "string" && body.data.length < 700000) { // Safe Media: rebuild every photo from its pixels
+  const stranger = !!(conv(cid) && conv(cid).request); // someone you haven't added (or a group they put you in)
+  if (k === "img" && typeof body.data === "string" && body.data.length < 700000 && !stranger) { // Safe Media: rebuild every photo from its pixels
     cleanImg = await cleanImage(body.data);
     if (list.some((x) => x.mid === mid)) return;
     if (!cleanImg) { list.push({ mid, sys: true, text: `🛡️ Raazdar blocked a damaged or fake photo from ${displayName(c)}. It wasn't a real image.`, ts }); persist(); if (current === cid) renderMessages(); return; }
@@ -855,7 +856,10 @@ async function onEnvelope(m, viaMesh) {
   else if (k === "pay" && Number.isFinite(+body.amt) && +body.amt > 0 && typeof body.payee === "string" && Array.isArray(body.approvers))
     msg = { mid, from, me: false, kind: "pay", amt: Math.round(+body.amt * 100) / 100, cur: /^[A-Z]{3}$/.test(body.cur) ? body.cur : "INR", payee: body.payee.replace(/[<>]/g, "").slice(0, 80), acct: String(body.acct || "").replace(/[<>]/g, "").slice(0, 60), why: String(body.why || "").replace(/[<>]/g, "").slice(0, 300), approvers: body.approvers.filter((x) => ID_RE.test(x) && x !== from).slice(0, 10), need: Math.max(1, Math.min(10, Math.floor(+body.need || 1))), by: from, dec: {}, ts, exp: 0, ...re };
   else if (k === "contact" && ID_RE.test(String(body.cid || ""))) msg = { mid, from, me: false, kind: "contact", cid: body.cid, cname: String(body.cname || "").replace(/[<>]/g, "").slice(0, 40), ts, exp, ...re };
-  else if (k === "img" && typeof body.data === "string" && body.data.length < 700000) msg = { mid, from, me: false, kind: "img", data: cleanImg, once: !!body.once, w: +body.w || 0, h: +body.h || 0, ts, exp, ...re };
+  else if (k === "img" && typeof body.data === "string" && body.data.length < 700000) msg = stranger
+    // zero-click protection: a stranger's photo isn't even opened by this phone until you choose to look at it
+    ? { mid, from, me: false, kind: "img", pend: body.data, once: !!body.once, w: +body.w || 0, h: +body.h || 0, ts, exp, ...re }
+    : { mid, from, me: false, kind: "img", data: cleanImg, once: !!body.once, w: +body.w || 0, h: +body.h || 0, ts, exp, ...re };
   else if (k === "file" && body.blob && typeof body.blob === "object" && /^[A-Za-z0-9]{16,40}$/.test(body.blob.id) && unb64(String(body.blob.k || "")).length === 32 && unb64(String(body.blob.iv || "")).length === 12 && /^[0-9a-f]{64}$/.test(body.blob.h))
     msg = { mid, from, me: false, kind: "file", blob: { id: body.blob.id, k: body.blob.k, iv: body.blob.iv, h: body.blob.h }, name: String(body.fname || "file").replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 80), mime: String(body.mime || "").slice(0, 80), size: Math.min(+body.size || 0, BIG_MAX), ts, exp, ...re };
   else if (k === "file" && typeof body.data === "string" && body.data.length < 2.9e6) { msg = { mid, from, me: false, kind: "file", data: body.data, name: String(body.fname || "file").replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 80), mime: String(body.mime || "").slice(0, 80), size: +body.size || 0, ts, exp, ...re }; msg.verdict = fileVerdict(unb64(body.data), msg.name); }
@@ -1300,6 +1304,14 @@ function fileVerdict(bytes, name) {
   if (real === "office-legacy") return { level: "warn", why: "Older Office file. If it asks you to enable macros or editing, don't." };
   return { level: "ok", why: "" };
 }
+async function revealPhoto(m) { // a stranger's photo: checked and rebuilt from its pixels only now, when you asked to see it
+  if (m.pend) {
+    const clean = await cleanImage(m.pend); delete m.pend;
+    if (!clean) { m.kind = "text"; m.sys = true; m.text = "🛡️ Raazdar blocked this photo: it wasn't a real image (it may have been built to attack phones)."; persist(); return renderMessages(true); }
+    m.data = clean;
+  }
+  m.revealed = true; persist(); renderMessages(true);
+}
 async function cleanImage(data) { // decode the pixels and draw a brand-new JPEG: anything hidden in or after the image is thrown away
   try {
     const bytes = unb64(data), real = sniff(bytes);
@@ -1343,6 +1355,7 @@ function bubbleBody(m) {
   if (m.kind === "contact") return `<div class="ccard"><span class="cav">${identicon(m.cid)}</span><span class="cinfo"><b>${esc(m.cname || "Raazdar contact")}</b><span class="mono small muted">${esc(m.cid)}</span></span><button class="btn-sm" data-addc="${esc(m.cid)}">${m.cid === S.me.id ? "You" : "Message"}</button></div>`;
   if (m.kind !== "img" && !m.me && m.text && !m.revealed && (m.scam === undefined ? (m.scam = scamCheck(m.text).level === "danger") : m.scam)) return esc(m.text) + `<button class="mshield s-danger scam-tag" data-scam="${esc(m.mid)}">🛑 This looks like a scam. Tap to see why.</button>`;
   if (m.kind !== "img") return mentionHtml(esc(m.text)) + (!m.me && conv(current) && conv(current).request && RISKY_LINK.test(m.text || "") ? `<div class="mshield s-warn">⚠️ This message from someone you haven't added contains a link. Scammers use fake invitations, prizes and bank alerts. Don't open it or share codes.</div>` : "");
+  if (m.pend) return `<button class="once open" data-reveal="${esc(m.mid)}">🛡️ Photo from someone you haven't added. It hasn't been opened. Tap to check it and view</button>`;
   if (!m.me && !m.revealed && conv(current) && conv(current).request && m.data && !m.once) return `<button class="once open" data-reveal="${esc(m.mid)}">🛡️ Photo from someone you haven't added · tap to view</button>`;
   if (m.data && !m.once) return `<img class="photo" src="${esc(photoUrl(m.mid, m.data))}" data-mid="${esc(m.mid)}" alt="Photo" />`;
   if (m.me) return `<span class="once">📷 View-once photo</span>`;
@@ -1426,7 +1439,7 @@ $("#messages").addEventListener("click", (e) => {
   const ad = e.target.closest("[data-addc]"); if (ad) { const id = ad.dataset.addc; if (id === S.me.id) return; if (S.contacts[id]) return openChat(id); return addContact(id).catch((er) => toast(er.message)); }
   const sc = e.target.closest("[data-scam]"); if (sc) { const m = msgs(current).find((x) => x.mid === sc.dataset.scam); if (m) scamDialog(m); return; }
   const cb = e.target.closest("[data-callback]"); if (cb) { const c = conv(current); if (c && !c.gid) { if (TOR_ON() && !IS_ONION) return torCallOffer(cb.dataset.callback === "video"); if (!CALL_OK()) return toast(CALL_OFF_MSG()); startCall(cb.dataset.callback === "video"); } return; }
-  const rv = e.target.closest("[data-reveal]"); if (rv) { const m = msgs(current).find((x) => x.mid === rv.dataset.reveal); if (m) { m.revealed = true; renderMessages(true); } return; }
+  const rv = e.target.closest("[data-reveal]"); if (rv) { const m = msgs(current).find((x) => x.mid === rv.dataset.reveal); if (m) revealPhoto(m); return; }
   const rq = e.target.closest("[data-req]"); if (rq) { const c = conv(current); if (!c) return; if (rq.dataset.req === "accept") { c.request = false; persist(); renderList(); renderMessages(true); toast("Accepted"); } else if (c.gid) leaveGroup(c); else toggleBlock(c.id); return; }
   const f = e.target.closest("[data-file]"); if (f) return saveFile(f.dataset.file);
   const t = e.target.closest("[data-mid]"); if (t) viewPhoto(t.dataset.mid);
@@ -1579,6 +1592,7 @@ function forwardMany(list) {
 // Forwarding: the count travels inside the encrypted message, so "Forwarded many times" works without the server knowing anything.
 function forwardDialog(m) {
   if (staffBlock("Forwarding")) return;
+  if (m && m.pend) return toast("Open the photo first, so Raazdar can check it");
   if (orgRule(conv(current), "noForward")) return toast("Your organisation doesn't allow forwarding from work chats");
   if (m.verdict && m.verdict.level === "danger") return toast("Dangerous files can't be forwarded");
   if (!m.me && conv(current) && conv(current).request) return toast("Accept this chat before forwarding its messages");
@@ -2637,6 +2651,10 @@ function onCallSignal(c, b) {
   const id = String(b.id || ""); if (!/^[A-Za-z0-9_-]{4,40}$/.test(id)) return;
   if (b.t === "offer") {
     const kind = b.video ? "video call" : "voice call";
+    if (c.request) { // calls from people you haven't added never ring: scams often start with a call from a stranger
+      callLog(c, { out: false, video: !!b.video, cst: "missed" });
+      sysMsg(c.id, `🔕 Silenced a ${kind} from someone you haven't added. Accept the chat first if you know them.`); return;
+    }
     if (Date.now() - (+b.ts || 0) > 60000 || call || !CALL_OK()) {
       if (call && call.id !== id) callSignal(c, { t: "busy", id }).catch(() => {});
       callLog(c, { out: false, video: !!b.video, cst: "missed" });
