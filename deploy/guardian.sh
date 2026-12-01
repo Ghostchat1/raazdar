@@ -13,6 +13,8 @@
 # Status goes to /var/lib/raazdar/guardian.json, shown in the owner panel (Security & server -> Guardian).
 set -u
 STATE=${RZ_STATE:-/var/lib/raazdar}; OUT="$STATE/guardian.json"; PORT=${PORT:-3000}
+# paths can be pointed elsewhere only for testing (security/feature_guardian.sh)
+CADDYFILE=${RZ_CADDYFILE:-/etc/caddy/Caddyfile}; MEMINFO=${RZ_MEMINFO:-/proc/meminfo}; REBOOT_FLAG=${RZ_REBOOT_FLAG:-/var/run/reboot-required}; DEMO_PORT=${RZ_DEMO_PORT:-3100}
 mkdir -p "$STATE/backups"; chmod 700 "$STATE" "$STATE/backups" 2>/dev/null
 NOW=$(date +%s); ACT=(); PROB=(); CHECKS=()
 
@@ -31,10 +33,10 @@ healthy() { curl -fsS -m 5 "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; }
 # 1. Raazdar itself
 if healthy; then CHECKS+=("app:ok")
 else
-  sleep 15
+  sleep ${RZ_SLEEP:-15}
   if healthy; then CHECKS+=("app:ok")
   else
-    systemctl restart ghostchat; sleep 8
+    systemctl restart ghostchat; sleep ${RZ_SLEEP:-8}
     if healthy; then ACT+=("Raazdar wasn't answering, so it was restarted"); CHECKS+=("app:restarted"); notify "Raazdar restarted" "Raazdar stopped answering and the Guardian restarted it. It's working again." 3
     else PROB+=("Raazdar won't start"); CHECKS+=("app:down"); once_a_day app && notify "Raazdar is down" "Raazdar stopped and won't restart. Run: journalctl -u ghostchat -n 30" 5; fi
   fi
@@ -42,9 +44,9 @@ fi
 
 # 1b. A private demo / family server on the same machine (deploy/add-private-demo.sh), if there is one
 if systemctl is-enabled --quiet raazdar-demo 2>/dev/null; then
-  if curl -fsS -m 5 "http://127.0.0.1:3100/healthz" >/dev/null 2>&1; then CHECKS+=("private-server:ok")
-  else systemctl restart raazdar-demo; sleep 6
-    if curl -fsS -m 5 "http://127.0.0.1:3100/healthz" >/dev/null 2>&1; then ACT+=("The private server wasn't answering, so it was restarted"); CHECKS+=("private-server:restarted")
+  if curl -fsS -m 5 "http://127.0.0.1:$DEMO_PORT/healthz" >/dev/null 2>&1; then CHECKS+=("private-server:ok")
+  else systemctl restart raazdar-demo; sleep ${RZ_SLEEP:-6}
+    if curl -fsS -m 5 "http://127.0.0.1:$DEMO_PORT/healthz" >/dev/null 2>&1; then ACT+=("The private server wasn't answering, so it was restarted"); CHECKS+=("private-server:restarted")
     else PROB+=("Private server won't start"); CHECKS+=("private-server:down"); once_a_day demo && notify "Private server is down" "The private Raazdar server won't restart. Run: journalctl -u raazdar-demo -n 30" 4; fi
   fi
 fi
@@ -54,7 +56,7 @@ for svc in caddy coturn tor; do
   systemctl is-enabled --quiet "$svc" 2>/dev/null || continue
   if systemctl is-active --quiet "$svc"; then CHECKS+=("$svc:ok")
   else
-    systemctl restart "$svc"; sleep 3
+    systemctl restart "$svc"; sleep ${RZ_SLEEP:-3}
     if systemctl is-active --quiet "$svc"; then ACT+=("$svc was stopped and has been restarted"); CHECKS+=("$svc:restarted"); notify "Guardian restarted $svc" "$svc had stopped. The Guardian restarted it." 3
     else PROB+=("$svc won't start"); CHECKS+=("$svc:down"); once_a_day "$svc" && notify "$svc is down" "$svc stopped and won't restart. Calls or the website may not work." 4; fi
   fi
@@ -73,13 +75,13 @@ fi
 CHECKS+=("disk:${USE}%")
 
 # 4. Memory (report only)
-MEM=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+MEM=$(awk '/MemAvailable/ {print int($2/1024)}' "$MEMINFO")
 CHECKS+=("memory:${MEM}MB free")
 [ "${MEM:-999}" -lt 60 ] && { PROB+=("Only ${MEM} MB memory free"); once_a_day mem && notify "Server memory low" "Only ${MEM} MB of memory is free. Restart the server at a quiet time, or move to a bigger one." 4; }
 
 # 5. HTTPS certificate
-if [ -f /etc/caddy/Caddyfile ]; then
-  DOM=$(grep -oE '^[a-z0-9.-]+\.[a-z]{2,}' /etc/caddy/Caddyfile | head -1)
+if [ -f "$CADDYFILE" ]; then
+  DOM=$(grep -oE '^[a-z0-9.-]+\.[a-z]{2,}' "$CADDYFILE" | head -1)
   if [ -n "$DOM" ]; then
     END=$(echo | timeout 10 openssl s_client -servername "$DOM" -connect 127.0.0.1:443 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
     if [ -n "$END" ]; then
@@ -96,7 +98,7 @@ elif once_a_day upgrades; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unattended-upgrades >/dev/null 2>&1 && dpkg-reconfigure -f noninteractive unattended-upgrades >/dev/null 2>&1 \
     && { ACT+=("Automatic security updates were off; switched them back on"); CHECKS+=("security-updates:fixed"); } || PROB+=("Couldn't switch on automatic security updates")
 fi
-[ -f /var/run/reboot-required ] && { CHECKS+=("restart-needed:yes"); once_a_day reboot && notify "Server restart recommended" "Security updates were installed that need a restart. Restart at a quiet time (it takes about a minute): reboot" 2; }
+[ -f "$REBOOT_FLAG" ] && { CHECKS+=("restart-needed:yes"); once_a_day reboot && notify "Server restart recommended" "Security updates were installed that need a restart. Restart at a quiet time (it takes about a minute): reboot" 2; }
 
 # 6b. Standby server copies (deploy/standby.sh), if set up
 if [ -f "$STATE/standby.json" ]; then
@@ -126,4 +128,12 @@ json.dump({"t": now * 1000, "ok": not arr("""$(printf '%s\n' "${PROB[@]+"${PROB[
            "checks": arr("""$(printf '%s\n' "${CHECKS[@]}")"""), "history": hist, "since": old.get("since", now * 1000)}, open(out + ".tmp", "w"))
 import os; os.chmod(out + ".tmp", 0o600); os.replace(out + ".tmp", out)
 PY
+# Raazdar runs as its own locked-down user: hand the status file to the owner of its data folder so the
+# owner panel and the app's "Server health" can read it (it stays unreadable to everyone else).
+chown --reference="$STATE" "$OUT" 2>/dev/null || true
+# a private demo/family server on the same machine gets the same status for its own panel
+DEMO_STATE=${RZ_DEMO_STATE:-/var/lib/raazdar-demo}
+if systemctl is-enabled --quiet raazdar-demo 2>/dev/null && [ -d "$DEMO_STATE" ]; then
+  cp "$OUT" "$DEMO_STATE/guardian.json" && chmod 600 "$DEMO_STATE/guardian.json" && chown --reference="$DEMO_STATE" "$DEMO_STATE/guardian.json" 2>/dev/null || true
+fi
 exit 0
