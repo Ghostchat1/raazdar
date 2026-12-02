@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.18"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.19"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -124,6 +124,7 @@ async function pbkdf2s256(pass, salt, iter) {
 // In the Android app the code is bundled INSIDE the app (never downloaded), and the server
 // address is configured once. In a browser, the server is wherever the page came from.
 const NATIVE = window.GhostNative || null;
+const IOS_APP = (() => { try { return !!(NATIVE && NATIVE.platform && NATIVE.platform() === "ios"); } catch { return false; } })(); // the iPhone app (bundled code, no /app or /wipe pages inside it)
 const BASE = () => (NATIVE ? String(NATIVE.server() || "").replace(/\/+$/, "") : location.origin);
 window.ghostMeshReceive = (to, mid, env) => { if (S && !wiping && to === S.me.id) onEnvelope({ mid, env }, true); };
 
@@ -2365,7 +2366,7 @@ async function storeCode(lsKey, code) { const salt = rand(16); LS.set(lsKey, JSO
 function stealthDialog() {
   const disg = !!LS.get("disguise"), hasDecoy = S.settings.other === "decoy";
   modal("Stealth", `
-    <p class="small"><b>🧮 Calculator disguise</b> ${disg ? "✅ on" : ""}<br><span class="muted">The app opens as a working calculator called "Calculator". Type your secret number and press <b>=</b> to reach the passcode screen. Hold <b>C</b> for 2 s to erase everything.${NATIVE ? "" : " In a browser the page opens as the calculator; the Home Screen icon and name stay as they are."}</span></p>
+    <p class="small"><b>🧮 Calculator disguise</b> ${disg ? "✅ on" : ""}<br><span class="muted">The app opens as a working calculator called "Calculator". Type your secret number and press <b>=</b> to reach the passcode screen. Hold <b>C</b> for 2 s to erase everything.${IOS_APP ? " On iPhone the app opens as the calculator; the Home Screen icon stays Raazdar (Apple doesn't let apps rename themselves)." : NATIVE ? "" : " In a browser the page opens as the calculator; the Home Screen icon and name stay as they are."}</span></p>
     <input id="st-code" inputmode="numeric" placeholder="${disg ? "New secret number (blank = keep)" : "Secret number, e.g. 7319"}" />
     <p class="small mt"><b>🎭 Decoy account</b> ${hasDecoy ? "✅ set up" : ""}<br><span class="muted">A second, fully working account opened by a different passcode. Both accounts look identical on the device — nobody can prove the other exists. Chat a little in it so it looks lived-in.</span></p>
     ${hasDecoy ? `<p class="small">A decoy account is set up on this device.</p>` : `<button class="btn ghost" id="st-decoy">Create decoy account</button>`}
@@ -3059,7 +3060,7 @@ async function signOutNow() {
 }
 function eraseAfterMove() {
   modal("Erase this device?", `<p>Only do this after your new device has opened your account. Your ID, contacts and chats stay on the new device; nothing is erased anywhere else.</p>`,
-    [["Erase this device", async () => { wiping = true; await localErase(); location.replace("/app"); }, "danger"], ["Not yet", () => {}]]);
+    [["Erase this device", async () => { wiping = true; await localErase(); location.replace(NATIVE ? "/index.html" : "/app"); }, "danger"], ["Not yet", () => {}]]);
 }
 async function fetchMove(raw) {
   const m = String(raw).match(/#(?:move|link)=([A-Za-z0-9]{16,40})\.([A-Za-z0-9_-]{40,50})/); if (!m) return null;
@@ -3130,6 +3131,7 @@ function unlockDialog() {
   const cur = S.settings.autolock === undefined ? 3 : S.settings.autolock, can = bioCan(), on = bioIsOn();
   const opts = [[1, "1 minute"], [3, "3 minutes (default)"], [5, "5 minutes"], [15, "15 minutes"], [60, "1 hour"], [0, "Only when I close Raazdar"]];
   const bio = !NATIVE ? `<p class="muted small mt">Fingerprint and face unlock are in the Android app. In a browser, Raazdar never lets the browser save your passcode, so it can't leak from there.</p>`
+    : IOS_APP ? `<p class="muted small mt">Face ID unlock is coming to the iPhone app. Until then your passcode protects Raazdar, and it is never saved anywhere on the phone.</p>`
     : !can ? `<p class="muted small mt">To use fingerprint unlock, first set up a fingerprint or face unlock in your phone's Settings → Security.</p>`
     : on ? `<h4 class="mt">Fingerprint unlock is on</h4><p class="small">Raazdar opens with your fingerprint or face. Your passcode stays locked in this phone's secure chip.</p><p class="muted small">Under pressure? Tap <b>Use passcode</b> and type your duress passcode instead.</p>`
     : `<h4 class="mt">Fingerprint or face unlock</h4><p class="small">Open Raazdar with your fingerprint instead of typing your passcode. The passcode is locked in this phone's secure chip and only comes out after your fingerprint. It never leaves the phone and is deleted if anyone adds a new fingerprint.</p><input id="bio-pass" type="password" class="mt" placeholder="Type your passcode to turn it on" /><p id="bio-err" class="err"></p>`;
@@ -4188,7 +4190,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
     has = exists && !!((await IDB.get("a")) || (await IDB.get("b")));
   } catch {}
   const ae = +LS.get("autoerase") || 0, seen = +LS.get("seen") || 0;
-  if (has && ae && seen && Date.now() - seen > ae * 86400e3) { wiping = true; await localErase(); location.replace("/wipe?home=1"); return; } // dead-man's switch
+  if (has && ae && seen && Date.now() - seen > ae * 86400e3) { wiping = true; await localErase(); location.replace(NATIVE ? "/index.html" : "/wipe?home=1"); return; } // dead-man's switch
   if (!has) {
     if (!NATIVE && !consentRec()) { location.replace("/signin" + location.search + location.hash); return; } // DPDP notice & consent first
     if (consentRec()) $("#ob-consent-wrap").classList.add("hidden");
