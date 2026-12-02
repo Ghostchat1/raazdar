@@ -86,6 +86,10 @@ class GhostBridge(private val a: MainActivity) {
         return if (asked && !a.shouldShowRequestPermissionRationale(p)) "blocked" else "ask"
     }
 
+    @JavascriptInterface fun takeShare(): String = a.takeShare()
+    @JavascriptInterface fun openUrl(url: String) { a.runOnUiThread { a.openExternal(url) } }
+    @JavascriptInterface fun shareText(text: String) { a.runOnUiThread { a.shareText(text) } }
+
     /** Opens Raazdar's page in Android Settings (Permissions is one tap away). */
     @JavascriptInterface
     fun openSettings() {

@@ -53,6 +53,67 @@ class MainActivity : Activity() {
     private var pendingMeshId: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
+    // ---- "Share to Raazdar" (e.g. WhatsApp → Export chat → Raazdar) ----
+    // The files are read here and handed to the app when it asks (it may be locked first). Nothing is uploaded.
+    @Volatile var pendingShare: String? = null
+
+    fun takeShare(): String { val s = pendingShare ?: ""; pendingShare = null; return s }
+
+    private fun handleShare(intent: android.content.Intent?) {
+        if (intent == null || (intent.action != android.content.Intent.ACTION_SEND && intent.action != android.content.Intent.ACTION_SEND_MULTIPLE)) return
+        Thread {
+            try {
+                val uris = ArrayList<Uri>()
+                if (intent.action == android.content.Intent.ACTION_SEND) {
+                    @Suppress("DEPRECATION") val one: Uri? = intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM)
+                    if (one != null) uris.add(one)
+                } else {
+                    @Suppress("DEPRECATION") val many: ArrayList<Uri>? = intent.getParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM)
+                    if (many != null) uris.addAll(many)
+                }
+                val files = org.json.JSONArray(); var total = 0L
+                // the chat text first, then media, until 40 MB
+                val sorted = uris.sortedBy { if ((nameOf(it) ?: "").endsWith(".txt", true)) 0 else 1 }
+                for (u in sorted.take(400)) {
+                    val name = nameOf(u) ?: "file"
+                    val bytes = contentResolver.openInputStream(u)?.use { it.readBytes() } ?: continue
+                    if (total + bytes.size > 40L * 1024 * 1024 && files.length() > 0) continue
+                    total += bytes.size
+                    files.put(org.json.JSONObject().put("name", name).put("b64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)))
+                }
+                val text = intent.getStringExtra(android.content.Intent.EXTRA_TEXT) ?: ""
+                if (files.length() == 0 && text.isEmpty()) return@Thread
+                pendingShare = org.json.JSONObject().put("files", files).put("text", text).toString()
+                runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.onShareIn&&onShareIn()", null) }
+            } catch (e: Exception) { }
+        }.start()
+    }
+
+    private fun nameOf(u: Uri): String? {
+        var n: String? = null
+        try {
+            contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) n = c.getString(0) }
+        } catch (e: Exception) { }
+        return n ?: u.lastPathSegment
+    }
+
+    /** Web pages, WhatsApp (wa.me), e-mail and phone links open in the right app. Nothing else is allowed. */
+    fun openExternal(url: String) {
+        try {
+            val u = Uri.parse(url)
+            if (u.scheme !in setOf("https", "http", "mailto", "tel")) return
+            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { }
+    }
+
+    /** Android's own share sheet (WhatsApp, SMS, Telegram, e-mail…). */
+    fun shareText(text: String) {
+        try {
+            val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+            startActivity(android.content.Intent.createChooser(i, "Invite with").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { }
+    }
+
     /** The calculator disguise was retired: make sure the home screen shows the normal Raazdar icon and name. */
     fun restoreIcon() {
         try {
@@ -70,6 +131,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         restoreIcon()
+        handleShare(intent)
         ota = Ota(this); ota.boot() // signed instant updates: use a verified newer version if one was downloaded
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         WebView.setWebContentsDebuggingEnabled(false)
@@ -112,8 +174,12 @@ class MainActivity : Activity() {
                 if (request.url.host == HOST) loader.shouldInterceptRequest(request.url) else null
 
             // never navigate away from the bundled app
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                request.url.host != HOST
+            // (web pages and WhatsApp links open in their own app instead)
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.host == HOST) return false
+                if (request.isForMainFrame) openExternal(request.url.toString())
+                return true
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             // voice messages: the microphone only, and only after Android's own permission prompt
@@ -323,6 +389,7 @@ class MainActivity : Activity() {
 
     override fun onPause() { super.onPause(); web.onPause() }
     override fun onResume() { super.onResume(); web.onResume() }
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); handleShare(intent) }
     override fun onStart() { super.onStart(); watchRecording(true) }
     override fun onStop() { watchRecording(false); super.onStop() }
 

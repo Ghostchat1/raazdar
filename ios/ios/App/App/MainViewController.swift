@@ -27,8 +27,33 @@ public class RaazdarSystemPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "RaazdarSystem"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "perm", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openUrl", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)
     ]
+
+    /// Web pages and WhatsApp (wa.me) links open in Safari / WhatsApp. Only https, http, mailto and tel.
+    @objc func openUrl(_ call: CAPPluginCall) {
+        guard let s = call.getString("url"), let u = URL(string: s), let scheme = u.scheme?.lowercased(),
+              ["https", "http", "mailto", "tel"].contains(scheme) else { call.resolve(); return }
+        DispatchQueue.main.async { UIApplication.shared.open(u); call.resolve() }
+    }
+
+    /// The iPhone's own share sheet (WhatsApp, Messages, Mail…).
+    @objc func share(_ call: CAPPluginCall) {
+        let text = call.getString("text") ?? ""
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else { call.resolve(); return }
+            let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+            if let pop = sheet.popoverPresentationController { // iPad
+                pop.sourceView = vc.view
+                pop.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.midY, width: 1, height: 1)
+                pop.permittedArrowDirections = []
+            }
+            vc.present(sheet, animated: true)
+            call.resolve()
+        }
+    }
 
     /// "granted", "ask" (iOS will show its Allow box) or "blocked" (only Settings can fix it).
     @objc func perm(_ call: CAPPluginCall) {

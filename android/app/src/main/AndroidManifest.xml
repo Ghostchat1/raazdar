@@ -53,6 +53,22 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- "Share to Raazdar": a WhatsApp chat export (zip or txt, with or without media) or some text. -->
+        <activity-alias
+            android:name=".ShareTarget"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Home-screen entry. ".LauncherCalc" is kept (disabled, with the normal icon and name) only so phones
              that used the retired calculator disguise can switch back cleanly; MainActivity.restoreIcon() does it. -->
         <activity-alias

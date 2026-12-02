@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.24"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.25"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -1006,6 +1006,7 @@ const IC = { // small line icons
   info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></svg>',
   phone: '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>',
   heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10z"/></svg>',
+  download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>',
   ok: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   dot: '<svg viewBox="0 0 24 24"><path d="M12 7v6M12 16.5v.1"/></svg>',
   reply: '<svg viewBox="0 0 24 24"><path d="M10 6 4 12l6 6M4 12h10a6 6 0 0 1 6 6"/></svg>',
@@ -1106,7 +1107,7 @@ function renderYou() {
     ${STORAGE_MODE !== "indexeddb" ? `<div class="notice">⚠️ This browser may erase Raazdar when it closes. Keep an encrypted backup.</div>` : ""}
     <div class="card-h">Plan</div>
     <div class="card">
-      ${rowItem("star", "Raazdar Plus", esc(planLabel()), 'data-act="plus"')}
+      ${IOS_APP && planLocal().tier === "free" ? "" : rowItem("star", "Raazdar Plus", esc(planLabel()), 'data-act="plus"')}
       ${rowItem("group", "Organisation (Work)", S.org ? esc((S.org.role === "admin" ? "Admin · " : "Member · ") + S.org.name) : (S.orgInvites && Object.keys(S.orgInvites).length ? "You have an invite" : "For offices, firms and teams"), 'data-act="org"')}
       ${rowItem("heart", "App colour", esc((THEMES.find((t) => t[0] === (S.settings.theme || "gold")) || THEMES[0])[1]), 'data-act="theme"')}
     </div>
@@ -1135,7 +1136,8 @@ function renderYou() {
       ${rowItem("shield", "Privacy & your data", "Your rights, consent, grievance officer", 'data-act="privacy"')}
       ${rowItem("info", "Security details", "Encryption, keys and connection", 'data-act="secinfo"')}
       ${rowItem("info", "Help and feedback", "FAQ, contact, what's new", 'data-act="help"')}
-      ${rowItem("heart", "Invite a friend", "Share your private invite link", 'data-act="invite"')}
+      ${rowItem("heart", "Invite a friend", "One tap on WhatsApp", 'data-act="invite"')}
+      ${rowItem("download", "Import WhatsApp chat", "Bring your old messages", 'data-act="waimport"')}
     </div>
     <div class="card-h">Sign out</div>
     <div class="card">
@@ -1148,10 +1150,149 @@ function renderYou() {
   $("#you-share").onclick = shareInvite;
   $("#you-copy").onclick = () => copy(S.me.id, "ID copied");
 }
+// ---------------- inviting people (one tap to WhatsApp) ----------------
+// Raazdar has no phone numbers, so it can't find your friends by itself: the easiest way is to send them
+// your link on WhatsApp. The link only carries your anonymous ID.
+const publicLink = () => inviteLink().replace(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, "https://raazdar.app");
+const inviteText = () => `Let's talk privately on Raazdar 🔒 No phone number needed, and not even Raazdar can read our messages.\nTap to message me: ${publicLink()}`;
+// Opens a web page or another app (WhatsApp, browser). Inside the phone apps links need the app's help.
+function openExternal(url) {
+  try { if (NATIVE && NATIVE.openUrl) { NATIVE.openUrl(url); return; } } catch {}
+  window.open(url, "_blank", "noopener");
+}
+function inviteWhatsApp() { openExternal("https://wa.me/?text=" + encodeURIComponent(inviteText())); }
 async function shareInvite() {
-  const url = inviteLink();
-  if (navigator.share) { try { await navigator.share({ title: "Raazdar", text: "Message me privately on Raazdar:", url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
-  copy(url, "Invite link copied");
+  try { if (NATIVE && NATIVE.shareText) { await Promise.resolve(NATIVE.shareText(inviteText())); return; } } catch {}
+  if (navigator.share) { try { await navigator.share({ title: "Raazdar", text: inviteText() }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  copy(inviteText(), "Invite copied. Paste it in any chat");
+}
+// ---------------- WhatsApp chat import ----------------
+// WhatsApp can export a chat (⋮ → More → Export chat). Raazdar reads that file ON THIS PHONE and puts the old
+// messages (and photos) into a Raazdar chat you choose. Nothing is uploaded; the history stays on this device.
+// Android: Export chat → Raazdar (one tap). iPhone / browser: save the export, then You → Import WhatsApp chat.
+async function unzipEntries(u8) { // the small subset of ZIP that WhatsApp uses: stored or deflated files
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), out = [];
+  let e = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error("This isn't a WhatsApp export file");
+  let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+  for (let k = 0; k < n && p + 46 <= u8.length; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (csize === 0xffffffff || lo + 30 > u8.length || dv.getUint32(lo, true) !== 0x04034b50) continue;
+    const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(start, start + csize);
+    out.push({ name: name.split("/").pop(), get: async () => {
+      if (method === 0) return raw;
+      if (method !== 8 || !self.DecompressionStream) throw new Error("Unsupported file");
+      return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    } });
+  }
+  return out;
+}
+// "02/12/26, 9:41 pm - Rahul: Hi" (Android) or "[02/12/26, 9:41:05 PM] Rahul: Hi" (iPhone), in any date order
+function parseWhatsApp(text) {
+  const L = String(text).replace(/\r/g, "").replace(/[‎‏‪-‮]/g, "").replace(/[  ]/g, " ").split("\n");
+  const re = /^\[?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s?([ap]\.?\s?m\.?)?\]?\s(?:[-–]\s)?(.*)$/i;
+  const rows = []; let a12 = false, b12 = false;
+  for (const line of L) {
+    const m = line.match(re);
+    if (m) { rows.push({ d: [+m[1], +m[2], +m[3]], h: +m[4], mi: +m[5], s: +(m[6] || 0), ap: (m[7] || "").toLowerCase().replace(/[.\s]/g, ""), rest: m[8] }); if (+m[1] > 12) a12 = true; if (+m[2] > 12) b12 = true; }
+    else if (rows.length && line) rows[rows.length - 1].rest += "\n" + line; // a message over several lines
+  }
+  const dayFirst = a12 || !b12; // India and most of the world: day/month
+  const out = [];
+  for (const r of rows) {
+    let [x, y, yr] = r.d; if (yr < 100) yr += 2000;
+    const day = dayFirst ? x : y, mon = dayFirst ? y : x; let h = r.h;
+    if (r.ap === "pm" && h < 12) h += 12; if (r.ap === "am" && h === 12) h = 0;
+    const ts = new Date(yr, mon - 1, day, h, r.mi, r.s).getTime(); if (!isFinite(ts)) continue;
+    const i = r.rest.indexOf(": "); if (i < 1 || i > 60) continue; // "Messages are end-to-end encrypted", "X added Y"…
+    const who = r.rest.slice(0, i).trim(); let body = r.rest.slice(i + 2);
+    const att = body.match(/^<attached:\s*([^>]+)>/i) || body.match(/^(\S+\.\w{2,4}) \(file attached\)/i);
+    out.push({ ts, who, text: att ? "" : body, file: att ? att[1].trim() : "", omitted: /^<Media omitted>$|^(image|video|audio|sticker|GIF|document) omitted$/i.test(body.trim()) });
+  }
+  return out;
+}
+let waPending = null;
+async function waLoad(files) { // files: [{name, bytes}] (a zip, a txt, or a txt plus media files)
+  let all = [];
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name) || (f.bytes[0] === 0x50 && f.bytes[1] === 0x4b)) all = all.concat(await unzipEntries(f.bytes));
+    else all.push({ name: f.name, get: async () => f.bytes });
+  }
+  const txt = all.find((e) => /^_chat\.txt$/i.test(e.name)) || all.find((e) => /\.txt$/i.test(e.name));
+  if (!txt) throw new Error("No chat text found. In WhatsApp use Export chat and choose this file");
+  const rows = parseWhatsApp(new TextDecoder().decode(await txt.get()));
+  if (!rows.length) throw new Error("Couldn't read any messages from this file");
+  const media = new Map(all.filter((e) => e !== txt).map((e) => [e.name, e]));
+  const names = [...new Set(rows.map((r) => r.who))];
+  const title = (txt.name.match(/WhatsApp Chat (?:with|-) (.+)\.txt$/i) || [])[1] || "";
+  return { rows, media, names, title };
+}
+async function waImportDialog(files) {
+  if (!S) return;
+  let d; try { toast("Reading the WhatsApp chat…"); d = await waLoad(files); } catch (e) { return modal("Import WhatsApp chat", `<p>${esc(e.message || "Couldn't read this file")}</p>`, [["OK", () => {}]]); }
+  waPending = d;
+  const chats = [...Object.values(S.contacts).filter((c) => !c.hidden && c.id !== S.me.id), ...Object.values(S.groups || {}).filter((g) => !g.removed)]
+    .sort((a, b) => ((b.last || {}).ts || 0) - ((a.last || {}).ts || 0));
+  const guess = d.names.length === 2 && d.title ? d.names.find((n) => n !== d.title) || "" : "";
+  const nPhotos = d.rows.filter((r) => r.file && /\.(jpe?g|png|webp)$/i.test(r.file) && d.media.has(r.file)).length;
+  const span = `${new Date(d.rows[0].ts).toLocaleDateString()} – ${new Date(d.rows[d.rows.length - 1].ts).toLocaleDateString()}`;
+  modal("Import WhatsApp chat", `<p class="small"><b>${d.rows.length}</b> messages${nPhotos ? ` and <b>${nPhotos}</b> photos` : ""} · ${esc(span)}</p>
+    <label class="field"><span>Which name is you?</span><select id="wa-me">${d.names.map((n) => `<option ${n === guess ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+    ${chats.length ? `<label class="field"><span>Put the history in this Raazdar chat</span><select id="wa-to">${chats.map((c) => `<option value="${esc(c.gid || c.id)}">${c.gid ? "👥" : "👤"} ${esc(displayName(c))}</option>`).join("")}</select></label>`
+      : `<p class="err">Add the person on Raazdar first, then import their chat into it.</p>`}
+    <p class="muted small">The old messages are read and kept on this phone only. Nothing is sent to anyone, and they aren't copied to the other person.</p><p id="wa-err" class="err"></p>`,
+    chats.length ? [["Import", async () => { err("#wa-err", "Importing…"); const r = await waImport($("#wa-to").value, $("#wa-me").value); if (r !== true) { err("#wa-err", r); return true; } }, "primary"], ["Cancel", () => { waPending = null; }]] : [["OK", () => {}]]);
+}
+async function waImport(id, meName) {
+  const d = waPending, c = conv(id); if (!d || !c) return "Choose a chat";
+  const many = d.names.length > 2 || !!c.gid, out = [];
+  let rows = d.rows.slice(-5000); // the most recent 5,000 messages
+  const photoRows = new Set(rows.filter((r) => r.file && /\.(jpe?g|png|webp)$/i.test(r.file) && d.media.has(r.file)).slice(-60)); // and their last 60 photos
+  for (const r of rows) {
+    const me = r.who === meName, base = { mid: "wa" + rid(10), ts: r.ts, me, imp: 1, ...(me ? { status: "read" } : { from: c.gid ? undefined : c.id }), ...(!me && many ? { wn: r.who } : {}) };
+    if (photoRows.has(r)) {
+      try { const b = await d.media.get(r.file).get(); const ph = await processImage(new Blob([b], { type: "image/" + (/\.png$/i.test(r.file) ? "png" : /\.webp$/i.test(r.file) ? "webp" : "jpeg") })); out.push({ ...base, kind: "img", data: ph.data, w: ph.w, h: ph.h }); continue; } catch {}
+    }
+    const text = r.text || (r.file ? `📎 ${r.file}` : r.omitted ? "📎 (media not included in the export)" : "");
+    if (text) out.push({ ...base, text: text.slice(0, 4000) });
+  }
+  if (!out.length) return "Nothing to import";
+  const list = msgs(id), first = out[0].ts, last = out[out.length - 1].ts;
+  list.push({ mid: rid(), sys: true, text: `📥 ${out.length} messages imported from WhatsApp (${new Date(first).toLocaleDateString()} – ${new Date(last).toLocaleDateString()}). They're kept on this phone only.`, ts: first - 1 }, ...out);
+  list.sort((a, b) => a.ts - b.ts);
+  const l = [...list].reverse().find((x) => !x.sys); if (l) c.last = { text: preview(l), ts: l.ts, me: l.me };
+  waPending = null; persist(); renderList();
+  openChat(c.gid || c.id); toast(`Imported ${out.length} messages`);
+  return true;
+}
+function waPickFile() {
+  const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = ".zip,.txt,application/zip,text/plain,image/*";
+  inp.onchange = async () => { const fs = [...inp.files]; if (!fs.length) return; waImportDialog(await Promise.all(fs.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })))); };
+  inp.click();
+}
+function waHowDialog() {
+  modal("Import a WhatsApp chat", `<p class="small">Bring your old messages over. They're read on this phone and stay here.</p>
+    <ol class="small plist"><li>In WhatsApp, open the chat</li><li>Tap <b>⋮</b> (or the name on iPhone) → <b>More</b> → <b>Export chat</b></li><li>Choose <b>Include media</b> for photos${IOS_APP ? "" : NATIVE ? "" : ", or Without media"}</li>
+    ${NATIVE && !IOS_APP ? `<li>Pick <b>Raazdar</b> from the list. That's it.</li>` : `<li>Choose <b>Save to Files</b>, then come back here and tap <b>Choose the file</b></li>`}</ol>`,
+    [...(NATIVE && !IOS_APP ? [] : [["Choose the file", () => { waPickFile(); }, "primary"]]), ...(NATIVE && !IOS_APP ? [["Choose a saved file", () => { waPickFile(); }]] : []), ["Close", () => {}]]);
+}
+// Android: something shared to Raazdar (a WhatsApp export, or some text). It waits until Raazdar is unlocked.
+let shareWaiting = false;
+window.onShareIn = () => { shareWaiting = true; takeShareIn(); };
+function takeShareIn() {
+  if (!shareWaiting || !S || !NATIVE || !NATIVE.takeShare) return;
+  let j = null; try { j = JSON.parse(NATIVE.takeShare() || "null"); } catch {}
+  shareWaiting = false; if (!j) return;
+  const files = (j.files || []).map((f) => ({ name: String(f.name || "file"), bytes: unb64(f.b64 || "") }));
+  if (files.length) return waImportDialog(files);
+  if (j.text) forwardDialog({ text: String(j.text).slice(0, 4000), me: true });
+}
+function inviteDialog() {
+  modal("Invite a friend", `<p class="small">Raazdar has no phone numbers, so friends can't find you by themselves. Send them your link: one tap opens WhatsApp with the message ready.</p>
+    <div class="qr">${self.QR ? QR(inviteLink(), "#141210") : ""}</div><p class="muted small center">Or let them scan this. It contains only your anonymous ID.</p>`,
+    [["🟢  Invite on WhatsApp", () => { inviteWhatsApp(); }, "primary"], ["Share another way", () => { shareInvite(); return true; }], ["Copy link", () => { copy(publicLink(), "Link copied"); return true; }], ["Close", () => {}]]);
 }
 function myQrDialog() {
   modal("Scan to chat with me", `<div class="qr">${self.QR ? QR(inviteLink(), "#141210") : ""}</div><div class="idbox">${S.me.id}</div><p class="muted small center">Anyone who scans this can message you. It contains only your anonymous ID.</p>`,
@@ -1216,7 +1357,7 @@ function renderSecurity() {
     <div class="card">${rowItem("fire", "Erase everything", "Instantly destroys this account and all chats", 'data-act="wipe"', "danger")}</div>`;
 }
 const ACTIONS = { family: () => familyDialog(), unlock: () => unlockDialog(), legacy: () => legacyDialog(), backup: () => backupDialog(), pass: () => passDialog(), myid: () => myIdDialog(), starred: () => starredDialog(), notif: () => enableNotifs(), mesh: () => meshDialog(), tor: () => torDialog(), signout: () => signOutDialog(), a2hs: () => a2hsDialog(), devices: () => devicesDialog(),
-  secinfo: () => securityDialog(), privacy: () => privacyDialog(), move: () => moveDialog(), invite: () => shareInvite(), panic: () => panicSettings(), stealth: () => stealthDialog(), lock: () => lockNow(), wipe: () => wipeDialog(),
+  secinfo: () => securityDialog(), privacy: () => privacyDialog(), move: () => moveDialog(), invite: () => inviteDialog(), waimport: () => waHowDialog(), panic: () => panicSettings(), stealth: () => stealthDialog(), lock: () => lockNow(), wipe: () => wipeDialog(),
   broadcast: () => broadcastDialog(), check: () => checkTextDialog(), guestlink: () => guestLinkDialog(), storage: () => storageDialog(), help: () => helpDialog(),
   plus: () => planDialog(), org: () => { const inv = Object.keys(S.orgInvites || {}); if (!S.org && inv.length) return orgInviteDialog(inv[0]); orgDialog(); }, theme: () => themeDialog() };
 for (const id of ["#you-body", "#sec-body"]) $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b && ACTIONS[b.dataset.act]) ACTIONS[b.dataset.act](); });
@@ -1398,7 +1539,7 @@ function renderMessages(keepScroll) {
     if (m.mid === unreadMark && unreadN) html += `<div class="unread-div" id="unread-div">${unreadN} unread message${unreadN > 1 ? "s" : ""}</div>`;
     if (m.sys) { html += `<div class="sys">${esc(m.text)}</div>`; continue; }
     const tick = m.me && !m.deleted ? `<span class="tick ${m.status}">${TICK[m.status] || ""}</span>` : "";
-    const who = grp && !m.me && m.from ? `<span class="who ${colorClass(m.from)}t">${esc(memberName(m.from))}</span>` : "";
+    const who = m.wn && !m.me ? `<span class="who">${esc(m.wn)}</span>` : grp && !m.me && m.from ? `<span class="who ${colorClass(m.from)}t">${esc(memberName(m.from))}</span>` : "";
     const quote = m.re && !m.deleted ? `<span class="quote" data-jump="${esc(m.re.mid)}"><b>${esc(m.re.who === S.me.id ? "You" : memberName(m.re.who))}</b>${esc(m.re.text)}</span>` : "";
     const fresh = seenFor === current && !seen.has(m.mid); seen.add(m.mid);
     html += `<div class="msg ${m.me ? "me" : "them"} ${m.men && !m.me ? "ment-me" : ""} ${m.kind === "img" && !m.deleted ? "img" : ""} ${fresh ? "pop" : ""} ${selecting && selected.has(m.mid) ? "picked" : ""}" data-m="${esc(m.mid)}">${who}${m.fwd && !m.deleted ? `<div class="fwd">${m.fwd >= 5 ? "↪↪ Forwarded many times" : "↪ Forwarded"}</div>` : ""}${quote}${bubbleBody(m)}<span class="foot">${m.edited && !m.deleted ? `<span class="edited">Edited</span>` : ""}${m.star ? `<span class="star-ico">${IC.star}</span>` : ""}${m.exp ? "⏱" : ""}${new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${tick}</span></div>`;
@@ -1510,7 +1651,7 @@ function msgMenu(mid) {
   if (canForward(m)) items.push(["↪️  Forward", () => forwardDialog(m)]);
   if (!m.deleted && m.text) items.push(["📋  Copy", () => copy(m.text, "Copied")]);
   if (!m.deleted && m.kind !== "voice") items.push(["🛡️  Is this safe?", () => scamDialog(m)]); // on every message, sent or received (check before you forward)
-  if (m.me && !m.deleted && m.text && !m.kind && Date.now() - m.ts < EDIT_MS && !(c && c.ann && c.admin !== S.me.id)) items.push(["✏️  Edit", () => startEdit(m)]);
+  if (m.me && !m.imp && !m.deleted && m.text && !m.kind && Date.now() - m.ts < EDIT_MS && !(c && c.ann && c.admin !== S.me.id)) items.push(["✏️  Edit", () => startEdit(m)]);
   items.push(["🗑️  Delete", () => deleteSheet([m]), "danger"]);
   items.push(["⋯  More…", () => menu("", `<div class="preview-msg">${esc(preview(m))}</div>`, [
     ["‹  Back", () => msgMenu(mid), "back"],
@@ -1528,7 +1669,7 @@ function msgMenu(mid) {
 }
 // ---- delete sheet: "for everyone" only when every chosen message is yours
 function deleteSheet(list) {
-  const id = current, all = list.every((m) => m.me && !m.deleted && m.kind !== "call");
+  const id = current, all = list.every((m) => m.me && !m.deleted && m.kind !== "call" && !m.imp); // imported WhatsApp history exists only on this phone
   modal(list.length > 1 ? `Delete ${list.length} messages?` : "Delete message?", "", [
     ...(all ? [["Delete for everyone", () => { for (const m of list) deleteForAll(id, m); endSelect(); }, "danger"]] : []),
     ["Delete for me", () => { for (const m of list) removeMsg(id, m.mid); endSelect(); }, "danger"], ["Cancel", () => {}]]);
@@ -2431,8 +2572,9 @@ async function otaCheck() {
 function apkBanner() {
   if (Date.now() < (+LS.get("apkLater") || 0) || $("#apk-bar") || !$("#view-chats .big-title")) return;
   const b = document.createElement("div"); b.id = "apk-bar"; b.className = "notice-bar";
-  b.innerHTML = `<span>📲 A new version of the Raazdar app is ready.</span><a class="btn primary small" href="${esc(BASE())}/download" target="_blank" rel="noopener">Download</a><button class="icon" aria-label="Later">✕</button>`;
-  b.querySelector("button").onclick = () => { LS.set("apkLater", String(Date.now() + 3 * 86400e3)); b.remove(); };
+  b.innerHTML = `<span>📲 A new version of the Raazdar app is ready.</span><button class="btn primary small" data-dl="1">Download</button><button class="icon" aria-label="Later">✕</button>`;
+  b.querySelector("[data-dl]").onclick = () => openExternal(BASE() + "/download");
+  b.querySelector("button.icon").onclick = () => { LS.set("apkLater", String(Date.now() + 3 * 86400e3)); b.remove(); };
   $("#view-chats .big-title").after(b);
 }
 function otaStart() {
@@ -3221,8 +3363,8 @@ function privacyDialog() {
     <b>On this device</b><span>Your chats and keys, locked with your passcode</span><b>Never stored</b><span>Message contents (we can't read them), contacts, location, IP logs</span></div>
     <p class="small">Consent: ${c ? `given ${new Date(c.ts).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })} (notice ${esc(c.v)})` : "recorded on this device"}.</p>
     <p class="small muted">Your rights under the DPDP Act, 2023: access, correction, erasure, nomination and grievance redressal. Withdrawing consent erases this account everywhere.</p>`,
-    [["Read the full privacy notice", () => { window.open(BASE() + "/privacy", "_blank", "noopener"); return true; }],
-     ["Grievance officer & contact", () => { window.open(BASE() + "/contact", "_blank", "noopener"); return true; }],
+    [["Read the full privacy notice", () => { openExternal(BASE() + "/privacy"); return true; }],
+     ["Grievance officer & contact", () => { openExternal(BASE() + "/contact"); return true; }],
      ["Withdraw consent & erase account", () => wipeDialog(), "danger"], ["Close", () => {}]]);
 }
 
@@ -3293,6 +3435,7 @@ async function enter(v) {
   S.settings = S.settings || {};
   await loadKeys(); await start();
   register().catch(() => {});
+  if (NATIVE && NATIVE.takeShare) { shareWaiting = true; setTimeout(takeShareIn, 800); } // something shared to Raazdar while it was locked
 }
 let started = false;
 async function start() {
@@ -3406,11 +3549,13 @@ function planDialog() {
       ${row("App colours", "Gold", "5 colours")}
       ${row("Encryption, panic, Safe Media, calls", "✓", "✓")}
     </table>
+    ${IOS_APP ? "" : `
     <p class="muted small">${STORE_BUILD ? "Have a Raazdar code? Redeem it here." : "Pay on the website and your browser makes a private code that our server signs blind, so your payment can't be linked to your Raazdar ID."}</p>
     <label class="field"><span>Have a code?</span><input id="vcode" placeholder="RZP-… or RZD-…" maxlength="70" autocapitalize="characters" /></label>
     <p id="ve" class="err"></p>
-    ${STORE_BUILD ? "" : `<a class="btn ghost full" href="${BUY_URL}" target="_blank" rel="noopener noreferrer">Buy Plus or Work</a>`}`,
-    [["Redeem code", async () => { err("#ve", "Checking…"); const r = await redeem($("#vcode").value); if (r !== true) err("#ve", r); return true; }, "primary"], ["Close", () => {}]]);
+    ${STORE_BUILD ? "" : `<button class="btn ghost full" id="buy-plus">Buy Plus or Work</button>`}`}`,
+    IOS_APP ? [["Close", () => {}]] : [["Redeem code", async () => { err("#ve", "Checking…"); const r = await redeem($("#vcode").value); if (r !== true) err("#ve", r); return true; }, "primary"], ["Close", () => {}]]);
+  const bp = $("#buy-plus"); if (bp) bp.onclick = () => openExternal(BUY_URL);
 }
 async function redeem(code) {
   code = String(code || "").trim(); if (code.replace(/[^0-9A-Za-z]/g, "").length < 20) return "Type the whole code";
@@ -3505,7 +3650,7 @@ function orgDialog() {
     return modal("Raazdar Work", `<p>Private messaging for your office, firm or team.</p>
       <ul class="small plan-list"><li>Add and remove colleagues; their seat stops working the moment you remove them</li><li>Erase Raazdar on a lost phone (only if the colleague agreed when joining)</li><li>Office rules: required disappearing messages, no forwarding, no saving files</li><li>“External” label on anyone outside the organisation, against fake-boss scams</li><li>An announcement channel to reach everyone at once</li><li>Every colleague gets all Plus features</li></ul>
       <p class="muted small">The admin buys a Work code with the number of seats needed and redeems it here. Colleagues use the normal app.</p>`,
-      [["I have a code", () => { planDialog(); return true; }, "primary"], ...(STORE_BUILD ? [] : [["See prices", () => { window.open(BUY_URL, "_blank", "noopener"); }]]), ["Close", () => {}]]);
+      [...(IOS_APP ? [] : [["I have a code", () => { planDialog(); return true; }, "primary"]]), ...(STORE_BUILD ? [] : [["See prices", () => { openExternal(BUY_URL); }]]), ["Close", () => {}]]);
   }
   if (o.role === "member") {
     const rules = orgRulesText(o.policy);
@@ -4169,7 +4314,7 @@ function helpDialog() {
     ${rowItem("shield", "Security & how it works", "raazdar.app/security", 'data-h="/security"')}
     ${rowItem("user", "Contact us / grievances", "Privacy requests, abuse reports, help", 'data-h="/contact"')}
     ${rowItem("star", "What's new", "Release notes", 'data-h="/changelog"')}</div>`, [["Close", () => {}]]);
-  document.querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => window.open("https://raazdar.app" + b.dataset.h, "_blank", "noopener")));
+  document.querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => openExternal("https://raazdar.app" + b.dataset.h)));
 }
 // ---------------- wiring ----------------
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
@@ -4182,7 +4327,7 @@ $("#btn-new-group").onclick = () => menu("", "", [
   ["✓  Read all", () => { for (const c of [...Object.values(S.contacts), ...Object.values(S.groups || {})]) c.unread = 0; persist(); renderList(); toast("All chats marked as read"); }],
   ["👥  New group", newGroupDialog], ["📣  New broadcast", broadcastDialog], ["⭐  Starred messages", starredDialog], ["🔒  Lock now", lockNow]]);
 $("#btn-calls-menu").onclick = () => menu("", "", [["📞  New call", () => newChatSheet(true)], ["🗑️  Clear call log", clearCallLog, "danger"]]);
-$("#btn-share-empty").onclick = myQrDialog; $("#btn-back").onclick = closeChat;
+$("#btn-share-empty").onclick = inviteWhatsApp; $("#btn-qr-empty").onclick = myQrDialog; $("#btn-back").onclick = closeChat;
 $("#btn-plus").onclick = attachSheet;
 $("#btn-cam").onclick = () => { const f = $("#file"); f.setAttribute("capture", "environment"); f.click(); };
 $("#messages").addEventListener("scroll", () => syncJump(), { passive: true });
