@@ -43,7 +43,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/ota ghostchat.zip
           if git diff --cached --quiet; then echo "Nothing new to sign"; exit 0; fi
-          git commit -q -m "Signed app update: $(grep -o 'Raazdar [0-9.]*' public/app.js | head -1) [ota]"
+          git commit -q -m "Signed app update: $(grep -o 'APP_VER = "Raazdar [0-9][0-9.]*' public/app.js | head -1 | cut -d'"' -f2) [ota]"
           for i in 1 2 3; do
             if git pull --rebase -q origin main && git push -q origin HEAD:main; then exit 0; fi
             sleep 10
