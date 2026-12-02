@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.25"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.26"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2704,20 +2704,11 @@ async function newPC(cfg) {
   const pc = new RTCPeerConnection({ iceServers: cfg.iceServers || [], iceTransportPolicy: cfg.relay === true ? "relay" : "all" });
   pc.ontrack = (e) => {
     const v = $("#call-remote"); if (!v) return;
-    let st = e.streams[0];
-    // iPhone Safari only lets us pick earpiece vs speaker for a stream that also carries video, so a voice
-    // call's audio is paired with a blank 2×2 picture (never shown, never sent)
-    if (IS_IOS && call && !call.video && st && !st.getVideoTracks().length) {
-      try { if (!blankTrack) { const cv = document.createElement("canvas"); cv.width = cv.height = 2; cv.getContext("2d").fillRect(0, 0, 2, 2); blankTrack = cv.captureStream(1).getVideoTracks()[0]; } st = new MediaStream([...st.getAudioTracks(), blankTrack]); } catch {}
-    }
+    const st = e.streams[0];
     if (v.srcObject !== st) { v.srcObject = st; }
-    // The other person's voice plays from its own audio player on every call (a hidden video element doesn't
-    // reliably play sound on some phones). iPhone Safari keeps using the video element for earpiece routing.
-    const snd = $("#call-sound");
-    if (IS_IOS) { v.muted = false; if (snd) snd.srcObject = null; }
-    else { v.muted = true; if (snd && e.streams[0] && (!snd.srcObject || snd.srcObject.id !== e.streams[0].id)) snd.srcObject = e.streams[0]; }
-    callSound();
-    webRoute();
+    // a picture can start or stop arriving during the call (camera off, or no camera on their side)
+    if (e.track && e.track.kind === "video") { e.track.onunmute = routeSound; e.track.onmute = routeSound; e.track.onended = routeSound; }
+    routeSound();
   };
   pc.onconnectionstatechange = () => {
     if (!call || call.pc !== pc) return;
@@ -2932,7 +2923,20 @@ function endCall(text, missed) {
 }
 // Earpiece vs loudspeaker. Voice calls start on the earpiece and video calls on the speaker, like a normal phone.
 // Start the other person's sound; if the phone blocks it, retry and offer a button to tap.
-const soundEl = () => (IS_IOS ? $("#call-remote") : $("#call-sound"));
+// iPhone, video call, and a picture is really arriving: the sound stays with the picture (loudspeaker)
+const iosVideoSound = () => { try { const v = $("#call-remote"); return !!(IS_IOS && call && call.video && v && v.srcObject && v.srcObject.getVideoTracks().some((t) => t.readyState === "live" && !t.muted)); } catch { return false; } };
+// The other person's voice plays from its own audio player on every voice call, on every phone. (iPhone
+// versions before 7.9.26 played it from the hidden video element with a blank picture added; iPhone's player
+// waits for a first picture that a blank one never sends, so voice calls were silent there.) On iPhone, while a
+// real picture is arriving in a video call, the sound stays with the picture, which plays on the loudspeaker.
+function routeSound() {
+  const v = $("#call-remote"), snd = $("#call-sound"); if (!call || !v) return;
+  const st = v.srcObject;
+  if (iosVideoSound()) { v.muted = false; if (snd && snd.srcObject) snd.srcObject = null; }
+  else { v.muted = true; if (snd && st && snd.srcObject !== st) snd.srcObject = st; }
+  callSound(); webRoute();
+}
+const soundEl = () => (iosVideoSound() ? $("#call-remote") : $("#call-sound"));
 function callSound() {
   const el = soundEl(), v = $("#call-remote"); if (!call || !el || !el.srcObject) return;
   if (v && v !== el && v.srcObject && v.paused) v.play().catch(() => {}); // the picture (muted)
@@ -2941,7 +2945,7 @@ function callSound() {
 }
 // The Android app can choose the earpiece; iPhone Safari is asked for a phone-call style audio session.
 const CAN_ROUTE = !!(NATIVE && NATIVE.callAudio);
-let blankTrack = null, webOuts = null;
+let webOuts = null;
 // Browser routing (iPhone Safari 18+ and some Android browsers): choose earpiece / speaker / Bluetooth by device
 async function webRoute() {
   const el = soundEl(); if (!call || !el || !el.setSinkId || CAN_ROUTE) return false;
