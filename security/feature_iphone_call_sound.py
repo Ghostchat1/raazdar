@@ -53,6 +53,15 @@ async def main():
     if await call(I,A,False,"iPhone → Android voice"):
         await check_side(I,"iPhone (voice)","audio"); await check_side(A,"Android (voice)","audio")
         rep(await I.evaluate("!document.getElementById('call-remote').srcObject.getVideoTracks().length"),"iPhone: no fake blank picture added any more")
+        for pg,who,want in ((A,"Android browser","Get the Raazdar app"),(I,"iPhone Safari","Control Centre")):
+            await pg.evaluate("(()=>{webOuts=null;return 0})()")
+            if True:
+                await pg.evaluate("toggleSpeaker()"); await pg.wait_for_timeout(300)
+                t=await pg.inner_text("#modal") if await pg.locator("#modal:not(.hidden)").count() else ""
+                over=await pg.evaluate("getComputedStyle(document.getElementById('modal')).zIndex>getComputedStyle(document.getElementById('call')).zIndex")
+                rep(want in t and over,f"{who}: Speaker button explains what to do (on top of the call screen)",t[:60].replace("\n"," "))
+                await pg.evaluate("closeModal()")
+                rep(await pg.evaluate("call && call.pc.connectionState==='connected' && !document.getElementById('call-sound').paused"),f"{who}: call and sound carry on after the help")
     await hang(I,A)
     # 2. Android calls iPhone, voice (iPhone answers)
     if await call(A,I,False,"Android → iPhone voice"):

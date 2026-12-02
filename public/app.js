@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.26"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.27"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2969,8 +2969,15 @@ function applyAudioRoute() {
 }
 function toggleSpeaker() {
   if (!call) return;
-  if (!CAN_ROUTE && !webOuts) return toast(IS_IOS ? "On iPhone, switch speaker / earpiece / AirPods from Control Centre (the audio icon)" : "This browser doesn't let apps switch the speaker");
+  if (!CAN_ROUTE && !webOuts) return speakerHelp();
   call.speaker = !call.speaker; applyAudioRoute();
+}
+// Browsers don't let a web page choose earpiece or loudspeaker. Say what does work, on top of the call screen.
+function speakerHelp() {
+  if (IS_IOS) modal("Speaker or earpiece", `<p class="small">iPhone decides this for web pages. To switch:</p><ol class="small plist"><li>Swipe down from the <b>top-right corner</b> to open Control Centre</li><li>Press and hold the <b>music / audio card</b>, then tap the <b>AirPlay icon</b> (triangle with circles)</li><li>Choose <b>iPhone</b> (earpiece), <b>Speaker</b> or your <b>AirPods</b></li></ol><p class="muted small">Or simply turn the volume up with the side buttons.</p>`, [["OK", () => {}, "primary"]]);
+  else modal("Speaker or earpiece", `<p class="small">In a web browser, your phone decides where call sound plays (usually the loudspeaker), and a website can't switch it. Use the <b>volume buttons</b> to make it louder.</p><p class="small">The <b>Raazdar app</b> has a real Speaker button that switches between earpiece and loudspeaker, and it blocks screenshots.</p>`,
+    [...(NATIVE ? [] : [["Get the Raazdar app", () => { openExternal(BASE().replace(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, "https://raazdar.app") + "/download#android"); }, "primary"]]), ["OK", () => {}]]);
+  $("#modal").classList.add("over-call");
 }
 function minimiseCall() { if (!call) return; $("#call").classList.add("hidden"); $("#call-pill").classList.remove("hidden"); syncPill(); }
 function syncPill() { const t = $("#cp-text"); if (!t || !call) return; const c = peer(call.peer); t.textContent = `${c ? displayName(c) : "Call"} · ${$("#call-status").textContent} · tap to return`; }
