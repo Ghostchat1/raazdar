@@ -53,6 +53,8 @@
   }
   G.permState = function (k) { return sys("perm", { kind: String(k) }).then(function (r) { return (r && r.state) || ""; }, function () { return ""; }); };
   G.openSettings = function () { sys("openSettings").catch(function () {}); };
+  G.openUrl = function (u) { sys("openUrl", { url: String(u) }).catch(function () {}); };
+  G.shareText = function (t) { return sys("share", { text: String(t) }).catch(function () {}); };
 
   // ---- signed instant updates (native side: ios/App/App/RaazdarUpdate.swift) ----
   function upd(method, opts) {
