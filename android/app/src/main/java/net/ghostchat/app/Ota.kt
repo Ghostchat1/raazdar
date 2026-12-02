@@ -25,7 +25,7 @@ class Ota(private val ctx: Context) {
     companion object {
         const val API = 1 // what this APK offers the web code; manifests can require a minimum
         // The update key's public half (SubjectPublicKeyInfo, DER, base64). Empty = instant updates off.
-        const val PUB_KEY = ""
+        const val PUB_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpZY3kXVWasXtb/Xn3L5B3qKnFi/6lBsUuq2T6+TilYcVO6mZG16ASOGLdCbtt3pMrUoUgNrn7H5+0pBj174Ogw=="
         private val NAME = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     }
 
@@ -43,9 +43,12 @@ class Ota(private val ctx: Context) {
     var activeVersion = ""
         private set
 
-    val builtinSeq: Long by lazy {
-        try { JSONObject(ctx.assets.open("www/ota-base.json").bufferedReader().use { it.readText() }).optLong("seq", 0L) } catch (e: Exception) { 0L }
+    private val base: JSONObject by lazy {
+        try { JSONObject(ctx.assets.open("www/ota-base.json").bufferedReader().use { it.readText() }) } catch (e: Exception) { JSONObject() }
     }
+    val builtinSeq: Long by lazy { base.optLong("seq", 0L) }
+    /** When this APK's own (Kotlin) part last changed; a newer one on the server means a new APK is worth installing. */
+    val builtinNative: Long by lazy { base.optLong("native", 0L) }
 
     fun enabled(): Boolean = PUB_KEY.isNotEmpty()
 
@@ -89,7 +92,7 @@ class Ota(private val ctx: Context) {
 
     fun info(): String = JSONObject()
         .put("api", API).put("enabled", enabled()).put("seq", newestSeq())
-        .put("bad", prefs.getLong("bad", 0L)).put("version", activeVersion).toString()
+        .put("bad", prefs.getLong("bad", 0L)).put("version", activeVersion).put("native", builtinNative).toString()
 
     // ---- checks ----
     private fun sha256(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }

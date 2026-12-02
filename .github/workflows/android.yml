@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history: the build stamps when the app's own parts last changed
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,7 +35,7 @@ jobs:
           PW: ${{ secrets.GC_KEYSTORE_PASS }}
         run: if [ -n "$PW" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning::GC_KEYSTORE_PASS secret is missing, so this build is NOT published as an official release."; fi
       - name: Stamp the built-in app version (signed instant updates must be newer than this)
-        run: echo "{\"seq\":$(git log -1 --format=%ct)}" > public/ota-base.json
+        run: echo "{\"seq\":$(git log -1 --format=%ct),\"native\":$(git log -1 --format=%ct -- android)}" > public/ota-base.json
       - name: Build release APK
         env:
           GC_KEYSTORE: ${{ steps.sign.outputs.ok == 'true' && format('{0}/android/gc-release.p12', github.workspace) || '' }}

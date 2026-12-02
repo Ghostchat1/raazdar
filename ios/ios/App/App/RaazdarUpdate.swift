@@ -14,7 +14,7 @@ final class UpdateStore {
     static let shared = UpdateStore()
     static let api = 1
     /// The update key's public half (SubjectPublicKeyInfo, DER, base64). Empty = instant updates off.
-    static let pubKey = ""
+    static let pubKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpZY3kXVWasXtb/Xn3L5B3qKnFi/6lBsUuq2T6+TilYcVO6mZG16ASOGLdCbtt3pMrUoUgNrn7H5+0pBj174Ogw=="
 
     private let fm = FileManager.default
     private let d = UserDefaults.standard

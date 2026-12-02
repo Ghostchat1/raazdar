@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.22"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.23"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2414,6 +2414,7 @@ async function otaCheck() {
     const plat = IOS_APP ? "ios" : "android";
     const get = async (p, text) => { const r = await fetch(BASE() + p, { cache: "no-store", credentials: "omit" }); if (!r.ok) throw new Error(r.status); return text ? r.text() : new Uint8Array(await r.arrayBuffer()); };
     const text = await get(`/ota/${plat}.json`, true), m = JSON.parse(text);
+    if (plat === "android" && !STORE_BUILD && +info.native > 0 && +m.native > +info.native) apkBanner(); // the Play Store updates its own copy
     if (m.platform !== plat || !(m.seq > info.seq) || m.seq === info.bad || (m.min_native || 1) > info.api) return;
     const sig = (await get(`/ota/${plat}.sig`, true)).trim();
     if (!(await Promise.resolve(NATIVE.otaBegin(text, sig)))) return;
@@ -2424,6 +2425,15 @@ async function otaCheck() {
     }
     if (await Promise.resolve(NATIVE.otaCommit())) toast(`Raazdar ${m.version || ""} is ready. It starts next time you open the app.`.replace("  ", " "));
   } catch {} finally { otaBusy = false; }
+}
+// A change to the Android app's own parts can't arrive as an instant update: ask people who installed the APK
+// from the website to download the new one (dismissed for 3 days at a time).
+function apkBanner() {
+  if (Date.now() < (+LS.get("apkLater") || 0) || $("#apk-bar") || !$("#view-chats .big-title")) return;
+  const b = document.createElement("div"); b.id = "apk-bar"; b.className = "notice-bar";
+  b.innerHTML = `<span>📲 A new version of the Raazdar app is ready.</span><a class="btn primary small" href="${esc(BASE())}/download" target="_blank" rel="noopener">Download</a><button class="icon" aria-label="Later">✕</button>`;
+  b.querySelector("button").onclick = () => { LS.set("apkLater", String(Date.now() + 3 * 86400e3)); b.remove(); };
+  $("#view-chats .big-title").after(b);
 }
 function otaStart() {
   if (!NATIVE || !NATIVE.otaInfo) return;

@@ -425,7 +425,7 @@ textarea.keybox { width: 100%; resize: none; -webkit-user-select: text; user-sel
 .tag.org { color: var(--ok); border-color: rgba(127, 209, 168, .45); } .tag.ext { color: var(--danger); border-color: rgba(255, 107, 107, .5); }
 .sys.ext-warn { color: #ffb3b3; border: 1px solid rgba(255, 107, 107, .35); }
 .notice-bar { display: flex; align-items: center; gap: 8px; margin: 4px 14px 10px; padding: 9px 12px; border-radius: 12px; background: #2a2210; color: var(--gold2); font-size: 13.5px; border: 1px solid rgba(214, 179, 106, .35); }
-.notice-bar span { flex: 1; } .notice-bar .icon { background: none; border: 0; color: inherit; }
+.notice-bar span { flex: 1; } .notice-bar a.btn { text-decoration: none; } .notice-bar .icon { background: none; border: 0; color: inherit; }
 
 /* ---------- WhatsApp-style chat details ---------- */
 .msg:has(.callrow) { padding: 6px 10px 5px 6px; min-width: 210px; }

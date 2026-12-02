@@ -55,6 +55,9 @@ def main():
             b = open("public/ota/ios/native-ios.js", "rb").read()
             files["native-ios.js"] = {"url": "/ota/ios/native-ios.js", "sha256": sha(b), "size": len(b)}
         m = {"v": 1, "platform": plat, "seq": seq, "version": ver, "min_native": MIN_NATIVE, "files": files}
+        if plat == "android":  # when the APK's own parts last changed: older APKs show "a new version is ready"
+            n = subprocess.check_output(["git", "log", "-1", "--format=%ct", "--", "android"]).decode().strip()
+            m["native"] = int(n or 0)
         text = json.dumps(m, sort_keys=True, separators=(",", ":"))
         path = f"public/ota/{plat}.json"
         open(path, "w", encoding="utf-8").write(text)
