@@ -13,7 +13,7 @@ Key facts:
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.23 (2 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.24 (2 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home](https://raazdar.app/): what Raazdar is
@@ -56,7 +56,7 @@ No. Messages are encrypted on your phone and can only be decrypted on the recipi
 Nobody can recover it, not even us. That's the price of real privacy. Keep an encrypted backup (You → Encrypted backup) somewhere safe; you can restore it with your passcode on any device.
 
 ### How is this different from other private messengers?
-Most messengers still tie your account to a phone number, and some now offer number-free sign-up only as a paid or beta option. Raazdar has never needed one, and it's free. It also hides the sender from the server (sealed sender), uses post-quantum encryption, works over Tor, and adds protection for people at risk: a panic wipe, duress passcode, auto-erase, calculator disguise and a decoy account.
+Most messengers still tie your account to a phone number, and some now offer number-free sign-up only as a paid or beta option. Raazdar has never needed one, and it's free. It also hides the sender from the server (sealed sender), uses post-quantum encryption, works over Tor, and adds protection for people at risk: a panic wipe, duress passcode, auto-erase and a decoy account.
 
 ### Does it work on iPhone and Android?
 Yes. On iPhone, open Raazdar in Safari and add it to your Home Screen. On Android, install the app or use the browser. It also works on any computer. See Download.

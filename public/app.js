@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.23"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.24"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -1457,7 +1457,7 @@ function modal(title, bodyHtml, actions = []) {
     b.onclick = async () => { b.disabled = true; const keep = await fn(); b.disabled = false; if (keep !== true) closeModal(); };
     a.appendChild(b);
   }
-  $("#modal").classList.remove("hidden");
+  $("#modal").classList.remove("hidden"); $("#modal").dataset.t = String(Date.now());
 }
 function menu(title, sub, items) {
   modal(title, sub, []);
@@ -1465,7 +1465,7 @@ function menu(title, sub, items) {
   for (const [l, fn, cls] of items) { const b = document.createElement("button"); b.className = "menu-item " + (cls || ""); b.textContent = l; b.onclick = () => { closeModal(); fn(); }; a.appendChild(b); }
 }
 function closeModal() { $("#modal").classList.add("hidden", "tall"); $("#modal").classList.remove("tall", "over-call"); $("#modal-body").innerHTML = ""; }
-$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
+$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal" && Date.now() - (+$("#modal").dataset.t || 0) > 600) closeModal(); }); // Android turns the finger lift after a long-press into a tap: don't let it close the menu it just opened
 let toastT;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.remove("hidden"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add("hidden"), 2600); }
 async function copy(text, msg = "Copied") {
@@ -1509,7 +1509,7 @@ function msgMenu(mid) {
   if (!m.deleted) items.push(["↩️  Reply", () => startReply(m)]);
   if (canForward(m)) items.push(["↪️  Forward", () => forwardDialog(m)]);
   if (!m.deleted && m.text) items.push(["📋  Copy", () => copy(m.text, "Copied")]);
-  if (!m.me && !m.deleted && m.kind !== "voice") items.push(["🛡️  Is this safe?", () => scamDialog(m)]);
+  if (!m.deleted && m.kind !== "voice") items.push(["🛡️  Is this safe?", () => scamDialog(m)]); // on every message, sent or received (check before you forward)
   if (m.me && !m.deleted && m.text && !m.kind && Date.now() - m.ts < EDIT_MS && !(c && c.ann && c.admin !== S.me.id)) items.push(["✏️  Edit", () => startEdit(m)]);
   items.push(["🗑️  Delete", () => deleteSheet([m]), "danger"]);
   items.push(["⋯  More…", () => menu("", `<div class="preview-msg">${esc(preview(m))}</div>`, [
