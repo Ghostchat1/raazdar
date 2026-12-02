@@ -73,19 +73,9 @@ class GhostBridge(private val a: MainActivity) {
         if (serverRe.matches(url)) prefs.edit().putString("server", url).apply()
     }
 
-    /** Calculator disguise: swaps the real home-screen icon and name between "Raazdar" and "Calculator". */
+    /** The calculator disguise was retired in 7.9.20: any call just puts the normal Raazdar icon back. */
     @JavascriptInterface
-    fun setDisguise(on: Boolean) {
-        if (prefs.getBoolean("disguise", false) == on) return
-        prefs.edit().putBoolean("disguise", on).apply()
-        val pm = a.packageManager
-        val ghost = ComponentName(a, "net.ghostchat.app.LauncherGhost")
-        val calc = ComponentName(a, "net.ghostchat.app.LauncherCalc")
-        val enable = if (on) calc else ghost
-        val disable = if (on) ghost else calc
-        pm.setComponentEnabledSetting(enable, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-        pm.setComponentEnabledSetting(disable, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-    }
+    fun setDisguise(@Suppress("UNUSED_PARAMETER") on: Boolean) { a.runOnUiThread { a.restoreIcon() } }
 
     /** Panic: wipe all app data and show Android's uninstall prompt. */
     @JavascriptInterface

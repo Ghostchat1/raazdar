@@ -52,8 +52,23 @@ class MainActivity : Activity() {
     private var pendingMeshId: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
+    /** The calculator disguise was retired: make sure the home screen shows the normal Raazdar icon and name. */
+    fun restoreIcon() {
+        try {
+            getSharedPreferences("gc", MODE_PRIVATE).edit().remove("disguise").apply()
+            val pm = packageManager
+            val ghost = android.content.ComponentName(this, "net.ghostchat.app.LauncherGhost")
+            val old = android.content.ComponentName(this, "net.ghostchat.app.LauncherCalc")
+            if (pm.getComponentEnabledSetting(ghost) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+                pm.setComponentEnabledSetting(ghost, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+            if (pm.getComponentEnabledSetting(old) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+                pm.setComponentEnabledSetting(old, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+        } catch (e: Exception) { }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restoreIcon()
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         WebView.setWebContentsDebuggingEnabled(false)
 

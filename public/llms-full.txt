@@ -68,8 +68,8 @@ Messages that erase themselves on both phones, and photos that vanish after one 
 ## Panic button 
 Hold the lock for two seconds, or type a duress passcode, and everything on this phone is erased. Your contacts' Raazdar apps are asked to erase your chats too. 
 
-## Disguise & decoy 
-Make it look like a working calculator, or open a harmless decoy account under pressure. 
+## Decoy account 
+Under pressure, a second passcode opens a harmless decoy account that looks completely real. 
 
 ## Calls, voice, photos & files 
 Encrypted voice and video calls, group calls, voice notes, files up to 25 MB (64 MB with Plus), groups, replies and reactions. Photos are stripped of location data. 
@@ -119,7 +119,7 @@ How Raazdar compares with the messaging apps most people use every day.
  Panic wipe & duress passcode 
  Yes 
  No 
- Calculator disguise & decoy account 
+ Decoy account for when you are forced to unlock 
  Yes 
  No 
  Tor built in: hide your IP with one switch 
@@ -308,7 +308,7 @@ Designed with journalists, lawyers and anyone under pressure in mind.
 - 
  Remote erase: asks contacts' apps to delete your chats 
 - 
- Calculator disguise and a believable decoy account 
+ A believable decoy account 
 - 
  Disappearing messages and view-once photos 
 - 

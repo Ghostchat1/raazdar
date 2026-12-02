@@ -131,11 +131,11 @@ APP_REF = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazd
 def write(name, content):
     with open(os.path.join(OUT, name), "w") as f: f.write(content)
 
-APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.19", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
+APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.20", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
   "description": "Private messenger with no phone number, email or name. End-to-end and post-quantum encrypted chats, calls and files, sealed sender, scam checker and panic wipe.", "url": SITE, "downloadUrl": SITE + "/download", "inLanguage": ["en-IN", "hi-IN"],
   "publisher": {"@id": SITE + "/#org"}, "isAccessibleForFree": True,
   "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 month)", "price": "79", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 year)", "price": "699", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Work (per colleague, 1 month)", "price": "249", "priceCurrency": "INR"}],
-  "featureList": ["No phone number or email", "End-to-end encryption", "Post-quantum encryption (ML-KEM-768 + P-384)", "Sealed sender", "Voice, video and group calls", "Disappearing messages", "Scam message checker", "Panic wipe and duress passcode", "Calculator disguise and decoy account", "Works over Tor"]}
+  "featureList": ["No phone number or email", "End-to-end encryption", "Post-quantum encryption (ML-KEM-768 + P-384)", "Sealed sender", "Voice, video and group calls", "Disappearing messages", "Scam message checker", "Panic wipe and duress passcode", "Decoy account", "Works over Tor"]}
 WEBSITE = {"@type": "WebSite", "@id": SITE + "/#site", "name": "Raazdar", "alternateName": ["Raazdar app", "raazdar.app", "Raazdar Messenger"], "about": {"@id": SITE + "/#app"}, "url": SITE, "inLanguage": "en-IN", "publisher": {"@id": SITE + "/#org"}}
 # ------------------------------------------------------------------ HOME
 FEATS = [
@@ -145,7 +145,7 @@ FEATS = [
  ("key", "A new key for every message", "A Signal-style double ratchet changes keys with each message. One leaked key unlocks nothing else."),
  ("timer", "Disappearing & view-once", "Messages that erase themselves on both phones, and photos that vanish after one look."),
  ("siren", "Panic button", "Hold the lock for two seconds, or type a duress passcode, and everything on this phone is erased. Your contacts' Raazdar apps are asked to erase your chats too."),
- ("ghost", "Disguise & decoy", "Make it look like a working calculator, or open a harmless decoy account under pressure."),
+ ("ghost", "Decoy account", "Under pressure, a second passcode opens a harmless decoy account that looks completely real."),
  ("mic", "Calls, voice, photos & files", "Encrypted voice and video calls, group calls, voice notes, files up to 25&nbsp;MB (64&nbsp;MB with Plus), groups, replies and reactions. Photos are stripped of location data."),
  ("shield", "Scam shield", "Fake invitation apps and disguised files are blocked, and “Is this safe?” spots India's common scam messages and links. It all runs on your phone."),
  ("desktop", "Phone, computer, tablet", "Use the same ID on up to 4 more devices. Each one gets its own keys and its own sealed copy of every message."),
@@ -160,7 +160,7 @@ CMP = [
  ("Server can see who messages whom", False, True),
  ("Post-quantum encryption", True, None),
  ("Panic wipe & duress passcode", True, False),
- ("Calculator disguise & decoy account", True, False),
+ ("Decoy account for when you are forced to unlock", True, False),
  ("Tor built in: hide your IP with one switch", True, False),
  ("Built-in scam message checker", True, False),
  ("Ads, trackers or analytics", False, None),
@@ -342,7 +342,7 @@ features = f'''
 {split("Identity", "Your identity is a random ID. Nothing more.", "No phone number, no email, no contact upload. Share your QR code or invite link only with people you choose.",
  ["16-character random ID made on your device", "A unique pattern avatar instead of a photo", "Safety numbers to verify a contact in person", "Nickname optional, seen only inside encrypted messages"], "shot-you.webp", "Raazdar profile page with an anonymous ID", True)}
 {split("Protection", "Built for the moment things go wrong.", "Designed with journalists, lawyers and anyone under pressure in mind.",
- ["Panic: hold the lock two seconds to erase everything", "Sign out of one device without deleting your account", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase: asks contacts' apps to delete your chats", "Calculator disguise and a believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
+ ["Panic: hold the lock two seconds to erase everything", "Sign out of one device without deleting your account", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase: asks contacts' apps to delete your chats", "A believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
 </div></section>
 <section class="s alt"><div class="wrap">
 <div class="s-head rv"><span class="eyebrow">And more</span><h2>The details that matter</h2></div>
@@ -1039,7 +1039,8 @@ write("child-safety.html", page("/child-safety", "Child Safety Policy | Raazdar"
 
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
- ("7.9.19", "2 Dec 2026", ["iPhone app: erasing a phone after moving to a new one, and the auto-erase timer, now return to a fresh start screen instead of a blank page", "iPhone app: clearer notes on Face ID unlock and the calculator disguise"]),
+ ("7.9.20", "2 Dec 2026", ["Face ID and Touch ID unlock in the iPhone app: your passcode is kept in the iPhone's secure keychain and only comes out after your face or fingerprint", "The calculator disguise has been removed; if you had it on, the normal Raazdar icon and name come back automatically. The decoy account, duress passcode and panic wipe stay"]),
+ ("7.9.19", "2 Dec 2026", ["iPhone app: erasing a phone after moving to a new one, and the auto-erase timer, now return to a fresh start screen instead of a blank page", "iPhone app: clearer notes on the unlock screen"]),
  ("7.9.18", "1 Dec 2026", ["Voice calls: the other person's voice now plays reliably on every phone, with a “Tap to turn on the sound” button if a phone holds it back", "A tidier voice-call screen: Speaker, Mute and Code in one row with End centred below; Share only appears where screen sharing works"]),
  ("7.9.17", "1 Dec 2026", ["Servers: the Guardian's status now shows correctly in the owner panel and in the app's Server health, including on a private server running alongside"]),
  ("7.9.16", "1 Dec 2026", ["Photos from people you haven't added aren't even opened by your phone until you tap them, so a booby-trapped image can't do anything on arrival. When you tap, Raazdar checks it's a real photo and rebuilds it from its pixels", "Calls from people you haven't added don't ring; you see a note instead"]),
@@ -1092,7 +1093,7 @@ press = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">Press</span><h1>Press kit</h1><p>Logos, colours and a short description you're free to use when writing about Raazdar.</p></div></section>
 <div class="prose">
 <h2>About Raazdar (boilerplate)</h2>
-<p>Raazdar is a private messenger from {{{{COMPANY}}}}, Ludhiana, that requires no phone number, email or name. Messages are end-to-end encrypted with hybrid post-quantum cryptography and sealed sender, so even Raazdar's own server cannot read them or see who sent them. It includes encrypted voice, video and group calls, an on-device scam checker for India's common message scams, and protections for people at risk, including a panic wipe, duress passcode, calculator disguise and decoy account, and is built to comply with India's Digital Personal Data Protection Act, 2023.</p>
+<p>Raazdar is a private messenger from {{{{COMPANY}}}}, Ludhiana, that requires no phone number, email or name. Messages are end-to-end encrypted with hybrid post-quantum cryptography and sealed sender, so even Raazdar's own server cannot read them or see who sent them. It includes encrypted voice, video and group calls, an on-device scam checker for India's common message scams, and protections for people at risk, including a panic wipe, duress passcode and decoy account, and is built to comply with India's Digital Personal Data Protection Act, 2023.</p>
 <h2>Logos</h2>
 <ul><li><a href="/icon.svg" download>App icon (SVG, vector)</a></li><li><a href="/icon-512.png" download>App icon (PNG, 512 × 512)</a></li><li><a href="/site/img/og.png" download>Social preview image (PNG, 1200 × 630)</a></li></ul>
 <h2>Colours</h2>
@@ -1459,13 +1460,13 @@ Key facts:
 - Platforms: iPhone (Safari home-screen app), Android (APK), Windows, macOS, Linux, any browser, and a Tor .onion address.
 - Encryption: end-to-end by default for all chats, groups, files and calls; double ratchet; sealed sender; padded messages; memory-only server that deletes messages after delivery (max 7 days).
 - Calls: encrypted voice and video calls relayed so neither person learns the other's IP; group calls with Plus (voice up to 8, video up to 4).
-- Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; calculator disguise; decoy account; disappearing and view-once messages.
+- Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; decoy account; disappearing and view-once messages.
 - Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.19 (2 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.20 (2 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home]({SITE}/): what Raazdar is

@@ -18,4 +18,31 @@
       try { if (window.caches) caches.keys().then(function (k) { k.forEach(function (n) { caches.delete(n); }); }); } catch (e) {}
     }
   };
+
+  // ---- Face ID / Touch ID unlock (native side: ios/App/App/RaazdarBio.swift) ----
+  // app.js asks bioAvail()/bioOn() synchronously, so the answer is fetched once at start-up and kept here;
+  // a "rz-bio" event tells the app when it's ready (so the lock screen can offer Face ID straight away).
+  var bio = { avail: false, on: false, kind: "none" };
+  function nat(method, opts) {
+    try {
+      var C = window.Capacitor;
+      if (C && C.nativePromise) return C.nativePromise("RaazdarBio", method, opts || {});
+      if (C && C.Plugins && C.Plugins.RaazdarBio) return C.Plugins.RaazdarBio[method](opts || {});
+    } catch (e) {}
+    return Promise.reject(new Error("Face ID bridge missing"));
+  }
+  function reply(r) { try { if (window.onBio) window.onBio(r && r.kind ? r : { kind: "error" }); } catch (e) {} }
+  function refresh() {
+    return nat("status").then(function (s) {
+      bio.avail = !!(s && s.avail); bio.on = !!(s && s.on); bio.kind = (s && s.kind) || "none";
+    }, function () {}).then(function () { try { window.dispatchEvent(new Event("rz-bio")); } catch (e) {} });
+  }
+  var G = window.GhostNative;
+  G.bioAvail = function () { return bio.avail; };
+  G.bioOn = function () { return bio.on; };
+  G.bioKind = function () { return bio.kind; };
+  G.bioEnroll = function (p) { nat("enroll", { pass: String(p || "") }).then(function (r) { if (r && r.kind === "enrolled") bio.on = true; reply(r); }, function () { reply({ kind: "error" }); }); };
+  G.bioUnlock = function () { nat("unlock").then(function (r) { if (r && (r.kind === "changed" || r.kind === "off")) bio.on = false; reply(r); }, function () { reply({ kind: "error" }); }); };
+  G.bioOff = function () { bio.on = false; nat("off").catch(function () {}); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", refresh); else refresh();
 })();

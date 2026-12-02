@@ -41,7 +41,6 @@ Server abuse limits you can tune with environment variables:
 | **Screenshot and screen-recording block** | Android app | 🟡 Written, not compiled yet |
 | **Panic: wipe everything + uninstall prompt** | Android app | 🟡 Written, not compiled yet |
 | **Offline Bluetooth chat (mesh)** | Android app | 🟡 Written, not compiled yet. Web side tested in a simulation |
-| **Real calculator icon on the home screen** | Android app | 🟡 Written, not compiled yet |
 | **App code bundled inside the app** (fixes the "server could serve altered code" weakness) | Android app | 🟡 Written, not compiled yet. Tested in a simulation |
 
 ### Double Ratchet
@@ -70,7 +69,6 @@ Tested:
 - **Screenshots blocked.** Screenshots, screen recording and casting are blocked, and the app shows blank in the recent-apps view (FLAG_SECURE).
 - **Panic uninstall.** A wipe erases every byte of app data instantly, and Android's own "Uninstall Raazdar?" prompt appears. One tap removes the app. **Android does not allow any app to uninstall itself silently**, so this one tap is as far as any app can go. The data is already gone before the prompt appears.
 - **Offline Bluetooth mesh.** With no internet, already-encrypted messages hop phone-to-phone over Bluetooth, and phones in between can carry messages for others. Carriers see only the recipient's anonymous ID, never the sender or the content. It works automatically between phones paired in Bluetooth settings. Unpaired phones are found while they're "visible", which Android allows for up to 5 minutes at a time.
-- **Calculator disguise.** The real home-screen icon and name change to "Calculator".
 - **How to get the APK:** see `android/README.md`. The build runs free on GitHub, so you don't need Android Studio.
 
 **Honest status:** this workspace can't download Android's build tools, so the Android app has not been compiled or run on a phone yet. The Kotlin parses cleanly and the web side was tested in a simulation of the app. Expect possibly one round of small fixes when it's first built on GitHub. Real-world Bluetooth range and discovery also need testing on actual phones.
@@ -79,23 +77,23 @@ Tested:
 
 ## New in v4
 
+(The calculator disguise from this release was removed in 7.9.20.)
+
 | Feature | What it does |
 |---|---|
 | **Quantum-safe encryption** | Every message is also locked with ML-KEM-768 (NIST FIPS 203) alongside P-384. Traffic recorded today stays locked even against future quantum computers. An attacker has to break both locks. |
 | **🎭 Decoy account** | A second passcode opens a separate, fully working account. The device always holds two encrypted "slots" of the same size, so nobody can tell whether the second slot is a hidden account or random noise. Stronger than a duress wipe, because a freshly wiped app looks suspicious and a normal-looking account doesn't. |
-| **🧮 Calculator disguise** | The app opens as a working calculator, and the browser tab says "Calculator". Typing your secret number and pressing **=** brings up the passcode screen. **Holding C for 2 s** erases everything. |
 | **📡 Cover traffic** | At random moments the app sends dummy messages that look identical to real ones on the network. Someone watching can't tell when you're actually chatting. |
 | **📷 Photos, with hidden data removed** | Every photo is redrawn before sending, which strips GPS location, phone model and time stamps. Tested on a photo containing GPS and a phone model: none of it survived. |
 | **View-once photos** | The photo is destroyed after it's opened. |
 | **Daily key rotation** | Prekeys now rotate every 24 h instead of 48 h. |
 
-Tested end to end with two users: quantum-safe messages, offline delivery, the server seeing no sender or text, photo metadata removed, view-once destroying the photo, cover traffic arriving and being discarded silently, the decoy and real passcodes opening different accounts, the calculator doing real math and unlocking with the secret number, and every panic trigger leaving zero data on the device.
+Tested end to end with two users: quantum-safe messages, offline delivery, the server seeing no sender or text, photo metadata removed, view-once destroying the photo, cover traffic arriving and being discarded silently, the decoy and real passcodes opening different accounts, and every panic trigger leaving zero data on the device.
 
 **Honest notes on the new features:**
 - The two vault slots start the same size. A heavily used real account can grow past the decoy, so use the decoy a little too.
-- The decoy and the calculator fool a person searching your phone. An expert who knows Raazdar's code knows these features exist and can guess you may be using them. That's true of every deniability feature in every app.
-- A wipe triggered from the lock or calculator screen can't erase chats from contacts' phones, because the keys needed to send that order are themselves locked. Wipe while unlocked (hold 🔒) for that.
-- The calculator disguise is strongest in Tor Browser. If the app was added to a home screen, the installed icon and name can't be changed by a web app.
+- The decoy account fools a person searching your phone. An expert who knows Raazdar's code knows this feature exists and can guess you may be using them. That's true of every deniability feature in every app.
+- A wipe triggered from the lock screen can't erase chats from contacts' phones, because the keys needed to send that order are themselves locked. Wipe while unlocked (hold 🔒) for that.
 
 ## 🚨 Panic button
 

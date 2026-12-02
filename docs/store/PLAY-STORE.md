@@ -44,7 +44,7 @@ SAFETY FROM SCAMS
 
 CONTROL
 • Disappearing messages and view-once photos. Photos are cleaned of location data.
-• Passcode lock, screenshot blocking, calculator disguise and a decoy account.
+• Passcode lock, fingerprint unlock, screenshot blocking and a decoy account.
 • Panic wipe: erase everything on this phone in one action.
 • Block and report anyone, at any time. Delete your account from inside the app.
 

@@ -42,7 +42,7 @@ async def main():
     ok=await until(I,f"(msgs('{aid}')||[]).some(m=>m.text==='reply to iPhone')",30000); rep(ok,"Message other phone -> iPhone")
     await I.evaluate("(()=>{unlockDialog();return 0})()"); await I.wait_for_timeout(400)
     txt=await I.evaluate("document.querySelector('.modal')?document.querySelector('.modal').innerText:''")
-    rep("Face ID unlock is coming" in txt and "Settings → Security" not in txt,"Unlock screen shows the iPhone note, not Android steps")
+    rep("Face ID" in txt and "Settings → Security" not in txt,"Unlock screen talks about Face ID, not Android steps")
     await I.evaluate("closeModal()")
     # erase after moving to a new phone -> fresh start screen, not a missing page
     await I.evaluate("(()=>{eraseAfterMove();return 0})()"); await I.wait_for_timeout(300)

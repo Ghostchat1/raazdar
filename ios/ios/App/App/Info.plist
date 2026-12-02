@@ -47,6 +47,8 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Raazdar uses the camera for video calls, photos you choose to send, and scanning a contact's QR code.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Raazdar uses Face ID so you can open the app without typing your passcode. Your face data never leaves Apple's secure chip.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Raazdar uses the microphone for voice and video calls and voice messages.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

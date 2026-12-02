@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.19"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.20"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -894,7 +894,7 @@ function setStatus(cid, mid, status, quiet) {
 }
 function notify(what) {
   if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-    try { new Notification(LS.get("disguise") ? "Calculator" : "Raazdar", { body: LS.get("disguise") ? "New activity" : what || "New activity", tag: what ? "gc-call" : "gc", requireInteraction: !!what }); } catch {}
+    try { new Notification("Raazdar", { body: what || "New activity", tag: what ? "gc-call" : "gc", requireInteraction: !!what }); } catch {}
   }
 }
 function sweep() {
@@ -966,7 +966,7 @@ function fmtTime(ts) { // 10:39 PM · Yesterday · Tuesday · 21/11/26
   if (diff > 1 && diff < 7) return d.toLocaleDateString([], { weekday: "long" });
   return d.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "2-digit" });
 }
-function show(id) { for (const s of ["onboard", "lock", "main", "calc"]) $("#" + s).classList.toggle("hidden", s !== id); if (id === "lock") setTimeout(() => bioOffer(true), 300); }
+function show(id) { for (const s of ["onboard", "lock", "main"]) $("#" + s).classList.toggle("hidden", s !== id); if (id === "lock") setTimeout(() => bioOffer(true), 300); }
 
 // ---- generated avatars: a unique, symmetric pattern derived from the ID (no photos, nothing to leak) ----
 const icCache = new Map();
@@ -1116,7 +1116,7 @@ function renderYou() {
       ${rowItem("phone", "Linked devices", myDev() ? "This is a linked device" : S.dl && S.dl.devs.length ? S.dl.devs.length + " linked · use Raazdar on a computer too" : "Use Raazdar on a computer or tablet too", 'data-act="devices"')}
       ${myDev() ? "" : rowItem("phone", "Move to a new device", "One-time QR link, works once, 10 minutes", 'data-act="move"')}
       ${rowItem("key", "Change passcode", "", 'data-act="pass"')}
-      ${rowItem("lock", "Unlock & auto-lock", (bioIsOn() ? "Fingerprint on · " : "") + "Locks after " + (S.settings.autolock === 0 ? "you close Raazdar" : (S.settings.autolock || 3) + " min in the background"), 'data-act="unlock"')}
+      ${rowItem("lock", "Unlock & auto-lock", (bioIsOn() ? BioName() + " on · " : "") + "Locks after " + (S.settings.autolock === 0 ? "you close Raazdar" : (S.settings.autolock || 3) + " min in the background"), 'data-act="unlock"')}
       ${rowItem("save", "Legacy letters", S.legacy && !S.legacy.gone ? "Sealed for " + S.legacy.heirs.length + (S.legacy.heirs.length === 1 ? " person" : " people") : (S.legacyIn || []).length ? "📜 " + S.legacyIn.length + " left for you" : "A sealed letter for the people who matter", 'data-act="legacy"')}
       ${rowItem("user", "My ID & invite link", "", 'data-act="myid"')}
     </div>
@@ -1208,7 +1208,7 @@ function renderSecurity() {
     <div class="card-h">Protection</div>
     <div class="card">
       ${rowItem("siren", "Panic settings", "Duress passcode, auto-erase, wipe gestures", 'data-act="panic"')}
-      ${rowItem("ghost", "Stealth", "Calculator disguise, decoy account", 'data-act="stealth"')}
+      ${rowItem("ghost", "Stealth", "Decoy account, cover traffic", 'data-act="stealth"')}
       ${TOR_OK() ? rowItem("shield", "Hide my IP (Tor)", TOR_ON() ? "On · calls turn it off just for the call" : "Off · the server can see your IP", 'data-act="tor"') : ""}
       ${rowItem("shield", "Security details", "", 'data-act="secinfo"')}
       ${rowItem("lock", "Lock now", "", 'data-act="lock"')}
@@ -2354,7 +2354,7 @@ function leaveGroup(g) {
     }, "danger"], ["Cancel", () => {}]]);
 }
 
-// ---------------- stealth: calculator disguise, decoy account, cover traffic ----------------
+// ---------------- stealth: decoy account, cover traffic ----------------
 async function codeHash(code, salt) {
   const base = await subtle.importKey("raw", enc.encode(String(code).normalize("NFKC")), "PBKDF2", false, ["deriveBits"]);
   return b64(await subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-384" }, base, 256));
@@ -2364,23 +2364,15 @@ async function matches(lsKey, code) {
 }
 async function storeCode(lsKey, code) { const salt = rand(16); LS.set(lsKey, JSON.stringify({ salt: b64(salt), hash: await codeHash(code, salt) })); }
 function stealthDialog() {
-  const disg = !!LS.get("disguise"), hasDecoy = S.settings.other === "decoy";
+  const hasDecoy = S.settings.other === "decoy";
   modal("Stealth", `
-    <p class="small"><b>🧮 Calculator disguise</b> ${disg ? "✅ on" : ""}<br><span class="muted">The app opens as a working calculator called "Calculator". Type your secret number and press <b>=</b> to reach the passcode screen. Hold <b>C</b> for 2 s to erase everything.${IOS_APP ? " On iPhone the app opens as the calculator; the Home Screen icon stays Raazdar (Apple doesn't let apps rename themselves)." : NATIVE ? "" : " In a browser the page opens as the calculator; the Home Screen icon and name stay as they are."}</span></p>
-    <input id="st-code" inputmode="numeric" placeholder="${disg ? "New secret number (blank = keep)" : "Secret number, e.g. 7319"}" />
-    <p class="small mt"><b>🎭 Decoy account</b> ${hasDecoy ? "✅ set up" : ""}<br><span class="muted">A second, fully working account opened by a different passcode. Both accounts look identical on the device — nobody can prove the other exists. Chat a little in it so it looks lived-in.</span></p>
+    <p class="small"><b>🎭 Decoy account</b> ${hasDecoy ? "✅ set up" : ""}<br><span class="muted">A second, fully working account opened by a different passcode. Both accounts look identical on the device — nobody can prove the other exists. Chat a little in it so it looks lived-in.</span></p>
     ${hasDecoy ? `<p class="small">A decoy account is set up on this device.</p>` : `<button class="btn ghost" id="st-decoy">Create decoy account</button>`}
     <label class="opt mt"><input type="checkbox" id="st-cover" ${S.settings.cover !== false ? "checked" : ""}/> 📡 Cover traffic (send dummy messages at random times)</label>
     <p id="st-err" class="err"></p>`,
     [["Save", async () => {
-      const code = $("#st-code").value.trim();
-      if (code) {
-        if (!/^\d{4,12}$/.test(code)) return err("#st-err", "Secret number: 4–12 digits");
-        await storeCode("disguise", code); applyDisguise();
-      }
       S.settings.cover = $("#st-cover").checked; persist(); toast("Saved");
     }, "primary"],
-    ...(disg ? [["Turn off calculator disguise", () => { LS.del("disguise"); applyDisguise(); toast("Disguise off"); }]] : []),
     ["Cancel", () => {}]]);
   const d = $("#st-decoy"); if (d) d.onclick = () => { closeModal(); decoyDialog(); };
 }
@@ -2405,36 +2397,12 @@ function decoyDialog() {
       toast("Decoy account created");
     }, "primary"], ["Cancel", () => {}]]);
 }
-const CALC_ICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#333"/><rect x="12" y="10" width="40" height="14" rx="3" fill="#9fd"/><g fill="#ff9f0a"><circle cx="18" cy="36" r="5"/><circle cx="32" cy="36" r="5"/><circle cx="46" cy="36" r="5"/><circle cx="18" cy="50" r="5"/><circle cx="32" cy="50" r="5"/><circle cx="46" cy="50" r="5"/></g></svg>');
-function applyDisguise() {
-  const on = !!LS.get("disguise");
-  document.title = on ? "Calculator" : "Raazdar";
-  $("link[rel=icon]").href = on ? CALC_ICON : "/icon.svg";
-  $("meta[name=theme-color]").content = on ? "#000000" : "#0b1117";
-  if (NATIVE) try { NATIVE.setDisguise(on); } catch {} // swaps the real launcher icon + name to "Calculator"
+// The calculator disguise was retired in 7.9.20. Anyone who had it on gets the normal app back:
+// the stored secret number is deleted and the Android app's home-screen icon returns to Raazdar.
+function retireDisguise() {
+  try { LS.del("disguise"); } catch {}
+  if (NATIVE && NATIVE.setDisguise) try { NATIVE.setDisguise(false); } catch {}
 }
-// working calculator
-let calcExpr = "";
-function calcEval(expr) {
-  const t = expr.match(/\d+\.?\d*|[+\-×÷]/g) || [], out = [], ops = [], P = { "+": 1, "-": 1, "×": 2, "÷": 2 };
-  const ap = () => { const o = ops.pop(), b = out.pop(), a = out.pop(); out.push(o === "+" ? a + b : o === "-" ? a - b : o === "×" ? a * b : a / b); };
-  for (const x of t) { if (x in P) { while (ops.length && P[ops[ops.length - 1]] >= P[x]) ap(); ops.push(x); } else out.push(parseFloat(x)); }
-  while (ops.length) ap();
-  const r = out[0]; return r === undefined || !isFinite(r) ? "Error" : String(+r.toPrecision(10));
-}
-async function calcKey(k) {
-  const d = $("#calc-display");
-  if (k === "C") calcExpr = "";
-  else if (k === "=") {
-    if (/^\d{4,12}$/.test(calcExpr) && (await matches("disguise", calcExpr))) { calcExpr = ""; d.textContent = "0"; show("lock"); setTimeout(() => $("#unlock-pass").focus(), 50); return; }
-    calcExpr = calcEval(calcExpr); if (calcExpr === "Error") { d.textContent = "Error"; calcExpr = ""; return; }
-  } else if ("+-×÷".includes(k)) { if (calcExpr && !"+-×÷".includes(calcExpr.slice(-1))) calcExpr += k; }
-  else if (k === "±") { if (/^-?\d+\.?\d*$/.test(calcExpr)) calcExpr = String(-parseFloat(calcExpr)); }
-  else if (k === "%") { if (/^-?\d+\.?\d*$/.test(calcExpr)) calcExpr = String(parseFloat(calcExpr) / 100); }
-  else if (calcExpr.length < 24) calcExpr += k;
-  d.textContent = calcExpr || "0";
-}
-$("#calc-keys").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) calcKey(b.dataset.k); });
 
 // ---------------- PANIC ----------------
 let wiping = false, onDeleted = null;
@@ -2485,7 +2453,6 @@ function panicSettings() {
     <ul class="small plist">
       <li>Hold the <b>🔒</b> button for 2 seconds</li>
       <li>On the lock screen, hold the <b>Raazdar logo</b> for 2 seconds</li>
-      <li>In calculator disguise, hold <b>C</b> for 2 seconds</li>
       <li>Type your <b>duress passcode</b> on the lock screen ${hasDuress ? "✅" : "(not set)"}</li>
       <li>10 wrong passcodes in a row</li>
       <li>Security → Erase everything</li>
@@ -2516,7 +2483,7 @@ function mainMenu() {
   menu("Menu", "", [...(FAM ? [["👨‍👩‍👧  " + (FAM.name || "Family"), familyDialog]] : []),
     ["🪪  My ID & invite link", myIdDialog], ["✏️  Nickname", renameSelf], ["💾  Encrypted backup", backupDialog],
     ["✦  Raazdar Plus", planDialog], ["🏢  Organisation (Work)", ACTIONS.org],
-    ["🔑  Change passcode", passDialog], ["📜  Legacy letters", legacyDialog], ["🔓  Unlock & auto-lock", unlockDialog], ["🕵️  Stealth (disguise, decoy)", stealthDialog], ["🚨  Panic settings", panicSettings],
+    ["🔑  Change passcode", passDialog], ["📜  Legacy letters", legacyDialog], ["🔓  Unlock & auto-lock", unlockDialog], ["🕵️  Stealth (decoy account)", stealthDialog], ["🚨  Panic settings", panicSettings],
     ["🛡️  Security details", securityDialog], ...(NATIVE ? [["📶  Offline Bluetooth mesh", meshDialog]] : []), ["🔔  Enable notifications", enableNotifs],
     ["🔒  Lock now", lockNow], ["🔥  Erase everything (panic)", wipeDialog, "danger"],
   ]);
@@ -3100,7 +3067,7 @@ $("#unlock-form").onsubmit = async (e) => {
     LS.set("fails", "0"); LS.set("seen", String(Date.now())); $("#unlock-pass").value = "";
     await enter(v);
   } else {
-    if (viaBio) { bioOff(); $("#unlock-pass").value = ""; $("#unlock-bio").classList.add("hidden"); err("#unlock-err", "Fingerprint unlock is out of date and was turned off. Unlock with your passcode."); btn.disabled = false; btn.textContent = "Unlock"; return; }
+    if (viaBio) { bioOff(); $("#unlock-pass").value = ""; $("#unlock-bio").classList.add("hidden"); err("#unlock-err", BioName() + " unlock is out of date and was turned off. Unlock with your passcode."); btn.disabled = false; btn.textContent = "Unlock"; return; }
     const fails = (+LS.get("fails") || 0) + 1; LS.set("fails", String(fails));
     if (fails >= MAX_FAILS) return panicWipe("/wipe?home=1");
     err("#unlock-err", `Wrong passcode. ${MAX_FAILS - fails} attempt${MAX_FAILS - fails === 1 ? "" : "s"} left before everything is erased.`);
@@ -3115,6 +3082,13 @@ $("#unlock-form").onsubmit = async (e) => {
 const bioCan = () => { try { return !!(NATIVE && NATIVE.bioAvail && NATIVE.bioAvail()); } catch { return false; } };
 const bioIsOn = () => { try { return !!(NATIVE && NATIVE.bioOn && NATIVE.bioOn()); } catch { return false; } };
 function bioOff() { try { if (NATIVE && NATIVE.bioOff) NATIVE.bioOff(); } catch {} }
+// iPhone: Face ID or Touch ID (see ios RaazdarBio.swift); Android: fingerprint (or face, where the phone offers strong face unlock)
+const bioName = () => { try { return IOS_APP ? (NATIVE.bioKind && NATIVE.bioKind() === "touch" ? "Touch ID" : "Face ID") : "fingerprint"; } catch { return "Face ID"; } };
+const BioName = () => { const n = bioName(); return n[0].toUpperCase() + n.slice(1); };
+window.addEventListener("rz-bio", () => { // the iPhone reports Face ID / Touch ID a moment after start-up
+  const b = $("#unlock-bio"); if (b && IOS_APP) b.textContent = (bioName() === "Touch ID" ? "👆  Use Touch ID" : "🙂  Use Face ID");
+  if (!$("#lock").classList.contains("hidden")) bioOffer(true);
+});
 let bioWait = null, bioAsked = false, bioTry = false;
 window.onBio = (r) => { const f = bioWait; bioWait = null; if (f) f(r || {}); };
 const bioCall = (fn) => new Promise((res) => { bioWait = res; try { fn(); } catch { res({ kind: "error" }); } });
@@ -3123,28 +3097,30 @@ async function bioOffer(auto) {
   b.classList.toggle("hidden", !on); if (!on || (auto && bioAsked) || bioWait) return; bioAsked = true;
   const r = await bioCall(() => NATIVE.bioUnlock());
   if (r.kind === "pass") { bioTry = true; $("#unlock-pass").value = r.pass; $("#unlock-form").requestSubmit(); }
-  else if (r.kind === "changed" || r.kind === "off") { b.classList.add("hidden"); if (r.kind === "changed") err("#unlock-err", "The fingerprints on this phone changed, so fingerprint unlock was turned off for safety. Unlock with your passcode, then turn it on again in You → Unlock & auto-lock."); }
-  else if (r.kind === "error") err("#unlock-err", "Fingerprint didn't work. Use your passcode, or try again.");
+  else if (r.kind === "changed" || r.kind === "off") { b.classList.add("hidden"); if (r.kind === "changed") err("#unlock-err", IOS_APP ? `${bioName()} on this iPhone changed, so ${bioName()} unlock was turned off for safety. Unlock with your passcode, then turn it on again in You → Unlock & auto-lock.` : "The fingerprints on this phone changed, so fingerprint unlock was turned off for safety. Unlock with your passcode, then turn it on again in You → Unlock & auto-lock."); }
+  else if (r.kind === "error") err("#unlock-err", `${BioName()} didn't work. Use your passcode, or try again.`);
 }
 $("#unlock-bio").onclick = () => bioOffer(false);
 function unlockDialog() {
   const cur = S.settings.autolock === undefined ? 3 : S.settings.autolock, can = bioCan(), on = bioIsOn();
   const opts = [[1, "1 minute"], [3, "3 minutes (default)"], [5, "5 minutes"], [15, "15 minutes"], [60, "1 hour"], [0, "Only when I close Raazdar"]];
   const bio = !NATIVE ? `<p class="muted small mt">Fingerprint and face unlock are in the Android app. In a browser, Raazdar never lets the browser save your passcode, so it can't leak from there.</p>`
-    : IOS_APP ? `<p class="muted small mt">Face ID unlock is coming to the iPhone app. Until then your passcode protects Raazdar, and it is never saved anywhere on the phone.</p>`
+    : IOS_APP ? (!can ? `<p class="muted small mt">To use ${bioName()} unlock, first set up ${bioName()} in your iPhone's Settings.</p>`
+      : on ? `<h4 class="mt">${bioName()} unlock is on</h4><p class="small">Raazdar opens with ${bioName()}. Your passcode stays in this iPhone's secure keychain.</p><p class="muted small">Under pressure? Tap <b>Use passcode</b> and type your duress passcode instead.</p>`
+      : `<h4 class="mt">${bioName()} unlock</h4><p class="small">Open Raazdar with ${bioName()} instead of typing your passcode. The passcode is kept in this iPhone's secure keychain and only comes out after ${bioName()}. It never leaves the phone, is never copied to backups, and is deleted if anyone adds a new face or fingerprint.</p><input id="bio-pass" type="password" class="mt" placeholder="Type your passcode to turn it on" /><p id="bio-err" class="err"></p>`)
     : !can ? `<p class="muted small mt">To use fingerprint unlock, first set up a fingerprint or face unlock in your phone's Settings → Security.</p>`
     : on ? `<h4 class="mt">Fingerprint unlock is on</h4><p class="small">Raazdar opens with your fingerprint or face. Your passcode stays locked in this phone's secure chip.</p><p class="muted small">Under pressure? Tap <b>Use passcode</b> and type your duress passcode instead.</p>`
     : `<h4 class="mt">Fingerprint or face unlock</h4><p class="small">Open Raazdar with your fingerprint instead of typing your passcode. The passcode is locked in this phone's secure chip and only comes out after your fingerprint. It never leaves the phone and is deleted if anyone adds a new fingerprint.</p><input id="bio-pass" type="password" class="mt" placeholder="Type your passcode to turn it on" /><p id="bio-err" class="err"></p>`;
   modal("Unlock & auto-lock", `<p class="small">Lock Raazdar after it's been in the background for:</p><select id="al-sel">${opts.map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${l}</option>`).join("")}</select>
     <p class="muted small">Shorter is safer. Raazdar always locks when you close it or restart the phone.</p>${bio}`,
-    [...(NATIVE && can ? [[on ? "Turn off fingerprint unlock" : "Turn on fingerprint unlock", async () => {
-      if (on) { bioOff(); toast("Fingerprint unlock is off"); return; }
+    [...(NATIVE && can ? [[on ? `Turn off ${bioName()} unlock` : `Turn on ${bioName()} unlock`, async () => {
+      if (on) { bioOff(); toast(`${BioName()} unlock is off`); return; }
       const p = $("#bio-pass").value; if (!p) return err("#bio-err", "Type your passcode first");
       err("#bio-err", "Checking…");
       if (!(await openVault(await IDB.get(slot), p).then(() => true, () => false))) return err("#bio-err", "That's not the passcode for this account");
-      $("#bio-pass").value = ""; err("#bio-err", "Touch the sensor…");
+      $("#bio-pass").value = ""; err("#bio-err", bioName() === "Face ID" ? "Look at your iPhone…" : "Touch the sensor…");
       const r = await bioCall(() => NATIVE.bioEnroll(p));
-      if (r.kind === "enrolled") { toast("Fingerprint unlock is on ✓"); return; }
+      if (r.kind === "enrolled") { toast(`${BioName()} unlock is on ✓`); return; }
       return err("#bio-err", r.kind === "cancel" ? "Cancelled. Nothing was saved." : "Couldn't turn it on on this phone. Nothing was saved.");
     }, on ? "danger" : "primary"]] : []), ["Done", () => {}]]);
   $("#al-sel").onchange = () => { S.settings.autolock = +$("#al-sel").value; persist(); toast("Auto-lock: " + opts.find(([v]) => v === S.settings.autolock)[1].replace(" (default)", "")); };
@@ -3290,7 +3266,7 @@ function toggleSecret(i) { if (i.classList.contains("secret-in") || i.classList.
 hardenAll();
 new MutationObserver(() => { document.querySelectorAll("textarea.keybox[readonly]:not([data-eye])").forEach(eyeMask); hardenAll(); }).observe(document.documentElement, { childList: true, subtree: true });
 
-// Safety is never paywalled: encryption, safety numbers, Safe Media, panic, disguise and disappearing
+// Safety is never paywalled: encryption, safety numbers, Safe Media, panic, decoy and disappearing
 // messages stay free for everyone. Plus adds capacity and convenience. Work adds an organisation layer.
 // Paying stays anonymous: a VOUCHER CODE (bought on the website) becomes a PASS signed by the server.
 // The pass lives only inside this encrypted vault; the app shows it to the server when it connects.
@@ -4126,7 +4102,7 @@ function helpDialog() {
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
 $("#chips").onclick = (e) => { const c = e.target.closest(".chip"); if (!c) return; if (c.dataset.f === "+") return folderDialog(); listFilter = c.dataset.f; document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); renderList(); };
 $("#btn-chat-menu").onclick = chatMenu; $("#chat-head").onclick = chatMenu; $("#btn-lock").onclick = lockNow;
-holdToWipe($("#btn-lock")); holdToWipe($("#lock-logo")); holdToWipe($("#calc-clear"));
+holdToWipe($("#btn-lock")); holdToWipe($("#lock-logo"));
 $("#fab").onclick = () => newChatSheet();
 $("#btn-qr").onclick = myQrDialog;
 $("#btn-new-group").onclick = () => menu("", "", [
@@ -4181,7 +4157,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions
   if (!NATIVE && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-  applyDisguise(); noSpell();
+  retireDisguise(); noSpell();
   if (NATIVE) { $("#ob-server").value = NATIVE.server() || ""; if (!NATIVE.server()) $("#ob-server-wrap").classList.remove("hidden"); }
   let has = false;
   try {
@@ -4201,6 +4177,6 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
     return;
   }
   if (location.hash.startsWith("#move=") || location.hash.startsWith("#link=")) { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => toast("This device already has an account. Erase it first to move another one here"), 800); }
-  show(LS.get("disguise") ? "calc" : "lock");
-  if (LS.get("gpass") && !LS.get("disguise")) { $("#unlock-pass").value = LS.get("gpass"); $("#unlock-form").requestSubmit(); } // guest: no passcode screen
+  show("lock");
+  if (LS.get("gpass")) { $("#unlock-pass").value = LS.get("gpass"); $("#unlock-form").requestSubmit(); } // guest: no passcode screen
 })();
