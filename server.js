@@ -517,7 +517,9 @@ const server = http.createServer(async (req, res) => {
   // The Android app runs its bundled code from its own origin and calls the API cross-origin.
   // The iPhone app does the same from capacitor://localhost.
   const APP_ORIGINS = ["https://appassets.androidplatform.net", "capacitor://localhost"];
-  if (url.pathname.startsWith("/api/") && APP_ORIGINS.includes(req.headers.origin)) {
+  // Signed instant updates: the apps download their own files and the signed manifests (/ota/…) from here.
+  const OTA_PATH = (req.method === "GET" || req.method === "OPTIONS") && (/^\/ota\/(android|ios)\.(json|sig)$/.test(url.pathname) || /^\/ota\/ios\/(index\.html|native-ios\.js)$/.test(url.pathname) || /^\/(index\.html|app\.js|pq\.js|qr\.js|style\.css|icon\.svg|icon-(180|192|512)\.png|manifest\.webmanifest|pq\.LICENSE\.txt)$/.test(url.pathname));
+  if ((url.pathname.startsWith("/api/") || OTA_PATH) && APP_ORIGINS.includes(req.headers.origin)) {
     res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST");

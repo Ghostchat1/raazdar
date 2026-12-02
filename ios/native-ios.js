@@ -45,4 +45,18 @@
   G.bioUnlock = function () { nat("unlock").then(function (r) { if (r && (r.kind === "changed" || r.kind === "off")) bio.on = false; reply(r); }, function () { reply({ kind: "error" }); }); };
   G.bioOff = function () { bio.on = false; nat("off").catch(function () {}); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", refresh); else refresh();
+
+  // ---- signed instant updates (native side: ios/App/App/RaazdarUpdate.swift) ----
+  function upd(method, opts) {
+    try {
+      var C = window.Capacitor;
+      if (C && C.nativePromise) return C.nativePromise("RaazdarUpdate", method, opts || {});
+    } catch (e) {}
+    return Promise.reject(new Error("update bridge missing"));
+  }
+  G.otaInfo = function () { return upd("info").then(function (r) { return r && r.json || "{}"; }); };
+  G.otaBegin = function (m, s) { return upd("begin", { manifest: String(m), sig: String(s) }).then(function (r) { return !!(r && r.ok); }, function () { return false; }); };
+  G.otaPut = function (n, b) { return upd("put", { name: String(n), b64: String(b) }).then(function (r) { return !!(r && r.ok); }, function () { return false; }); };
+  G.otaCommit = function () { return upd("commit").then(function (r) { return !!(r && r.ok); }, function () { return false; }); };
+  G.otaOk = function () { upd("ok").catch(function () {}); };
 })();

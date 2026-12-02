@@ -1,2 +1,3 @@
 node_modules\ndata.json*
 .state/
+public/ota-base.json

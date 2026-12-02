@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     lateinit var mesh: Mesh
     lateinit var tor: Tor
     lateinit var bio: Bio
+    lateinit var ota: Ota
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingMic: PermissionRequest? = null
     private var pendingRes: Array<String> = arrayOf()
@@ -69,6 +70,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         restoreIcon()
+        ota = Ota(this); ota.boot() // signed instant updates: use a verified newer version if one was downloaded
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         WebView.setWebContentsDebuggingEnabled(false)
 
@@ -162,7 +164,8 @@ class MainActivity : Activity() {
             else -> "application/octet-stream"
         }
         return try {
-            WebResourceResponse(mime, "utf-8", assets.open("www/$p")).apply {
+            val stream = ota.file(p)?.inputStream() ?: assets.open("www/$p")
+            WebResourceResponse(mime, "utf-8", stream).apply {
                 responseHeaders = mapOf("Content-Security-Policy" to CSP, "Cache-Control" to "no-store", "Referrer-Policy" to "no-referrer")
             }
         } catch (e: IOException) {

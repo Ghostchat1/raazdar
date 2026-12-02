@@ -6,7 +6,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    paths: ["public/**", "android/**", ".github/workflows/android.yml"]
+    paths: ["public/**", "!public/ota/**", "android/**", ".github/workflows/android.yml"]
 
 permissions:
   contents: write
@@ -32,6 +32,8 @@ jobs:
         env:
           PW: ${{ secrets.GC_KEYSTORE_PASS }}
         run: if [ -n "$PW" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning::GC_KEYSTORE_PASS secret is missing, so this build is NOT published as an official release."; fi
+      - name: Stamp the built-in app version (signed instant updates must be newer than this)
+        run: echo "{\"seq\":$(git log -1 --format=%ct)}" > public/ota-base.json
       - name: Build release APK
         env:
           GC_KEYSTORE: ${{ steps.sign.outputs.ok == 'true' && format('{0}/android/gc-release.p12', github.workspace) || '' }}

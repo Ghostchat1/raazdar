@@ -77,6 +77,13 @@ class GhostBridge(private val a: MainActivity) {
     @JavascriptInterface
     fun setDisguise(@Suppress("UNUSED_PARAMETER") on: Boolean) { a.runOnUiThread { a.restoreIcon() } }
 
+    // ---- signed instant updates (see Ota.kt): the web code downloads, the app checks and stores ----
+    @JavascriptInterface fun otaInfo(): String = a.ota.info()
+    @JavascriptInterface fun otaBegin(manifest: String, sig: String): Boolean = a.ota.begin(manifest, sig)
+    @JavascriptInterface fun otaPut(name: String, b64: String): Boolean = a.ota.put(name, b64)
+    @JavascriptInterface fun otaCommit(): Boolean = a.ota.commit()
+    @JavascriptInterface fun otaOk() { a.ota.confirm() }
+
     /** Panic: wipe all app data and show Android's uninstall prompt. */
     @JavascriptInterface
     fun panic() { a.runOnUiThread { a.panic() } }

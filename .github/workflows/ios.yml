@@ -6,7 +6,7 @@ name: Build iPhone app
 on:
   workflow_dispatch:
   push:
-    paths: ["public/**", "ios/**", ".github/workflows/ios.yml"]
+    paths: ["public/**", "!public/ota/**", "ios/**", ".github/workflows/ios.yml"]
 
 concurrency: { group: ios-build, cancel-in-progress: true } # only the newest push is built
 
@@ -25,6 +25,7 @@ jobs:
         working-directory: ios
         run: |
           npm ci --no-audit --no-fund
+          echo "{\"seq\":$(git log -1 --format=%ct)}" > ../public/ota-base.json  # signed instant updates must be newer than this
           npm run sync
       - name: Use the newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version

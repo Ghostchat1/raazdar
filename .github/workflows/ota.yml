@@ -1,0 +1,49 @@
+# Signed instant updates: signs the app's files so the Android and iPhone apps can install them
+# without a new store version. The private key lives ONLY in the OTA_SIGNING_KEY secret (never on the
+# server), so a hacked server can't make phones run altered code. See tools/ota-sign.py.
+name: Sign app update
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["public/**", "!public/ota/**", "ios/native-ios.js", "tools/ota-sign.py", ".github/workflows/ota.yml"]
+
+permissions:
+  contents: write
+
+concurrency: { group: ota-sign, cancel-in-progress: false }
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for the update key
+        id: key
+        env:
+          K: ${{ secrets.OTA_SIGNING_KEY }}
+        run: if [ -n "$K" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::notice::The OTA_SIGNING_KEY secret isn't set yet, so no instant update is published."; fi
+      - name: Sign the update
+        if: steps.key.outputs.ok == 'true'
+        env:
+          K: ${{ secrets.OTA_SIGNING_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$K" > "$RUNNER_TEMP/ota.pem"
+          python3 tools/ota-sign.py "$RUNNER_TEMP/ota.pem"
+          rm -f "$RUNNER_TEMP/ota.pem" /tmp/ota.pub /tmp/ota.sig
+      - name: Add it to the server package and publish
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/z" && ln -s "$GITHUB_WORKSPACE" "$RUNNER_TEMP/z/ghostchat"
+          (cd "$RUNNER_TEMP/z" && zip -qr "$GITHUB_WORKSPACE/ghostchat.zip" ghostchat/public/ota)
+          git config user.name "raazdar-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/ota ghostchat.zip
+          if git diff --cached --quiet; then echo "Nothing new to sign"; exit 0; fi
+          git commit -q -m "Signed app update: $(grep -o 'Raazdar [0-9.]*' public/app.js | head -1) [ota]"
+          for i in 1 2 3; do
+            if git pull --rebase -q origin main && git push -q origin HEAD:main; then exit 0; fi
+            sleep 10
+          done
+          exit 1

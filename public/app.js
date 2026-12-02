@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.20"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.21"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2399,6 +2399,37 @@ function decoyDialog() {
 }
 // The calculator disguise was retired in 7.9.20. Anyone who had it on gets the normal app back:
 // the stored secret number is deleted and the Android app's home-screen icon returns to Raazdar.
+// ---------------- signed instant updates (Android and iPhone apps) ----------------
+// The phone apps carry their own copy of this code. Newer code is downloaded here (through the web view, so
+// "Hide my IP" still applies) and handed to the app one file at a time. The app installs it only if the
+// manifest is signed with Raazdar's update key (kept on GitHub, never on the server) and every file matches
+// its signed SHA-256; it's used from the next start, and the phone falls back to its built-in copy if a new
+// version fails to start twice. See Ota.kt / RaazdarUpdate.swift and tools/ota-sign.py.
+let otaBusy = false;
+async function otaCheck() {
+  if (otaBusy || !NATIVE || !NATIVE.otaInfo || wiping) return; otaBusy = true;
+  try {
+    const info = JSON.parse(await Promise.resolve(NATIVE.otaInfo()) || "{}");
+    if (!info.enabled) return;
+    const plat = IOS_APP ? "ios" : "android";
+    const get = async (p, text) => { const r = await fetch(BASE() + p, { cache: "no-store", credentials: "omit" }); if (!r.ok) throw new Error(r.status); return text ? r.text() : new Uint8Array(await r.arrayBuffer()); };
+    const text = await get(`/ota/${plat}.json`, true), m = JSON.parse(text);
+    if (m.platform !== plat || !(m.seq > info.seq) || m.seq === info.bad || (m.min_native || 1) > info.api) return;
+    const sig = (await get(`/ota/${plat}.sig`, true)).trim();
+    if (!(await Promise.resolve(NATIVE.otaBegin(text, sig)))) return;
+    for (const [name, f] of Object.entries(m.files || {})) {
+      const buf = await get(f.url);
+      if (hex(new Uint8Array(await subtle.digest("SHA-256", buf))) !== f.sha256) return; // server mid-update or altered: try later
+      if (!(await Promise.resolve(NATIVE.otaPut(name, b64(buf))))) return;
+    }
+    if (await Promise.resolve(NATIVE.otaCommit())) toast(`Raazdar ${m.version || ""} is ready. It starts next time you open the app.`.replace("  ", " "));
+  } catch {} finally { otaBusy = false; }
+}
+function otaStart() {
+  if (!NATIVE || !NATIVE.otaInfo) return;
+  try { if (NATIVE.otaOk) NATIVE.otaOk(); } catch {} // this version started properly
+  setTimeout(otaCheck, 20000); setInterval(otaCheck, 6 * 3600e3);
+}
 function retireDisguise() {
   try { LS.del("disguise"); } catch {}
   if (NATIVE && NATIVE.setDisguise) try { NATIVE.setDisguise(false); } catch {}
@@ -4157,7 +4188,7 @@ $("#composer").onsubmit = (e) => { e.preventDefault(); const t = input.value.tri
   }
   try { for (const k of Object.keys(localStorage)) if (/^gc2?_/.test(k)) localStorage.removeItem(k); } catch {} // old versions
   if (!NATIVE && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-  retireDisguise(); noSpell();
+  retireDisguise(); noSpell(); otaStart();
   if (NATIVE) { $("#ob-server").value = NATIVE.server() || ""; if (!NATIVE.server()) $("#ob-server-wrap").classList.remove("hidden"); }
   let has = false;
   try {
