@@ -124,7 +124,11 @@ class MainActivity : Activity() {
                     val need = res.map { if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) Manifest.permission.CAMERA else Manifest.permission.RECORD_AUDIO }
                         .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
                     if (need.isEmpty()) request.grant(res.toTypedArray())
-                    else { pendingMic = request; pendingRes = res.toTypedArray(); requestPermissions(need.toTypedArray(), REQ_MIC) }
+                    else {
+                        // remember that Android was asked, so a later refusal can be told apart from "never asked"
+                        getSharedPreferences("gc", MODE_PRIVATE).edit().apply { need.forEach { putBoolean("asked_$it", true) } }.apply()
+                        pendingMic = request; pendingRes = res.toTypedArray(); requestPermissions(need.toTypedArray(), REQ_MIC)
+                    }
                 }
             }
             override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {

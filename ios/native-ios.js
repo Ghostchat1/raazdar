@@ -46,6 +46,14 @@
   G.bioOff = function () { bio.on = false; nat("off").catch(function () {}); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", refresh); else refresh();
 
+  // ---- camera / microphone for calls (native side: MainViewController.swift, RaazdarSystemPlugin) ----
+  function sys(method, opts) {
+    try { var C = window.Capacitor; if (C && C.nativePromise) return C.nativePromise("RaazdarSystem", method, opts || {}); } catch (e) {}
+    return Promise.reject(new Error("system bridge missing"));
+  }
+  G.permState = function (k) { return sys("perm", { kind: String(k) }).then(function (r) { return (r && r.state) || ""; }, function () { return ""; }); };
+  G.openSettings = function () { sys("openSettings").catch(function () {}); };
+
   // ---- signed instant updates (native side: ios/App/App/RaazdarUpdate.swift) ----
   function upd(method, opts) {
     try {

@@ -77,6 +77,27 @@ class GhostBridge(private val a: MainActivity) {
     @JavascriptInterface
     fun setDisguise(@Suppress("UNUSED_PARAMETER") on: Boolean) { a.runOnUiThread { a.restoreIcon() } }
 
+    /** Camera / microphone for calls: "granted", "ask" (Android will show its Allow box) or "blocked" (only Settings can fix it). */
+    @JavascriptInterface
+    fun permState(kind: String): String {
+        val p = if (kind == "cam") android.Manifest.permission.CAMERA else android.Manifest.permission.RECORD_AUDIO
+        if (a.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return "granted"
+        val asked = prefs.getBoolean("asked_$p", false)
+        return if (asked && !a.shouldShowRequestPermissionRationale(p)) "blocked" else "ask"
+    }
+
+    /** Opens Raazdar's page in Android Settings (Permissions is one tap away). */
+    @JavascriptInterface
+    fun openSettings() {
+        a.runOnUiThread {
+            try {
+                val i = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", a.packageName, null))
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                a.startActivity(i)
+            } catch (e: Exception) { }
+        }
+    }
+
     // ---- signed instant updates (see Ota.kt): the web code downloads, the app checks and stores ----
     @JavascriptInterface fun otaInfo(): String = a.ota.info()
     @JavascriptInterface fun otaBegin(manifest: String, sig: String): Boolean = a.ota.begin(manifest, sig)

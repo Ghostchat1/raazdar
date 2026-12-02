@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.21"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.22"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -1464,7 +1464,7 @@ function menu(title, sub, items) {
   const a = $("#modal-actions");
   for (const [l, fn, cls] of items) { const b = document.createElement("button"); b.className = "menu-item " + (cls || ""); b.textContent = l; b.onclick = () => { closeModal(); fn(); }; a.appendChild(b); }
 }
-function closeModal() { $("#modal").classList.add("hidden", "tall"); $("#modal").classList.remove("tall"); $("#modal-body").innerHTML = ""; }
+function closeModal() { $("#modal").classList.add("hidden", "tall"); $("#modal").classList.remove("tall", "over-call"); $("#modal-body").innerHTML = ""; }
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
 let toastT;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.remove("hidden"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add("hidden"), 2600); }
@@ -2585,6 +2585,32 @@ function iceDone(pc) {
 const getMedia = (video) => { try { if (navigator.audioSession) navigator.audioSession.type = "play-and-record"; } catch {} return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: video ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false }); };
 const callSignal = (c, body) => post(c, { k: "call", mid: rid(), ...body });
 const setCallStatus = (t) => { const e = $("#call-status"); if (e) e.textContent = t; };
+// ---------------- camera & microphone: asked on the call screen, explained if they were refused ----------------
+// The phone's own "Allow" box appears right on the call screen. If it was refused before (Android then never
+// asks again), the app says exactly what to switch on and opens the right Settings page.
+const permState = async (k) => { try { return NATIVE && NATIVE.permState ? String(await Promise.resolve(NATIVE.permState(k))) : ""; } catch { return ""; } };
+function permHelp(video, kinds, retry) {
+  const mic = kinds.includes("mic"), cam = kinds.includes("cam");
+  const what = mic && cam ? "microphone and camera" : cam ? "camera" : "microphone";
+  const names = mic && cam ? "<b>Microphone</b> and <b>Camera</b>" : cam ? "<b>Camera</b>" : "<b>Microphone</b>";
+  const steps = !NATIVE ? `<ol class="small plist"><li>Tap the <b>🔒 lock</b> or <b>ⓘ</b> next to the web address</li><li>Set ${names} to <b>Allow</b></li><li>Come back and try again</li></ol>`
+    : IOS_APP ? `<ol class="small plist"><li>Tap <b>Open Settings</b> below</li><li>Switch on ${names}</li><li>Come back to Raazdar and try again</li></ol>`
+    : `<ol class="small plist"><li>Tap <b>Open Settings</b> below</li><li>Tap <b>Permissions</b></li><li>Set ${names} to <b>Allow</b></li><li>Come back to Raazdar and try again</li></ol>`;
+  modal(`Allow the ${what}`, `<p>Raazdar needs your ${what} for ${video ? "video" : "voice"} calls, but it's switched off for Raazdar on this ${NATIVE ? "phone" : "browser"}.</p>${steps}<p class="muted small">Raazdar only uses them during calls and voice messages.</p>`,
+    [...(NATIVE && NATIVE.openSettings ? [["Open Settings", () => { try { NATIVE.openSettings(); } catch {} }, "primary"]] : []),
+     ...(retry ? [["Try again", () => { retry(); }, NATIVE && NATIVE.openSettings ? "ghost" : "primary"]] : []), ["Not now", () => {}]]);
+  $("#modal").classList.add("over-call");
+}
+// Gets the microphone (and camera for video). The phone shows its own Allow box on the call screen when needed.
+// Video with the camera refused carries on as a voice call. Returns null after explaining what to switch on.
+async function callMedia(video, retry) {
+  try { return { stream: await getMedia(video), video }; } catch {}
+  if (video) { try { const s = await getMedia(false); toast("The camera isn't allowed, so this is a voice call. You can allow it in Settings."); return { stream: s, video: false }; } catch {} }
+  const want = video ? ["mic", "cam"] : ["mic"], blocked = [];
+  for (const k of want) { const st = await permState(k); if (st === "blocked" || st === "ask") blocked.push(k); }
+  permHelp(video, blocked.length ? blocked : want, retry);
+  return null;
+}
 function showCall(status, incoming) {
   const el = $("#call"), c = peer(call.peer);
   $("#call-av").innerHTML = identicon(call.peer); $("#call-name").textContent = c ? displayName(c) : "Anonymous";
@@ -2640,7 +2666,8 @@ async function startCall(video) {
   const cfg = await getTurn();
   if (cfg.error) return toast(cfg.error === "calls not set up" ? "Calls aren't switched on for this server yet" : "Couldn't reach the server");
   if (!relayOk(cfg)) return toast("Calls are off: the server didn't offer the private relay");
-  let stream; try { stream = await getMedia(video); } catch { return toast(video ? "Camera or microphone access was blocked" : "Microphone access was blocked"); }
+  const media = await callMedia(video, () => startCall(video)); if (!media) return;
+  const stream = media.stream; video = media.video;
   const id = rid(12);
   call = { id, peer: c.id, video, out: true, stream, t0: 0, speaker: !!video };
   applyAudioRoute();
@@ -2649,7 +2676,7 @@ async function startCall(video) {
   await call.pc.setLocalDescription(await call.pc.createOffer()); await iceDone(call.pc);
   if (!call || call.id !== id) return;
   try { await callSignal(c, { t: "offer", id, video, sdp: call.pc.localDescription.sdp, ts: Date.now(), name: S.me.name }); } catch { return endCall("Couldn't place the call"); }
-  setCallStatus("Ringing…"); ringBackStart();
+  setCallStatus("Calling…"); // becomes "Ringing…" when their phone says it's ringing (like WhatsApp)
   call.timeout = setTimeout(() => { if (call && call.id === id && !call.t0) { callSignal(c, { t: "end", id }).catch(() => {}); endCall("No answer"); } }, 45000);
 }
 function onCallSignal(c, b) {
@@ -2667,11 +2694,13 @@ function onCallSignal(c, b) {
     }
     call = { id, peer: c.id, video: !!b.video, out: false, offer: String(b.sdp || "").slice(0, 20000), t0: 0 };
     showCall(`Incoming ${kind}`, true); ringStart(); notify(`Incoming ${kind}`);
+    callSignal(c, { t: "ringing", id }).catch(() => {}); // the caller's screen switches from "Calling…" to "Ringing…"
     call.timeout = setTimeout(() => { if (call && call.id === id && !call.t0) endCall("Missed call", true); }, 45000);
     return;
   }
   if (!call || call.id !== id || call.peer !== c.id) return;
   if (b.t === "answer" && call.out && call.pc) { setCallStatus("Connecting…"); call.pc.setRemoteDescription({ type: "answer", sdp: String(b.sdp || "").slice(0, 20000) }).catch(() => endCall("Call failed")); }
+  else if (b.t === "ringing" && call.out && !call.t0 && !call.rang) { call.rang = true; if (!call.pc || call.pc.connectionState !== "connected") { setCallStatus("Ringing…"); ringBackStart(); } }
   else if (b.t === "decline") endCall("Declined");
   else if (b.t === "busy") endCall("Busy on another call");
   else if (b.t === "end") endCall(call.t0 ? "Call ended" : call.out ? "Call ended" : "Missed call", !call.t0 && !call.out);
@@ -2682,7 +2711,10 @@ async function acceptCall() {
   syncSelf({ k: "callans", id: call.id }); // my other devices stop ringing
   const c = peer(call.peer), id = call.id, cfg = await getTurn();
   if (cfg.error || !relayOk(cfg)) return endCall("Couldn't connect");
-  try { call.stream = await getMedia(call.video); } catch { callSignal(c, { t: "decline", id }).catch(() => {}); return endCall(call.video ? "Camera or microphone access was blocked" : "Microphone access was blocked"); }
+  const media = await callMedia(call.video, () => acceptCall());
+  if (!call || call.id !== id) { if (media) media.stream.getTracks().forEach((t) => t.stop()); return; }
+  if (!media) { showCall(`Incoming ${call.video ? "video" : "voice"} call`, true); setCallStatus("Allow the microphone, then tap Accept"); return; } // keep the call waiting (it still ends after 45 s)
+  call.stream = media.stream; call.video = media.video;
   call.speaker = !!call.video; applyAudioRoute();
   call.pc = await newPC(cfg); call.stream.getTracks().forEach((t) => call.pc.addTrack(t, call.stream));
   showCall("Connecting…", false);
