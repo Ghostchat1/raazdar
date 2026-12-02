@@ -27,6 +27,7 @@ I = {  # line icons
  "onion": '<path d="M12 3c-1 3-6 6-6 11a6 6 0 0 0 12 0c0-5-5-8-6-11z"/><path d="M12 9c-1 2-3 3.5-3 6a3 3 0 0 0 6 0c0-2.5-2-4-3-6z"/>',
  "server": '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>',
  "lock": '<path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4.5" y="10" width="15" height="11" rx="2.5"/>',
+ "fp": '<path d="M4.5 13v-1a7.5 7.5 0 0 1 12.6-5.5M19.5 12v1.5M8 12a4 4 0 0 1 8 0v1.5c0 2.6-.6 5-1.8 7M12 12v1.5c0 3-.8 5.6-2.3 7.7M6.5 17.5a14 14 0 0 0 .7-3.8"/>',
  "eye": '<path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4.2 9.5 6-.5.9-1.6 2.5-3.3 3.8M6.4 7.6C4.6 8.9 3.3 10.7 2.5 12c1 1.8 4.5 6 9.5 6 1.4 0 2.7-.3 3.8-.8"/>',
  "users": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.2 14.8c1.9.8 3 2.5 3.3 5.2"/>',
  "qr": '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18z"/>',
@@ -151,6 +152,10 @@ FEATS = [
  ("desktop", "Phone, computer, tablet", "Use the same ID on up to 4 more devices. Each one gets its own keys and its own sealed copy of every message."),
  ("onion", "Hide your IP with one switch", "Tor is built into the Android app: turn on “Hide my IP” and not even we can see where you connect from."),
  ("lock", "Sign out, or vanish", "Lock the app, sign out of one device, or erase everything in two seconds. Your choice, every time."),
+ ("chat", "Bring your WhatsApp people", "Invite friends in one tap on WhatsApp, and import your old WhatsApp chats and photos. They're read on your phone and stay there."),
+ ("fp", "Fingerprint & Face ID unlock", "Open Raazdar with your fingerprint (Android) or Face ID (iPhone). Your passcode stays in the phone's secure chip and is never uploaded."),
+ ("phone", "Calls that just work", "“Calling…” turns to “Ringing…” when their phone rings, the microphone is asked for right on the call screen, and a video call without a camera carries on as voice."),
+ ("code", "Updates you can trust", "The apps update themselves, but only with code signed by a key that never touches our server. A hacked server can't slip spyware into your phone."),
 ]
 def feat_cards(items, cls="g4"):
     return f'<div class="grid {cls}">' + "".join(f'<div class="card rv"><div class="ico">{ic(i)}</div><h3>{t}</h3><p>{d}</p></div>' for i, t, d in items) + "</div>"
@@ -186,7 +191,7 @@ FAQ = [
  ("Can Raazdar read my messages?", "<p>No. Messages are encrypted on your phone and can only be decrypted on the recipient's phone. Our server only ever holds sealed envelopes it cannot open, and it deletes them once they're delivered (or after 7 days).</p>"),
  ("What happens if I forget my passcode?", "<p>Nobody can recover it, not even us. That's the price of real privacy. Keep an <b>encrypted backup</b> (You → Encrypted backup) somewhere safe; you can restore it with your passcode on any device.</p>"),
  ("How is this different from other private messengers?", "<p>Most messengers still tie your account to a phone number, and some now offer number-free sign-up only as a paid or beta option. Raazdar has never needed one, and it's free. It also hides the sender from the server (sealed sender), uses post-quantum encryption, works over Tor, and adds protection for people at risk: a panic wipe, duress passcode, auto-erase and a decoy account.</p>"),
- ("Does it work on iPhone and Android?", "<p>Yes. On iPhone, open Raazdar in Safari and add it to your Home Screen. On Android, install the app or use the browser. It also works on any computer. See <a href=\"/download\">Download</a>.</p>"),
+ ("Does it work on iPhone and Android?", "<p>Yes. On Android, install the app (or use the browser). On iPhone, open Raazdar in Safari and add it to your Home Screen today; the iPhone app, with Face ID unlock, is on its way to the App Store. It also works on any computer. See <a href=\"/download\">Download</a>.</p>"),
  ("What does the panic button do?", "<p>Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from this device instantly. It cannot be undone.</p><p>If <b>Remote erase</b> is on, Raazdar also sends your contacts' Raazdar apps an encrypted instruction to delete your conversations. Their app carries it out the next time it is online. No app can undo a screenshot, a photo of the screen or a file someone already saved outside Raazdar, so for very sensitive chats also use disappearing messages and view-once photos.</p>"),
  ("Does Raazdar need a VPN?", "<p>No. Your messages are already end-to-end encrypted, and calls already hide your IP address from the other person. A VPN only moves the question of who sees your IP address to the VPN company, and VPN companies serving India must keep users' names and IP addresses for five years under CERT-In's 2022 directions. If you need to hide your IP address, turn on <b>You → Security → Hide my IP (Tor)</b> in the Android app, or use our Tor (.onion) address in a browser: Tor hides your IP address from everyone, including us, and keeps no records.</p>"),
  ("Can I use Raazdar on my computer as well as my phone?", "<p>Yes. On your phone open <b>You → Linked devices → Link a new device</b>, then scan the QR code with the computer's camera or open the one-time link there (or choose “Restore from encrypted backup” and paste it) and enter your passcode. You can link up to 4 devices. Each device gets its own keys and every message is sealed separately for each one, end to end. Your ID and safety number stay the same. Remove a device from the same screen at any time, and it erases itself.</p>"),
@@ -196,6 +201,10 @@ FAQ = [
  ("Who can see that I use Raazdar?", "<p>On the normal web address, your internet provider can see you connect to raazdar.app (not what you send). For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. See <a href=\"/security\">Security</a>.</p>"),
  ("Is Raazdar legal to use in India?", "<p>Yes. Private, encrypted communication is lawful. Using Raazdar for anything illegal is not, and is prohibited by our <a href=\"/terms\">Terms</a>. We follow the Digital Personal Data Protection Act, 2023 and the IT Act, 2000.</p>"),
  ("How do you make money without selling data?", "<p>From optional paid plans, never from your data. <b>Raazdar Plus</b> (₹79 a month or ₹699 a year) adds bigger files, group calls, scheduled messages, folders and more. <b>Raazdar Work</b> (₹249 per colleague a month) gives offices an admin console. Firms can also license a self-hosted server. The free app has no ads, ever. <a href=\"/plus\">See pricing</a>.</p>"),
+ ("How do my friends find me if there are no phone numbers?", "<p>You invite them. Open <b>You → Invite a friend → Invite on WhatsApp</b>: WhatsApp opens with a ready message and your private Raazdar link. When they tap it, they can message you straight away. You can also show them your QR code. The link only carries your anonymous ID.</p>"),
+ ("Can I bring my WhatsApp chats to Raazdar?", "<p>Yes. In WhatsApp, open the chat and choose <b>⋮ → More → Export chat</b> (include media if you want the photos). On Android, pick <b>Raazdar</b> from the list. On iPhone, save the export to Files, then open Raazdar → <b>You → Import WhatsApp chat</b>. Your old messages and photos appear in the Raazdar chat you choose. The file is read on your phone and nothing is uploaded or sent to the other person.</p>"),
+ ("Can I unlock Raazdar with my fingerprint or Face ID?", "<p>Yes: <b>You → Unlock &amp; auto-lock</b>. Your passcode is locked in the phone's secure chip and only comes out after your fingerprint or face. It never leaves the phone, and it is deleted if anyone adds a new fingerprint or face. A duress passcode still works: tap <b>Use passcode</b> and type it.</p>"),
+ ("How does the app update? Could a hacked server push a bad update?", "<p>The Android and iPhone apps carry their own code and update themselves in the background. Every update is signed with a key that is kept on GitHub, not on our server, and the app checks the signature and every file before using it. An older version is never accepted, and if a new version fails to start, the app goes back to the version it was installed with. So even someone who took over our server couldn't push spyware to your phone.</p>"),
  ("How do I move Raazdar to a new phone?", "<p>Open You → <b>Move to a new device</b>. Scan the QR code (or open the link) on the new phone and enter your passcode. The link works once and expires in 10 minutes. Then erase the old phone.</p>"),
  ("Will I get notifications when the app is closed?", "<p>Yes, if you turn them on (You → Notifications). They only ever say “New activity”, never a name or message. On iPhone, add Raazdar to your Home Screen first.</p>"),
  ("Are calls encrypted? Can the other person see my IP address?", "<p>Calls are end-to-end encrypted. The call is set up inside your encrypted chat, so nobody can slip into the middle, and the audio and video are encrypted between the two phones. Every call goes through our relay, so neither of you learns the other's IP address. The relay can't hear or see the call and keeps no logs. Calls are switched off on the Tor address, because a call can't travel over Tor without revealing your IP. With Plus or Work you can also make group calls: voice with up to 8 people, video with up to 4.</p>"),
@@ -342,7 +351,7 @@ features = f'''
 {split("Identity", "Your identity is a random ID. Nothing more.", "No phone number, no email, no contact upload. Share your QR code or invite link only with people you choose.",
  ["16-character random ID made on your device", "A unique pattern avatar instead of a photo", "Safety numbers to verify a contact in person", "Nickname optional, seen only inside encrypted messages"], "shot-you.webp", "Raazdar profile page with an anonymous ID", True)}
 {split("Protection", "Built for the moment things go wrong.", "Designed with journalists, lawyers and anyone under pressure in mind.",
- ["Panic: hold the lock two seconds to erase everything", "Sign out of one device without deleting your account", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase: asks contacts' apps to delete your chats", "A believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
+ ["Fingerprint or Face ID unlock, with your passcode kept in the phone's secure chip", "Panic: hold the lock two seconds to erase everything", "Sign out of one device without deleting your account", "Duress passcode that silently wipes instead of unlocking", "Auto-erase if the app isn't opened for days", "Remote erase: asks contacts' apps to delete your chats", "A believable decoy account", "Disappearing messages and view-once photos", "“Is this safe?” scam checker for messages, links and files, on your phone"], "shot-security.webp", "Raazdar security centre")}
 </div></section>
 <section class="s alt"><div class="wrap">
 <div class="s-head rv"><span class="eyebrow">And more</span><h2>The details that matter</h2></div>
@@ -358,6 +367,11 @@ features = f'''
  ("india", "Built for India's DPDP Act", "Clear notice, real consent, your rights honoured, and a named grievance officer."),
  ("users", "Raazdar Work for offices", "Admins, office rules, “External” labels against fake-boss scams and remote erase of lost phones. <a href=\"/for-business\">For firms</a>."),
  ("chat", "Guest links for clients", "Clients message you with one tap: no passcode, no phone number. Guest accounts erase themselves after 30 days."),
+ ("chat", "Invite on WhatsApp", "No phone numbers means friends can't find you by accident. One tap sends them your private link in a ready WhatsApp message."),
+ ("save", "Import WhatsApp chats", "Export a chat from WhatsApp and open it in Raazdar: old messages and photos land in the chat you choose, and stay on your phone."),
+ ("fp", "Fingerprint & Face ID", "Unlock with your fingerprint (Android) or Face ID (iPhone). The passcode stays in the phone's secure chip; a new fingerprint or face deletes it."),
+ ("phone", "Calls like you expect", "“Calling…” becomes “Ringing…” when their phone rings. Microphone and camera are asked for on the call screen, with Settings one tap away if they were refused."),
+ ("code", "Updates you can trust", "The phone apps update themselves, but only with code signed by a key that's never on our server. If an update fails to start, the app goes back by itself."),
 ])}
 </div></section>
 <section class="final"><div class="wrap"><h2>Try it in under a minute.</h2><p>No sign-up form. No phone number. Free.</p><a class="btn gold" href="/signin" data-open>Open Raazdar {ic("arrow")}</a></div></section>
@@ -397,6 +411,7 @@ security = f'''
 <div class="tbl-wrap rv"><table class="cmp tm"><thead><tr><th>If this happens…</th><th>Protected?</th><th>Why</th></tr></thead><tbody>
 <tr><td>Our server is seized, hacked or ordered to hand over data</td><td class="yes">Yes, for content and senders</td><td>It holds no message history, can't read envelopes and doesn't know who sent them. It does see which IDs are online, which ID a message is for, sizes in fixed steps, and times.</td></tr>
 <tr><td>Whoever runs the server turns hostile: swaps keys, changes or replays messages, pretends to be your contact</td><td class="yes">Yes, in the apps</td><td>Keys are checked against the ID itself and signed, and messages are authenticated. We test this with <a href="#tested">23 attacks</a>. In the web and desktop versions, a hostile server could change the app's code itself.</td></tr>
+<tr><td>Someone takes over our server and tries to push a fake app update</td><td class="yes">Yes, in the Android and iPhone apps</td><td>Updates are only installed if they're signed with Raazdar's update key, which is kept on GitHub and never on the server. The app checks the signature and every file, refuses older versions, and goes back to its built-in version if a new one fails to start.</td></tr>
 <tr><td>Your internet provider or Wi-Fi owner watches your traffic</td><td class="yes">Yes</td><td>Everything is encrypted. They can see that you connect to Raazdar, unless you use the Tor address.</td></tr>
 <tr><td>Someone sends you a doctored invite link or QR code, putting themselves in the middle</td><td class="part">If you check</td><td>Messages flow, but your safety number and call pictures won't match your contact's. Compare them once, in person or on a video call.</td></tr>
 <tr><td>Someone tricks you into linking their computer to your account (a fake QR code or link)</td><td class="part">If you check</td><td>Only you can link a device, from You → Linked devices on your own phone, and the link needs your passcode. Never scan or open a Raazdar link someone else sends you, and remove any device you don't recognise; it is cut off at once.</td></tr>
@@ -415,6 +430,7 @@ security = f'''
 <li><b>Hostile server and network (23 attacks).</b> We put a relay we control between two phones and play an agency that runs the server: it serves fake keys, swaps keys mid-chat, strips the post-quantum key, records all traffic, flips bits, replays messages, impersonates a contact and relays a whole chat and call. Every attack is refused, unreadable, or exposed by the safety number and call pictures. <a href="https://github.com/raazdarapp/raazdar/blob/main/security/mitm_agency_result.txt" rel="noopener">Latest results</a>.</li>
 <li><b>The server, from outside (32 attacks):</b> forged sign-ups and logins, overload, oversized and malformed data, payments and admin access.</li>
 <li><b>A malicious user (11 attacks):</b> booby-trapped messages, fake group admins, disguised APK files and more.</li>
+<li><b>Signed updates (17 checks):</b> forged and altered signatures, files changed after signing, replays, downgrades, files changed on the phone, and a version that won't start.</li>
 </ul>
 <p>These are our own tests, not an independent audit. An independent audit is planned, and its report will be published.</p>
 </div></section>
@@ -426,7 +442,7 @@ security = f'''
 <li><b>Someone knows your passcode.</b> Use a few random words, and set a duress passcode for emergencies.</li>
 <li><b>The other person shares your messages.</b> They can photograph their screen. Use disappearing messages and view-once photos.</li>
 <li><b>You use the normal web address and need to hide your IP.</b> The fast address shows your IP to our hosting provider. For full anonymity use the <a href="/download#tor">Tor address</a>.</li>
-<li><b>You use the web or desktop version.</b> These load Raazdar's code from our server each time, so whoever controlled the server could change it. The Android app (and the iPhone app, coming to the App Store) carries its code inside. High-risk users should use the phone app.</li>
+<li><b>You use the web or desktop version.</b> These load Raazdar's code from our server each time, so whoever controlled the server could change it. The Android app (and the iPhone app, coming to the App Store) carries its code inside and only accepts updates signed with a key our server never has. High-risk users should use the phone app.</li>
 </ul>
 <p>Found a vulnerability? Please tell us privately at <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>. We respond to every report.</p>
 </div></section>
@@ -556,12 +572,13 @@ download = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">Download</span><h1>Get Raazdar<br><span class="gold-text">on every device</span></h1><p>No app store account needed. Nothing to sign up for.</p></div></section>
 <section class="s"><div class="wrap">
 <div class="grid g2 dl">
-  <div class="card rv"><div class="ico">{ic("apple")}</div><h3>iPhone &amp; iPad</h3><p>Install Raazdar to your Home Screen straight from Safari. It opens full-screen like any app.</p>
+  <div class="card rv"><div class="ico">{ic("apple")}</div><h3>iPhone &amp; iPad</h3><p>The iPhone app, with Face ID unlock, is on its way to the App Store. Until then, install Raazdar to your Home Screen straight from Safari. It opens full-screen like any app.</p>
     <ol><li>Open <b>raazdar.app</b> in <b>Safari</b> and tap <b>Open Raazdar</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>
     <a class="btn gold" href="/signin" data-open>Open in Safari {ic("arrow")}</a></div>
   <div class="card rv" id="android"><div class="ico">{ic("android")}</div><h3>Android</h3><p>Install the app directly. Its code is bundled inside, it blocks screenshots, and it can work over Bluetooth without internet.</p>
     <ol><li>Tap <b>Download APK</b> below.</li><li>Open the file. If asked, allow <b>Install unknown apps</b> for your browser.</li><li>Open Raazdar and create your ID.</li></ol>
     <p class="small">Want to hide your IP address? Turn on <b>You → Security → Hide my IP (Tor)</b>: Tor is built into the app.</p>
+    <p class="small"><b>It keeps itself up to date.</b> New versions arrive on their own and are checked against Raazdar's signature first. On the rare occasion a new APK is needed, the app shows a <b>Download</b> button.</p>
     <a class="btn gold" href="https://github.com/raazdarapp/raazdar/releases/latest/download/Raazdar.apk" rel="noopener">Download APK {ic("save")}</a>
     <p class="small muted">Installed a test version before 27 Nov 2026? Uninstall it once (after saving a backup). Official releases are signed with our permanent key, so future updates install over each other.</p></div>
   <div class="card rv" id="desktop"><div class="ico">{ic("desktop")}</div><h3>Windows, Mac &amp; Linux</h3><p>The desktop app blocks screenshots of its window and only ever opens Raazdar. Or simply use it in any modern browser.</p>
@@ -571,6 +588,9 @@ download = f'''
   <div class="card rv" id="linked"><div class="ico">{ic("desktop")}</div><h3>Already have Raazdar? Add a computer</h3><p>Use the same ID on a computer or tablet as a <b>linked device</b>, up to 4 of them.</p>
     <ol><li>On your phone: <b>You → Linked devices → Link a new device</b>.</li><li>On the computer: scan the QR code with its camera, or open the link it shows.</li><li>Enter <b>your passcode</b>. Your chats are copied once, then both stay in step.</li></ol>
     <p class="small muted">The link works once and expires in 10 minutes. Never use a Raazdar link someone else sent you.</p></div>
+  <div class="card rv" id="whatsapp"><div class="ico">{ic("chat")}</div><h3>Coming from WhatsApp?</h3><p>Bring your people and your history.</p>
+    <ol><li><b>Invite:</b> in Raazdar, <b>You → Invite a friend → Invite on WhatsApp</b>. Your private link goes into a ready WhatsApp message.</li><li><b>Import:</b> in WhatsApp, open a chat → <b>⋮ → More → Export chat</b>. On Android pick <b>Raazdar</b>; on iPhone save it to Files and choose it in Raazdar (<b>You → Import WhatsApp chat</b>).</li></ol>
+    <p class="small muted">Imported chats are read on your phone and stay there. Nothing is uploaded or sent to anyone.</p></div>
   <div class="card rv" id="tor"><div class="ico">{ic("onion")}</div><h3>Tor (hide your IP address)</h3><p>Hide your IP address from everyone, including us. Use <b>Tor Browser</b> on a computer or <b>Onion Browser</b> on iPhone, and open:</p>
     <p><code>{{{{ONION}}}}</code></p><p class="small muted">Accounts on the Tor address and the normal address are separate.</p></div>
 </div>
@@ -1091,7 +1111,7 @@ changelog = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">Changelog</span><h1>What's new</h1><p>Every Raazdar release, in plain words.</p></div></section>
 <div class="prose">{"".join(f'<h2>Version {v} <span class="muted small">· {d}</span></h2><ul>' + "".join(f"<li>{x}</li>" for x in items) + "</ul>" for v, d, items in CHANGES)}</div>
 '''
-write("changelog.html", page("/changelog", "What's New in Raazdar: Release Notes", "Latest Raazdar release 7.9.2 (30 Nov 2026): linked devices, Hide my IP with Tor on Android, iPhone fixes. Every release in plain words.", changelog, crumb="What's new", prio=0.5, freq="weekly"))
+write("changelog.html", page("/changelog", "What's New in Raazdar: Release Notes", f"Latest Raazdar release {CHANGES[0][0]} ({CHANGES[0][1]}): {strip(CHANGES[0][2][0]).split(':')[0][:80].rstrip('.')}. Every release in plain words.", changelog, crumb="What's new", prio=0.5, freq="weekly"))
 
 # ------------------------------------------------------------------ PRESS
 press = f'''
@@ -1122,7 +1142,7 @@ FEATS_HI = [
  ("key", "हर संदेश के लिए नई कुंजी", "हर संदेश के साथ कुंजी बदलती है। एक कुंजी लीक हो जाए तो भी बाक़ी संदेश सुरक्षित रहते हैं।"),
  ("timer", "गायब होने वाले संदेश", "ऐसे संदेश जो दोनों फ़ोन से अपने आप मिट जाते हैं, और फ़ोटो जो एक बार देखने के बाद गायब हो जाती हैं।"),
  ("siren", "पैनिक बटन", "लॉक बटन को दो सेकंड दबाएँ या ड्यूरेस पासकोड डालें, और इस फ़ोन से सब कुछ मिट जाता है। आपके संपर्कों के Raazdar ऐप से भी आपकी चैट मिटाने को कहा जाता है।"),
- ("ghost", "भेस और नकली अकाउंट", "ऐप को कैलकुलेटर जैसा दिखाएँ, या दबाव में एक नकली अकाउंट खोलें।"),
+ ("ghost", "नकली अकाउंट", "दबाव में एक दूसरा पासकोड डालें और एक नकली अकाउंट खुलेगा जो बिल्कुल असली लगता है।"),
  ("mic", "कॉल, वॉइस, फ़ोटो और फ़ाइलें", "एन्क्रिप्टेड वॉइस और वीडियो कॉल, ग्रुप कॉल, वॉइस नोट, 25 MB तक की फ़ाइलें, ग्रुप, जवाब और रिएक्शन, सब एंड-टू-एंड एन्क्रिप्टेड।"),
  ("shield", "स्कैम से बचाव", "नकली शादी के कार्ड वाले ऐप और छिपी हुई फ़ाइलें रोकी जाती हैं, और “Is this safe?” भारत के आम स्कैम संदेश और लिंक पहचानता है। सब आपके फ़ोन पर।"),
  ("desktop", "फ़ोन, कंप्यूटर, टैबलेट", "एक ही ID को 4 और डिवाइस पर चलाएँ। हर डिवाइस की अपनी कुंजियाँ होती हैं और हर संदेश की अलग सील की हुई कॉपी।"),
@@ -1130,6 +1150,9 @@ FEATS_HI = [
  ("lock", "साइन आउट करें या सब मिटा दें", "ऐप लॉक करें, किसी एक डिवाइस से साइन आउट करें, या दो सेकंड में सब कुछ मिटा दें।"),
 ]
 FAQ_HI = [
+ ("क्या मैं अपनी WhatsApp चैट Raazdar में ला सकता हूँ?", "<p>हाँ। WhatsApp में चैट खोलें → <b>⋮ → More → Export chat</b>। Android पर सूची में <b>Raazdar</b> चुनें। iPhone पर फ़ाइल को Files में सेव करें, फिर Raazdar में <b>You → Import WhatsApp chat</b> खोलें। पुराने संदेश और फ़ोटो आपके फ़ोन पर ही रहते हैं, कहीं अपलोड नहीं होते।</p>"),
+ ("बिना फ़ोन नंबर के दोस्त मुझे कैसे ढूँढेंगे?", "<p>आप उन्हें बुलाएँ: <b>You → Invite a friend → Invite on WhatsApp</b>। WhatsApp में आपका निजी लिंक तैयार संदेश के साथ खुल जाएगा। वे लिंक दबाएँगे और सीधे आपको संदेश भेज सकेंगे।</p>"),
+ ("क्या फ़िंगरप्रिंट या Face ID से ऐप खुल सकता है?", "<p>हाँ: <b>You → Unlock &amp; auto-lock</b>। आपका पासकोड फ़ोन की सुरक्षित चिप में रहता है और सिर्फ़ आपके फ़िंगरप्रिंट या चेहरे से खुलता है। कोई नया फ़िंगरप्रिंट जोड़े तो वह अपने आप मिट जाता है।</p>"),
  ("क्या सच में फ़ोन नंबर की ज़रूरत नहीं है?", "<p>हाँ। Raazdar कभी फ़ोन नंबर, ईमेल, नाम या संपर्क नहीं माँगता। साइन अप करते समय आपका फ़ोन एक रैंडम ID और एन्क्रिप्शन कुंजियाँ बनाता है। कोई भी, हम भी, केवल वही ID देख सकते हैं।</p>"),
  ("क्या Raazdar मेरे संदेश पढ़ सकता है?", "<p>नहीं। संदेश आपके फ़ोन पर एन्क्रिप्ट होते हैं और केवल पाने वाले के फ़ोन पर खुलते हैं। हमारा सर्वर केवल सीलबंद लिफ़ाफ़े रखता है जिन्हें वह खोल नहीं सकता, और डिलीवरी के बाद (या 7 दिन बाद) उन्हें मिटा देता है।</p>"),
  ("अगर मैं अपना पासकोड भूल जाऊँ तो?", "<p>कोई भी उसे वापस नहीं ला सकता, हम भी नहीं। इसलिए एक <b>एन्क्रिप्टेड बैकअप</b> (You → Encrypted backup) सुरक्षित जगह रखें।</p>"),
@@ -1245,12 +1268,13 @@ CMP_ROWS = [
  ("Calls hide your IP address", "<b>Always</b>, every call is relayed", "Optional setting", "Optional setting", "Optional setting"),
  ("Works nearby without internet", "<b>Yes</b>, Bluetooth (Android app)", "No", "No", "No"),
  ("Ads or AI assistant in chats", "<b>No</b>", "Meta AI built in", "No", "Ads in public channels"),
+ ("Import your old WhatsApp chats", "<b>Yes</b>, text and photos, kept on your phone", "—", "No", "Yes"),
  ("Made in", "<b>India</b> (Hyperviz Labs, Ludhiana)", "USA (Meta)", "USA (Signal Foundation)", "UAE (Telegram)"),
 ]
 alt_faq = [
  ("Can I use a WhatsApp-style app without a phone number?", "<p>Yes. Raazdar needs no phone number, email or name: your phone creates a random ID, and you share it as a QR code or link only with people you choose. Chats, groups, voice notes, files and voice and video calls work like you're used to.</p>"),
  ("Is Raazdar safer than WhatsApp?", "<p>Both encrypt messages end to end. Raazdar also hides who is talking to whom from its own server (sealed sender), uses post-quantum encryption, never needs your phone number, and adds a panic wipe, duress passcode and scam checker. WhatsApp's advantage is that almost everyone already uses it.</p>"),
- ("Can I move my WhatsApp chats to Raazdar?", "<p>No. Raazdar can't import WhatsApp chats. Start fresh, and keep WhatsApp for people who won't switch.</p>"),
+ ("Can I move my WhatsApp chats to Raazdar?", "<p>Yes. In WhatsApp use <b>Export chat</b>; on Android pick <b>Raazdar</b>, on iPhone save the file and choose it in Raazdar (You → Import WhatsApp chat). Old messages and photos land in the Raazdar chat you pick and stay on your phone only. To bring your people across, use <b>Invite on WhatsApp</b>: one tap sends them your private link.</p>"),
  ("Is Raazdar free like WhatsApp?", "<p>Yes. Messaging, calls and every security feature are free. Optional Plus (₹79 a month) adds group calls, bigger files and more.</p>"),
 ]
 walt = f'''
@@ -1262,6 +1286,8 @@ walt = f'''
 </tbody></table></div>
 <h2>Why the phone number matters in India</h2>
 <p>Your mobile number is tied to your Aadhaar-linked KYC, your bank, your UPI ID and your name in thousands of contact lists. Anyone who has it can find you, add you to groups, or target you with scams. A messenger that never asks for it can't leak it.</p>
+<h2>Switching from WhatsApp takes two minutes</h2>
+<ol><li><b>Invite your people:</b> in Raazdar tap <b>You → Invite a friend → Invite on WhatsApp</b>. WhatsApp opens with your private link ready to send.</li><li><b>Bring your old chats:</b> in WhatsApp choose <b>Export chat</b>, then pick Raazdar (Android) or save it and choose it in Raazdar (iPhone). Messages and photos stay on your phone.</li><li><b>Keep both</b> for a while: use Raazdar for anything private, WhatsApp for people who haven't switched yet.</li></ol>
 <h2>When WhatsApp or Signal is the better choice</h2>
 <ul><li><b>WhatsApp</b>, if you just need to reach everyone you know: almost everyone in India already has it.</li><li><b>Signal</b>, if you want the most widely reviewed encryption and don't mind sharing a phone number with Signal.</li><li><b>Raazdar</b>, if you don't want your number, name or contact list in any messenger, or you need protections like a panic wipe, decoy account, Tor access or a scam checker.</li></ul>
 <h2>Questions</h2>
@@ -1270,7 +1296,7 @@ walt = f'''
 <p class="center"><a class="btn gold" href="/signin" data-open>Try Raazdar free {ic("arrow")}</a></p>
 </div>
 '''
-write("whatsapp-alternative.html", page("/whatsapp-alternative", "WhatsApp Alternative Without a Phone Number: Raazdar vs Signal", "Looking for a private WhatsApp alternative with no phone number? Compare Raazdar with WhatsApp, Signal and Telegram: encryption, privacy, calls and scams.", walt, ld=[faq_ld(alt_faq), {"@type": "WebPage", "name": "WhatsApp alternative without a phone number", "about": {"@id": SITE + "/#app"}, "dateModified": "2026-11-29"}], crumb="WhatsApp alternative", prio=0.9))
+write("whatsapp-alternative.html", page("/whatsapp-alternative", "WhatsApp Alternative Without a Phone Number: Raazdar vs Signal", "Looking for a private WhatsApp alternative with no phone number? Compare Raazdar with WhatsApp, Signal and Telegram: encryption, privacy, calls and scams.", walt, ld=[faq_ld(alt_faq), {"@type": "WebPage", "name": "WhatsApp alternative without a phone number", "about": {"@id": SITE + "/#app"}, "dateModified": "2026-12-02"}], crumb="WhatsApp alternative", prio=0.9))
 
 SCAMS = [
  ("Fake KYC / PAN / Aadhaar update", "“Your SBI account will be blocked today, update KYC at this link.” Banks never ask you to update KYC through a link in a message."),
@@ -1465,13 +1491,15 @@ Key facts:
 - Platforms: iPhone (Safari home-screen app), Android (APK), Windows, macOS, Linux, any browser, and a Tor .onion address.
 - Encryption: end-to-end by default for all chats, groups, files and calls; double ratchet; sealed sender; padded messages; memory-only server that deletes messages after delivery (max 7 days).
 - Calls: encrypted voice and video calls relayed so neither person learns the other's IP; group calls with Plus (voice up to 8, video up to 4).
+- Platforms: Android app (APK from raazdar.app/download; Google Play coming), iPhone app coming to the App Store (until then, Safari "Add to Home Screen"), Windows/Mac/Linux desktop apps, any modern browser, and a Tor .onion address.
+- Switching from WhatsApp: invite contacts with one tap on WhatsApp; import exported WhatsApp chats (Android: Export chat → Raazdar; iPhone: save the export and choose it in Raazdar).
 - Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; decoy account; disappearing and view-once messages.
 - Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.25 (2 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.25 (2 December 2026). Previous name: GhostChat. Recent features: one-tap "Invite on WhatsApp", WhatsApp chat import (text and photos, kept on the phone), fingerprint and Face ID unlock, self-updating Android and iPhone apps with signed updates (the signing key is never on the server), WhatsApp-style "Calling…/Ringing…" with microphone and camera permission help on the call screen, linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home]({SITE}/): what Raazdar is

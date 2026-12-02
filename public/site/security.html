@@ -62,6 +62,7 @@
 <div class="tbl-wrap rv"><table class="cmp tm"><thead><tr><th>If this happens…</th><th>Protected?</th><th>Why</th></tr></thead><tbody>
 <tr><td>Our server is seized, hacked or ordered to hand over data</td><td class="yes">Yes, for content and senders</td><td>It holds no message history, can't read envelopes and doesn't know who sent them. It does see which IDs are online, which ID a message is for, sizes in fixed steps, and times.</td></tr>
 <tr><td>Whoever runs the server turns hostile: swaps keys, changes or replays messages, pretends to be your contact</td><td class="yes">Yes, in the apps</td><td>Keys are checked against the ID itself and signed, and messages are authenticated. We test this with <a href="#tested">23 attacks</a>. In the web and desktop versions, a hostile server could change the app's code itself.</td></tr>
+<tr><td>Someone takes over our server and tries to push a fake app update</td><td class="yes">Yes, in the Android and iPhone apps</td><td>Updates are only installed if they're signed with Raazdar's update key, which is kept on GitHub and never on the server. The app checks the signature and every file, refuses older versions, and goes back to its built-in version if a new one fails to start.</td></tr>
 <tr><td>Your internet provider or Wi-Fi owner watches your traffic</td><td class="yes">Yes</td><td>Everything is encrypted. They can see that you connect to Raazdar, unless you use the Tor address.</td></tr>
 <tr><td>Someone sends you a doctored invite link or QR code, putting themselves in the middle</td><td class="part">If you check</td><td>Messages flow, but your safety number and call pictures won't match your contact's. Compare them once, in person or on a video call.</td></tr>
 <tr><td>Someone tricks you into linking their computer to your account (a fake QR code or link)</td><td class="part">If you check</td><td>Only you can link a device, from You → Linked devices on your own phone, and the link needs your passcode. Never scan or open a Raazdar link someone else sends you, and remove any device you don't recognise; it is cut off at once.</td></tr>
@@ -80,6 +81,7 @@
 <li><b>Hostile server and network (23 attacks).</b> We put a relay we control between two phones and play an agency that runs the server: it serves fake keys, swaps keys mid-chat, strips the post-quantum key, records all traffic, flips bits, replays messages, impersonates a contact and relays a whole chat and call. Every attack is refused, unreadable, or exposed by the safety number and call pictures. <a href="https://github.com/raazdarapp/raazdar/blob/main/security/mitm_agency_result.txt" rel="noopener">Latest results</a>.</li>
 <li><b>The server, from outside (32 attacks):</b> forged sign-ups and logins, overload, oversized and malformed data, payments and admin access.</li>
 <li><b>A malicious user (11 attacks):</b> booby-trapped messages, fake group admins, disguised APK files and more.</li>
+<li><b>Signed updates (17 checks):</b> forged and altered signatures, files changed after signing, replays, downgrades, files changed on the phone, and a version that won't start.</li>
 </ul>
 <p>These are our own tests, not an independent audit. An independent audit is planned, and its report will be published.</p>
 </div></section>
@@ -91,7 +93,7 @@
 <li><b>Someone knows your passcode.</b> Use a few random words, and set a duress passcode for emergencies.</li>
 <li><b>The other person shares your messages.</b> They can photograph their screen. Use disappearing messages and view-once photos.</li>
 <li><b>You use the normal web address and need to hide your IP.</b> The fast address shows your IP to our hosting provider. For full anonymity use the <a href="/download#tor">Tor address</a>.</li>
-<li><b>You use the web or desktop version.</b> These load Raazdar's code from our server each time, so whoever controlled the server could change it. The Android app (and the iPhone app, coming to the App Store) carries its code inside. High-risk users should use the phone app.</li>
+<li><b>You use the web or desktop version.</b> These load Raazdar's code from our server each time, so whoever controlled the server could change it. The Android app (and the iPhone app, coming to the App Store) carries its code inside and only accepts updates signed with a key our server never has. High-risk users should use the phone app.</li>
 </ul>
 <p>Found a vulnerability? Please tell us privately at <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>. We respond to every report.</p>
 </div></section>

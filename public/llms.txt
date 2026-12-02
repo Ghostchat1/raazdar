@@ -7,13 +7,15 @@ Key facts:
 - Platforms: iPhone (Safari home-screen app), Android (APK), Windows, macOS, Linux, any browser, and a Tor .onion address.
 - Encryption: end-to-end by default for all chats, groups, files and calls; double ratchet; sealed sender; padded messages; memory-only server that deletes messages after delivery (max 7 days).
 - Calls: encrypted voice and video calls relayed so neither person learns the other's IP; group calls with Plus (voice up to 8, video up to 4).
+- Platforms: Android app (APK from raazdar.app/download; Google Play coming), iPhone app coming to the App Store (until then, Safari "Add to Home Screen"), Windows/Mac/Linux desktop apps, any modern browser, and a Tor .onion address.
+- Switching from WhatsApp: invite contacts with one tap on WhatsApp; import exported WhatsApp chats (Android: Export chat → Raazdar; iPhone: save the export and choose it in Raazdar).
 - Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; decoy account; disappearing and view-once messages.
 - Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.25 (2 December 2026). Previous name: GhostChat. Recent features: linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.25 (2 December 2026). Previous name: GhostChat. Recent features: one-tap "Invite on WhatsApp", WhatsApp chat import (text and photos, kept on the phone), fingerprint and Face ID unlock, self-updating Android and iPhone apps with signed updates (the signing key is never on the server), WhatsApp-style "Calling…/Ringing…" with microphone and camera permission help on the call screen, linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home](https://raazdar.app/): what Raazdar is
@@ -59,7 +61,7 @@ Nobody can recover it, not even us. That's the price of real privacy. Keep an en
 Most messengers still tie your account to a phone number, and some now offer number-free sign-up only as a paid or beta option. Raazdar has never needed one, and it's free. It also hides the sender from the server (sealed sender), uses post-quantum encryption, works over Tor, and adds protection for people at risk: a panic wipe, duress passcode, auto-erase and a decoy account.
 
 ### Does it work on iPhone and Android?
-Yes. On iPhone, open Raazdar in Safari and add it to your Home Screen. On Android, install the app or use the browser. It also works on any computer. See Download.
+Yes. On Android, install the app (or use the browser). On iPhone, open Raazdar in Safari and add it to your Home Screen today; the iPhone app, with Face ID unlock, is on its way to the App Store. It also works on any computer. See Download.
 
 ### What does the panic button do?
 Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from this device instantly. It cannot be undone.If Remote erase is on, Raazdar also sends your contacts' Raazdar apps an encrypted instruction to delete your conversations. Their app carries it out the next time it is online. No app can undo a screenshot, a photo of the screen or a file someone already saved outside Raazdar, so for very sensitive chats also use disappearing messages and view-once photos.
@@ -87,6 +89,18 @@ Yes. Private, encrypted communication is lawful. Using Raazdar for anything ille
 
 ### How do you make money without selling data?
 From optional paid plans, never from your data. Raazdar Plus (₹79 a month or ₹699 a year) adds bigger files, group calls, scheduled messages, folders and more. Raazdar Work (₹249 per colleague a month) gives offices an admin console. Firms can also license a self-hosted server. The free app has no ads, ever. See pricing.
+
+### How do my friends find me if there are no phone numbers?
+You invite them. Open You → Invite a friend → Invite on WhatsApp: WhatsApp opens with a ready message and your private Raazdar link. When they tap it, they can message you straight away. You can also show them your QR code. The link only carries your anonymous ID.
+
+### Can I bring my WhatsApp chats to Raazdar?
+Yes. In WhatsApp, open the chat and choose ⋮ → More → Export chat (include media if you want the photos). On Android, pick Raazdar from the list. On iPhone, save the export to Files, then open Raazdar → You → Import WhatsApp chat. Your old messages and photos appear in the Raazdar chat you choose. The file is read on your phone and nothing is uploaded or sent to the other person.
+
+### Can I unlock Raazdar with my fingerprint or Face ID?
+Yes: You → Unlock & auto-lock. Your passcode is locked in the phone's secure chip and only comes out after your fingerprint or face. It never leaves the phone, and it is deleted if anyone adds a new fingerprint or face. A duress passcode still works: tap Use passcode and type it.
+
+### How does the app update? Could a hacked server push a bad update?
+The Android and iPhone apps carry their own code and update themselves in the background. Every update is signed with a key that is kept on GitHub, not on our server, and the app checks the signature and every file before using it. An older version is never accepted, and if a new version fails to start, the app goes back to the version it was installed with. So even someone who took over our server couldn't push spyware to your phone.
 
 ### How do I move Raazdar to a new phone?
 Open You → Move to a new device. Scan the QR code (or open the link) on the new phone and enter your passcode. The link works once and expires in 10 minutes. Then erase the old phone.

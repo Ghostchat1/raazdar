@@ -85,6 +85,18 @@ Tor is built into the Android app: turn on “Hide my IP” and not even we can 
 
 ## Sign out, or vanish 
 Lock the app, sign out of one device, or erase everything in two seconds. Your choice, every time. 
+
+## Bring your WhatsApp people 
+Invite friends in one tap on WhatsApp, and import your old WhatsApp chats and photos. They're read on your phone and stay there. 
+
+## Fingerprint & Face ID unlock 
+Open Raazdar with your fingerprint (Android) or Face ID (iPhone). Your passcode stays in the phone's secure chip and is never uploaded. 
+
+## Calls that just work 
+“Calling…” turns to “Ringing…” when their phone rings, the microphone is asked for right on the call screen, and a video call without a camera carries on as voice. 
+
+## Updates you can trust 
+The apps update themselves, but only with code signed by a key that never touches our server. A hacked server can't slip spyware into your phone. 
  
  Explore all features 
 
@@ -298,6 +310,8 @@ No phone number, no email, no contact upload. Share your QR code or invite link 
 ## Built for the moment things go wrong. 
 Designed with journalists, lawyers and anyone under pressure in mind. 
 - 
+ Fingerprint or Face ID unlock, with your passcode kept in the phone's secure chip 
+- 
  Panic: hold the lock two seconds to erase everything 
 - 
  Sign out of one device without deleting your account 
@@ -350,6 +364,21 @@ Admins, office rules, “External” labels against fake-boss scams and remote e
 
 ## Guest links for clients 
 Clients message you with one tap: no passcode, no phone number. Guest accounts erase themselves after 30 days. 
+
+## Invite on WhatsApp 
+No phone numbers means friends can't find you by accident. One tap sends them your private link in a ready WhatsApp message. 
+
+## Import WhatsApp chats 
+Export a chat from WhatsApp and open it in Raazdar: old messages and photos land in the chat you choose, and stay on your phone. 
+
+## Fingerprint & Face ID 
+Unlock with your fingerprint (Android) or Face ID (iPhone). The passcode stays in the phone's secure chip; a new fingerprint or face deletes it. 
+
+## Calls like you expect 
+“Calling…” becomes “Ringing…” when their phone rings. Microphone and camera are asked for on the call screen, with Settings one tap away if they were refused. 
+
+## Updates you can trust 
+The phone apps update themselves, but only with code signed by a key that's never on our server. If an update fails to start, the app goes back by itself. 
 
 ## Try it in under a minute. 
 No sign-up form. No phone number. Free. Open Raazdar
@@ -426,6 +455,8 @@ Plain answers to "what if…", including the cases where no app can help.
 
  Whoever runs the server turns hostile: swaps keys, changes or replays messages, pretends to be your contact Yes, in the apps Keys are checked against the ID itself and signed, and messages are authenticated. We test this with 23 attacks . In the web and desktop versions, a hostile server could change the app's code itself. 
 
+ Someone takes over our server and tries to push a fake app update Yes, in the Android and iPhone apps Updates are only installed if they're signed with Raazdar's update key, which is kept on GitHub and never on the server. The app checks the signature and every file, refuses older versions, and goes back to its built-in version if a new one fails to start. 
+
  Your internet provider or Wi-Fi owner watches your traffic Yes Everything is encrypted. They can see that you connect to Raazdar, unless you use the Tor address. 
 
  Someone sends you a doctored invite link or QR code, putting themselves in the middle If you check Messages flow, but your safety number and call pictures won't match your contact's. Compare them once, in person or on a video call. 
@@ -454,6 +485,8 @@ Every change runs three public test suites on GitHub:
 
 - A malicious user (11 attacks): booby-trapped messages, fake group admins, disguised APK files and more. 
 
+- Signed updates (17 checks): forged and altered signatures, files changed after signing, replays, downgrades, files changed on the phone, and a version that won't start. 
+
 These are our own tests, not an independent audit. An independent audit is planned, and its report will be published. 
 
 ## Honest limits 
@@ -468,7 +501,7 @@ No tool makes you invisible on its own. Raazdar can't protect you if:
 
 - You use the normal web address and need to hide your IP. The fast address shows your IP to our hosting provider. For full anonymity use the Tor address . 
 
-- You use the web or desktop version. These load Raazdar's code from our server each time, so whoever controlled the server could change it. The Android app (and the iPhone app, coming to the App Store) carries its code inside. High-risk users should use the phone app. 
+- You use the web or desktop version. These load Raazdar's code from our server each time, so whoever controlled the server could change it. The Android app (and the iPhone app, coming to the App Store) carries its code inside and only accepts updates signed with a key our server never has. High-risk users should use the phone app. 
 
 Found a vulnerability? Please tell us privately at {{EMAIL}} . We respond to every report. 
 
@@ -750,11 +783,18 @@ Raazdar gives you chats, groups, files and calls like WhatsApp, with no phone nu
  Calls hide your IP address Always , every call is relayed Optional setting Optional setting Optional setting 
  Works nearby without internet Yes , Bluetooth (Android app) No No No 
  Ads or AI assistant in chats No Meta AI built in No Ads in public channels 
+ Import your old WhatsApp chats Yes , text and photos, kept on your phone — No Yes 
  Made in India (Hyperviz Labs, Ludhiana) USA (Meta) USA (Signal Foundation) UAE (Telegram) 
 
 ## Why the phone number matters in India 
 
 Your mobile number is tied to your Aadhaar-linked KYC, your bank, your UPI ID and your name in thousands of contact lists. Anyone who has it can find you, add you to groups, or target you with scams. A messenger that never asks for it can't leak it. 
+
+## Switching from WhatsApp takes two minutes 
+ 
+- Invite your people: in Raazdar tap You → Invite a friend → Invite on WhatsApp . WhatsApp opens with your private link ready to send. 
+- Bring your old chats: in WhatsApp choose Export chat , then pick Raazdar (Android) or save it and choose it in Raazdar (iPhone). Messages and photos stay on your phone. 
+- Keep both for a while: use Raazdar for anything private, WhatsApp for people who haven't switched yet. 
 
 ## When WhatsApp or Signal is the better choice 
  
@@ -766,7 +806,7 @@ Your mobile number is tied to your Aadhaar-linked KYC, your bank, your UPI ID an
  Can I use a WhatsApp-style app without a phone number? 
 Yes. Raazdar needs no phone number, email or name: your phone creates a random ID, and you share it as a QR code or link only with people you choose. Chats, groups, voice notes, files and voice and video calls work like you're used to. Is Raazdar safer than WhatsApp? 
 Both encrypt messages end to end. Raazdar also hides who is talking to whom from its own server (sealed sender), uses post-quantum encryption, never needs your phone number, and adds a panic wipe, duress passcode and scam checker. WhatsApp's advantage is that almost everyone already uses it. Can I move my WhatsApp chats to Raazdar? 
-No. Raazdar can't import WhatsApp chats. Start fresh, and keep WhatsApp for people who won't switch. Is Raazdar free like WhatsApp? 
+Yes. In WhatsApp use Export chat ; on Android pick Raazdar , on iPhone save the file and choose it in Raazdar (You → Import WhatsApp chat). Old messages and photos land in the Raazdar chat you pick and stay on your phone only. To bring your people across, use Invite on WhatsApp : one tap sends them your private link. Is Raazdar free like WhatsApp? 
 Yes. Messaging, calls and every security feature are free. Optional Plus (₹79 a month) adds group calls, bigger files and more. 
 
 Sources (checked November 2026): WhatsApp usernames FAQ · Signal: usernames · Privacy Guides: Signal number-free sign-up beta · Android Authority: Telegram anonymous numbers . Features of other apps change; tell us if something here is out of date. 
@@ -784,7 +824,7 @@ Download
 No app store account needed. Nothing to sign up for. 
 
 ## iPhone & iPad 
-Install Raazdar to your Home Screen straight from Safari. It opens full-screen like any app. 
+The iPhone app, with Face ID unlock, is on its way to the App Store. Until then, install Raazdar to your Home Screen straight from Safari. It opens full-screen like any app. 
  
 - Open raazdar.app in Safari and tap Open Raazdar . 
 - Tap the Share button (square with an arrow). 
@@ -799,6 +839,8 @@ Install the app directly. Its code is bundled inside, it blocks screenshots, and
 - Open Raazdar and create your ID. 
  
 Want to hide your IP address? Turn on You → Security → Hide my IP (Tor) : Tor is built into the app. 
+ 
+ It keeps itself up to date. New versions arrive on their own and are checked against Raazdar's signature first. On the rare occasion a new APK is needed, the app shows a Download button. 
  Download APK 
 
 Installed a test version before 27 Nov 2026? Uninstall it once (after saving a backup). Official releases are signed with our permanent key, so future updates install over each other. 
@@ -821,6 +863,14 @@ Use the same ID on a computer or tablet as a linked device , up to 4 of them.
 - Enter your passcode . Your chats are copied once, then both stay in step. 
  
 The link works once and expires in 10 minutes. Never use a Raazdar link someone else sent you. 
+
+## Coming from WhatsApp? 
+Bring your people and your history. 
+ 
+- Invite: in Raazdar, You → Invite a friend → Invite on WhatsApp . Your private link goes into a ready WhatsApp message. 
+- Import: in WhatsApp, open a chat → ⋮ → More → Export chat . On Android pick Raazdar ; on iPhone save it to Files and choose it in Raazdar ( You → Import WhatsApp chat ). 
+ 
+Imported chats are read on your phone and stay there. Nothing is uploaded or sent to anyone. 
 
 ## Tor (hide your IP address) 
 Hide your IP address from everyone, including us. Use Tor Browser on a computer or Onion Browser on iPhone, and open: 
@@ -858,7 +908,7 @@ Yes. Raazdar never asks for a phone number, email, name or contacts. When you si
 No. Messages are encrypted on your phone and can only be decrypted on the recipient's phone. Our server only ever holds sealed envelopes it cannot open, and it deletes them once they're delivered (or after 7 days). What happens if I forget my passcode? 
 Nobody can recover it, not even us. That's the price of real privacy. Keep an encrypted backup (You → Encrypted backup) somewhere safe; you can restore it with your passcode on any device. How is this different from other private messengers? 
 Most messengers still tie your account to a phone number, and some now offer number-free sign-up only as a paid or beta option. Raazdar has never needed one, and it's free. It also hides the sender from the server (sealed sender), uses post-quantum encryption, works over Tor, and adds protection for people at risk: a panic wipe, duress passcode, auto-erase and a decoy account. Does it work on iPhone and Android? 
-Yes. On iPhone, open Raazdar in Safari and add it to your Home Screen. On Android, install the app or use the browser. It also works on any computer. See Download . What does the panic button do? 
+Yes. On Android, install the app (or use the browser). On iPhone, open Raazdar in Safari and add it to your Home Screen today; the iPhone app, with Face ID unlock, is on its way to the App Store. It also works on any computer. See Download . What does the panic button do? 
 Holding the lock button for two seconds (or typing your duress passcode) erases your keys, chats and settings from this device instantly. It cannot be undone. 
 If Remote erase is on, Raazdar also sends your contacts' Raazdar apps an encrypted instruction to delete your conversations. Their app carries it out the next time it is online. No app can undo a screenshot, a photo of the screen or a file someone already saved outside Raazdar, so for very sensitive chats also use disappearing messages and view-once photos. Does Raazdar need a VPN? 
 No. Your messages are already end-to-end encrypted, and calls already hide your IP address from the other person. A VPN only moves the question of who sees your IP address to the VPN company, and VPN companies serving India must keep users' names and IP addresses for five years under CERT-In's 2022 directions. If you need to hide your IP address, turn on You → Security → Hide my IP (Tor) in the Android app, or use our Tor (.onion) address in a browser: Tor hides your IP address from everyone, including us, and keeps no records. Can I use Raazdar on my computer as well as my phone? 
@@ -869,7 +919,11 @@ Still, on public Wi-Fi: install Raazdar from our site or app store only (never f
 Partly. In the Android app, Raazdar can pass your already-encrypted messages phone to phone over Bluetooth when there is no internet (menu → Offline Bluetooth). Phones in between can carry messages for others but can't read them. It works over short distances (roughly the same room or building), for text messages, not calls or large files. On iPhone and computers you need an internet connection. Who can see that I use Raazdar? 
 On the normal web address, your internet provider can see you connect to raazdar.app (not what you send). For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. See Security . Is Raazdar legal to use in India? 
 Yes. Private, encrypted communication is lawful. Using Raazdar for anything illegal is not, and is prohibited by our Terms . We follow the Digital Personal Data Protection Act, 2023 and the IT Act, 2000. How do you make money without selling data? 
-From optional paid plans, never from your data. Raazdar Plus (₹79 a month or ₹699 a year) adds bigger files, group calls, scheduled messages, folders and more. Raazdar Work (₹249 per colleague a month) gives offices an admin console. Firms can also license a self-hosted server. The free app has no ads, ever. See pricing . How do I move Raazdar to a new phone? 
+From optional paid plans, never from your data. Raazdar Plus (₹79 a month or ₹699 a year) adds bigger files, group calls, scheduled messages, folders and more. Raazdar Work (₹249 per colleague a month) gives offices an admin console. Firms can also license a self-hosted server. The free app has no ads, ever. See pricing . How do my friends find me if there are no phone numbers? 
+You invite them. Open You → Invite a friend → Invite on WhatsApp : WhatsApp opens with a ready message and your private Raazdar link. When they tap it, they can message you straight away. You can also show them your QR code. The link only carries your anonymous ID. Can I bring my WhatsApp chats to Raazdar? 
+Yes. In WhatsApp, open the chat and choose ⋮ → More → Export chat (include media if you want the photos). On Android, pick Raazdar from the list. On iPhone, save the export to Files, then open Raazdar → You → Import WhatsApp chat . Your old messages and photos appear in the Raazdar chat you choose. The file is read on your phone and nothing is uploaded or sent to the other person. Can I unlock Raazdar with my fingerprint or Face ID? 
+Yes: You → Unlock & auto-lock . Your passcode is locked in the phone's secure chip and only comes out after your fingerprint or face. It never leaves the phone, and it is deleted if anyone adds a new fingerprint or face. A duress passcode still works: tap Use passcode and type it. How does the app update? Could a hacked server push a bad update? 
+The Android and iPhone apps carry their own code and update themselves in the background. Every update is signed with a key that is kept on GitHub, not on our server, and the app checks the signature and every file before using it. An older version is never accepted, and if a new version fails to start, the app goes back to the version it was installed with. So even someone who took over our server couldn't push spyware to your phone. How do I move Raazdar to a new phone? 
 Open You → Move to a new device . Scan the QR code (or open the link) on the new phone and enter your passcode. The link works once and expires in 10 minutes. Then erase the old phone. Will I get notifications when the app is closed? 
 Yes, if you turn them on (You → Notifications). They only ever say “New activity”, never a name or message. On iPhone, add Raazdar to your Home Screen first. Are calls encrypted? Can the other person see my IP address? 
 Calls are end-to-end encrypted. The call is set up inside your encrypted chat, so nobody can slip into the middle, and the audio and video are encrypted between the two phones. Every call goes through our relay, so neither of you learns the other's IP address. The relay can't hear or see the call and keeps no logs. Calls are switched off on the Tor address, because a call can't travel over Tor without revealing your IP. With Plus or Work you can also make group calls: voice with up to 8 people, video with up to 4. Can someone hack my phone by sending me a photo, video or invitation? 
