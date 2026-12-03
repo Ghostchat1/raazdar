@@ -1,5 +1,5 @@
 // Caches the app shell so Raazdar opens instantly and works as an installed app.
-const CACHE = "raazdar-v7.9.27";
+const CACHE = "raazdar-v7.9.28";
 const SHELL = ["/app", "/app.js", "/style.css", "/icon.svg", "/manifest.webmanifest", "/pq.js", "/qr.js", "/icon-180.png", "/icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))); self.clients.claim(); });
@@ -10,9 +10,15 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(fetch(e.request).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request).then((r) => r || caches.match("/app"))));
 });
 
-// Content-free wake-up: the push carries nothing. Show a neutral notice (iOS requires one for every push).
+// Wake-up notice (iOS requires one for every push). The push says only "call" or "msg", encrypted for this
+// phone so Apple/Google/Mozilla can't read it; never a name, ID or text. Older sign-ups get an empty push.
 self.addEventListener("push", (e) => {
-  e.waitUntil(self.registration.showNotification("New activity", { body: "", tag: "gc", renotify: true, icon: "/icon-192.png", badge: "/icon-192.png", silent: false }));
+  let k = ""; try { k = e.data ? String(e.data.json().k || "") : ""; } catch {}
+  const ring = k === "call";
+  e.waitUntil(self.registration.showNotification(ring ? "Incoming Raazdar call" : k === "msg" ? "New message" : "New activity", {
+    body: ring ? "Tap to answer" : k === "msg" ? "Open Raazdar to read it" : "", tag: ring ? "rz-call" : "gc", renotify: true,
+    requireInteraction: ring, ...(ring ? { vibrate: [600, 400, 600, 400, 600, 400, 600] } : {}),
+    icon: "/icon-192.png", badge: "/icon-192.png", silent: false }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

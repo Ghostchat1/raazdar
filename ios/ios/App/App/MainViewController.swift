@@ -18,6 +18,36 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(RaazdarUpdatePlugin())
         bridge?.registerPluginInstance(RaazdarSystemPlugin())
     }
+
+    override open func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        ScreenShield.protect(view.window)
+    }
+}
+
+/// Screenshots, screen recordings and screen sharing of Raazdar come out blank, like Android's FLAG_SECURE.
+/// iOS has no setting for this, so the app's window is drawn inside the layer of a "secure" text field
+/// (the kind used for passwords), which iOS always leaves out of screenshots and recordings.
+enum ScreenShield {
+    private static var field: UITextField?
+
+    static func protect(_ window: UIWindow?) {
+        guard field == nil, let window = window, let host = window.layer.superlayer else { return }
+        let f = UITextField()
+        f.isSecureTextEntry = true
+        f.isUserInteractionEnabled = false
+        f.translatesAutoresizingMaskIntoConstraints = false
+        window.addSubview(f)
+        f.centerYAnchor.constraint(equalTo: window.centerYAnchor).isActive = true
+        f.centerXAnchor.constraint(equalTo: window.centerXAnchor).isActive = true
+        f.layoutIfNeeded()
+        let secure: CALayer?
+        if #available(iOS 17.0, *) { secure = f.layer.sublayers?.last } else { secure = f.layer.sublayers?.first }
+        guard let s = secure else { f.removeFromSuperview(); return } // this iOS version works differently: leave things as they are
+        host.addSublayer(f.layer)
+        s.addSublayer(window.layer)
+        field = f
+    }
 }
 
 /// Camera / microphone status for calls, and a shortcut to Raazdar's page in the Settings app.

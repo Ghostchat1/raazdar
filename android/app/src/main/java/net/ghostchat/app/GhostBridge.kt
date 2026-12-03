@@ -87,6 +87,18 @@ class GhostBridge(private val a: MainActivity) {
     }
 
     @JavascriptInterface fun takeShare(): String = a.takeShare()
+    /** A Raazdar link or QR code that opened the app: {"add":"ID"}, or "". */
+    @JavascriptInterface fun takeLink(): String = a.takeLink()
+
+    // ---- "Ring when Raazdar is closed" (WakeService.kt) ----
+    @JavascriptInterface fun wakeOn(url: String): Boolean = a.wakeOn(url)
+    @JavascriptInterface fun wakeOff() { WakeService.turnOff(a) }
+    @JavascriptInterface fun wakeState(): String = a.wakeState()
+    @JavascriptInterface fun wakeBattery() { a.runOnUiThread { a.wakeBattery() } }
+    @JavascriptInterface fun wakeFullScreen() { a.runOnUiThread { a.wakeFullScreen() } }
+    /** Which notice opened the app: "call", "answer", "msg" or "". */
+    @JavascriptInterface fun takeWake(): String = a.takeWake()
+    @JavascriptInterface fun callNote(on: Boolean) { a.runOnUiThread { a.callNote(on) } }
     @JavascriptInterface fun openUrl(url: String) { a.runOnUiThread { a.openExternal(url) } }
     @JavascriptInterface fun shareText(text: String) { a.runOnUiThread { a.shareText(text) } }
 
@@ -130,7 +142,7 @@ class GhostBridge(private val a: MainActivity) {
     fun torGet(): String = a.tor.json()
 
     @JavascriptInterface
-    fun torSet(on: Boolean) { a.runOnUiThread { a.tor.setOn(on) } }
+    fun torSet(on: Boolean) { a.runOnUiThread { a.tor.setOn(on); WakeService.start(a) } } // "Ring when closed" pauses while Tor is on
 
     @JavascriptInterface
     fun meshVisible() { a.runOnUiThread { a.makeVisible() } }

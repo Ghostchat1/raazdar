@@ -59,6 +59,67 @@ class MainActivity : Activity() {
 
     fun takeShare(): String { val s = pendingShare ?: ""; pendingShare = null; return s }
 
+    // ---- Raazdar links and QR codes (raazdar.app/app?add=ID) open here instead of the browser ----
+    @Volatile var pendingLink: String? = null
+    fun takeLink(): String { val s = pendingLink ?: ""; pendingLink = null; return s }
+    private fun handleLink(intent: android.content.Intent?): Boolean {
+        if (intent == null) return false
+        val d = intent.data ?: return false
+        if (intent.action != android.content.Intent.ACTION_VIEW || d.scheme != "https" || d.host != "raazdar.app" || d.path != "/app") return false
+        val add = d.getQueryParameter("add") ?: ""
+        if (!Regex("^[A-Za-z0-9]{4,40}$").matches(add)) return false
+        pendingLink = JSONObject().put("add", add).toString(); return true
+    }
+
+    // ---- "Ring when closed": which notice opened the app ("call", "answer" or "msg") ----
+    @Volatile var pendingWake: String? = null
+    fun takeWake(): String { val s = pendingWake ?: ""; pendingWake = null; return s }
+    private fun handleWake(intent: android.content.Intent?) {
+        if (intent == null) return
+        val w = intent.getStringExtra(WakeService.EXTRA) ?: return
+        intent.removeExtra(WakeService.EXTRA)
+        if (w != "call" && w != "answer" && w != "msg") return
+        pendingWake = w
+        if (w != "msg" && Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) } // answer from the lock screen
+    }
+    fun wakeOn(url: String): Boolean {
+        val ok = WakeService.turnOn(this, url)
+        if (ok && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF) }
+        return ok
+    }
+    fun wakeState(): String {
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return JSONObject()
+            .put("on", WakeService.url(this).isNotEmpty())
+            .put("notif", nm?.areNotificationsEnabled() ?: false)
+            .put("battery", pm.isIgnoringBatteryOptimizations(packageName))
+            .put("fullscreen", if (Build.VERSION.SDK_INT >= 34) nm?.canUseFullScreenIntent() ?: false else true)
+            .toString()
+    }
+    /** "Don't let Android put Raazdar to sleep": without this, many phones cut the connection after a while. */
+    fun wakeBattery() {
+        try {
+            val i = if (checkSelfPermission(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) == PackageManager.PERMISSION_GRANTED)
+                android.content.Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            else android.content.Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            startActivity(i)
+        } catch (e: Exception) { try { startActivity(android.content.Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) { } }
+    }
+    /** Android 14+: "full-screen notifications" lets a call show over the lock screen. */
+    fun wakeFullScreen() {
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startActivity(android.content.Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
+            else startActivity(android.content.Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        } catch (e: Exception) { }
+    }
+    /** A call arrived while Raazdar is open but in the background: show the same ringing notice. */
+    fun callNote(on: Boolean) {
+        if (on) { if (!hasWindowFocus() || !isResumedNow) WakeService.showCall(this) } else WakeService.clear(this)
+    }
+    @Volatile private var isResumedNow = false
+
     private fun handleShare(intent: android.content.Intent?) {
         if (intent == null || (intent.action != android.content.Intent.ACTION_SEND && intent.action != android.content.Intent.ACTION_SEND_MULTIPLE)) return
         Thread {
@@ -131,7 +192,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         restoreIcon()
-        handleShare(intent)
+        handleShare(intent); handleLink(intent); handleWake(intent)
+        WakeService.start(this) // "Ring when closed": make sure the quiet connection is running
         ota = Ota(this); ota.boot() // signed instant updates: use a verified newer version if one was downloaded
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         WebView.setWebContentsDebuggingEnabled(false)
@@ -348,10 +410,12 @@ class MainActivity : Activity() {
             pendingMeshId?.let { mesh.start(it) }
         }
         pendingMeshId = null
+        if (requestCode == REQ_NOTIF) web.evaluateJavascript("window.onWakeState&&onWakeState()", null)
     }
 
     // ---------- panic: wipe everything, then ask Android to uninstall ----------
     fun panic() {
+        try { WakeService.turnOff(this) } catch (e: Exception) { }
         try { mesh.stop(); mesh.clear() } catch (e: Exception) { }
         try {
             web.clearCache(true); web.clearHistory(); web.clearFormData()
@@ -387,11 +451,19 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onPause() { super.onPause(); web.onPause() }
-    override fun onResume() { super.onResume(); web.onResume() }
-    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); handleShare(intent) }
+    override fun onPause() { isResumedNow = false; super.onPause(); web.onPause() }
+    override fun onResume() { super.onResume(); isResumedNow = true; web.onResume(); WakeService.clear(this) }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent); setIntent(intent); handleShare(intent)
+        val link = handleLink(intent); handleWake(intent)
+        if (link || pendingWake != null) web.evaluateJavascript("window.onNativeIntent&&onNativeIntent()", null)
+    }
     override fun onStart() { super.onStart(); watchRecording(true) }
-    override fun onStop() { watchRecording(false); super.onStop() }
+    override fun onStop() {
+        watchRecording(false)
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false) }
+        super.onStop()
+    }
 
     // ---- anti-scam device checks (nothing leaves the phone) ----
     private val remoteApps = linkedMapOf(
@@ -441,6 +513,7 @@ class MainActivity : Activity() {
         const val REQ_BT = 2
         const val REQ_VISIBLE = 3
         const val REQ_MIC = 4
+        const val REQ_NOTIF = 5
         const val CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob:; " +
             "connect-src 'self' http: https: ws: wss:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         fun q(s: String): String = JSONObject.quote(s)

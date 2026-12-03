@@ -37,6 +37,13 @@
         <intent><action android:name="android.accessibilityservice.AccessibilityService" /></intent>
     </queries>
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
+    <!-- "Ring when Raazdar is closed" (WakeService): a private connection to the Raazdar server, no Google -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:allowBackup="false"
@@ -52,6 +59,36 @@
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".WakeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Lets end-to-end encrypted Raazdar calls ring while the app is closed, using a private connection to Raazdar's own server instead of Google's push service" />
+        </service>
+        <receiver android:name=".WakeReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Raazdar links and QR codes (raazdar.app/app?add=…) open in the app. Verified by raazdar.app/.well-known/assetlinks.json -->
+        <activity-alias
+            android:name=".LinkTarget"
+            android:targetActivity=".MainActivity"
+            android:exported="true">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="raazdar.app" />
+                <data android:path="/app" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- "Share to Raazdar": a WhatsApp chat export (zip or txt, with or without media) or some text. -->
         <activity-alias

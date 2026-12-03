@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.27"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.28"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -573,7 +573,7 @@ function connect() {
       const cur = S.spks[S.spks.length - 1];
       if (m.spk !== cur.id) inbox.send(JSON.stringify({ t: "spk", spk: spkPublic(cur) }));
       if (!!S.staffMode !== !!m.staff) { S.staffMode = !!m.staff; S.staffServer = m.server || ""; persist(); staffBanner(); }
-      syncPush(); sendPass();
+      syncPush(); wakeSync(); sendPass();
       if (S.dl && (!m.dl || +m.dl.ts < +S.dl.ts)) inbox.send(JSON.stringify({ t: "devs", dl: S.dl })); // after a server restart
       else if (m.dl && (!S.dl || +m.dl.ts > +S.dl.ts)) { S.dl = { ts: +m.dl.ts, devs: m.dl.devs, sig: m.dl.sig }; persist(); }
     } else if (m.t === "msg") onEnvelope(m);
@@ -602,7 +602,7 @@ function connectDrop() {
   drop.onclose = () => { dropReady = false; setConn(); if (S && !wiping) setTimeout(connectDrop, 1500 + Math.random() * 2000); };
 }
 let retryT = null;
-const dropSend = (o) => drop.send(JSON.stringify({ t: "drop", to: o.to, mid: o.mid, env: o.env }));
+const dropSend = (o) => drop.send(JSON.stringify({ t: "drop", to: o.to, mid: o.mid, env: o.env, ...(o.ring && Date.now() - o.ring < 40e3 ? { ring: 1 } : {}) }));
 function flushOutbox() {
   if (!dropReady || !S) return;
   // never let one oversized message block the queue (the server would drop the connection)
@@ -655,6 +655,7 @@ async function post(c, body, local, convId) {
   let first = true;
   for (const t of tg) {
     const o = { to: addrOf(c.id, t.dev), mid: rid(16), env: await seal(c, body, t), local: first ? local : null, conv: convId || c.id };
+    if (body && ((body.k === "call" && body.t === "offer") || (body.k === "gcall" && body.t === "ring"))) o.ring = Date.now(); // a closed phone rings instead of "New message"
     if (o.env.length > MAX_ENV) throw new Error("Too large to send");
     first = false;
     S.outbox.push(o); persist();
@@ -1128,7 +1129,7 @@ function renderYou() {
       ${rowItem("shield", "Check a message or link", "Is it a scam? Checked on your phone", 'data-act="check"')}
       ${rowItem("bell", "Broadcast", "One message to many, sent privately", 'data-act="broadcast"')}
       ${rowItem("save", "Storage and data", "Space used, clear downloaded files", 'data-act="storage"')}
-      ${rowItem("bell", "Notifications", S.settings.push ? "On · never show names or text" : "Off · never show names or text", 'data-act="notif"')}
+      ${WAKE_OK() ? rowItem("bell", "Ring when closed", S.settings.wake && !TOR_ON() ? "On · calls ring, never show names or text" : S.settings.wake ? "Paused while Hide my IP is on" : "Off · tap to turn on", 'data-act="notif"') : rowItem("bell", "Notifications", S.settings.push ? "On · never show names or text" : "Off · never show names or text", 'data-act="notif"')}
       ${NATIVE && NATIVE.meshStatus ? rowItem("bt", "Offline Bluetooth mesh", "", 'data-act="mesh"') : ""}
     </div>
     <div class="card-h">About</div>
@@ -2736,7 +2737,8 @@ function permHelp(video, kinds, retry) {
   const mic = kinds.includes("mic"), cam = kinds.includes("cam");
   const what = mic && cam ? "microphone and camera" : cam ? "camera" : "microphone";
   const names = mic && cam ? "<b>Microphone</b> and <b>Camera</b>" : cam ? "<b>Camera</b>" : "<b>Microphone</b>";
-  const steps = !NATIVE ? `<ol class="small plist"><li>Tap the <b>🔒 lock</b> or <b>ⓘ</b> next to the web address</li><li>Set ${names} to <b>Allow</b></li><li>Come back and try again</li></ol>`
+  const steps = !NATIVE && IS_IOS ? `<ol class="small plist"><li>Tap <b>aA</b> (or the ☰ page menu) next to the web address</li><li>Tap <b>Website Settings</b></li><li>Set ${names} to <b>Allow</b></li><li>Come back and try again</li></ol>`
+    : !NATIVE ? `<ol class="small plist"><li>Tap the <b>🔒 lock</b> or <b>ⓘ</b> next to the web address</li><li>Set ${names} to <b>Allow</b></li><li>Come back and try again</li></ol>`
     : IOS_APP ? `<ol class="small plist"><li>Tap <b>Open Settings</b> below</li><li>Switch on ${names}</li><li>Come back to Raazdar and try again</li></ol>`
     : `<ol class="small plist"><li>Tap <b>Open Settings</b> below</li><li>Tap <b>Permissions</b></li><li>Set ${names} to <b>Allow</b></li><li>Come back to Raazdar and try again</li></ol>`;
   modal(`Allow the ${what}`, `<p>Raazdar needs your ${what} for ${video ? "video" : "voice"} calls, but it's switched off for Raazdar on this ${NATIVE ? "phone" : "browser"}.</p>${steps}<p class="muted small">Raazdar only uses them during calls and voice messages.</p>`,
@@ -2793,6 +2795,7 @@ function ringStart() {
 }
 function ringStop() {
   clearInterval(ringT); ringT = null; try { navigator.vibrate && navigator.vibrate(0); } catch {}
+  if (NATIVE && NATIVE.callNote) try { NATIVE.callNote(false); } catch {}
   if (NATIVE && NATIVE.ring) try { NATIVE.ring(false); } catch {}
 }
 function ringBackStart() { // what the caller hears while the other phone rings
@@ -2837,6 +2840,8 @@ function onCallSignal(c, b) {
     }
     call = { id, peer: c.id, video: !!b.video, out: false, offer: String(b.sdp || "").slice(0, 20000), t0: 0 };
     showCall(`Incoming ${kind}`, true); ringStart(); notify(`Incoming ${kind}`);
+    if (wakeAnswer > Date.now()) { wakeAnswer = 0; setTimeout(() => { if (call && call.id === id && !call.t0) acceptCall(); }, 300); } // "Answer" was tapped on the notice
+    else if (document.hidden && NATIVE && NATIVE.callNote) try { NATIVE.callNote(true); } catch {}
     callSignal(c, { t: "ringing", id }).catch(() => {}); // the caller's screen switches from "Calling…" to "Ringing…"
     call.timeout = setTimeout(() => { if (call && call.id === id && !call.t0) endCall("Missed call", true); }, 45000);
     return;
@@ -2920,6 +2925,19 @@ function endCall(text, missed) {
   $("#call-btns-in").classList.add("hidden"); $("#call-btns-live").classList.add("hidden");
   $("#call-pill").classList.add("hidden");
   setTimeout(() => { if (!call) { $("#call").classList.add("hidden"); $("#call-remote").srcObject = null; $("#call-local").srcObject = null; $("#call-sound").srcObject = null; $("#call-tapsound").classList.add("hidden"); } }, 1300);
+  if (k.t0 && IS_IOS && !NATIVE && S && !S.settings.iosPermTip) setTimeout(iosPermTip, 1600);
+}
+// iPhone in Safari asks for the microphone (and camera) on every call unless the site is set to Allow.
+// Shown once, after the first call that worked. The iPhone app asks only once, like any app.
+function iosPermTip() {
+  if (call || gcall || !S || !$("#modal").classList.contains("hidden")) return;
+  S.settings.iosPermTip = 1; persist();
+  modal("Stop iPhone asking every call", STANDALONE
+    ? `<p class="small">When Raazdar is opened from the Home Screen, iPhone asks for the microphone and camera again each time you open it. That's Apple's rule for websites, and no website can change it.</p><p class="small">The <b>Raazdar iPhone app</b> (coming to the App Store) asks only once.</p>`
+    : `<p class="small">Safari asks for the microphone and camera on every call unless you allow them for Raazdar once:</p>
+      <ol class="small plist"><li>Tap <b>aA</b> (or the ☰ page menu) next to the web address</li><li>Tap <b>Website Settings</b></li><li>Set <b>Camera</b> and <b>Microphone</b> to <b>Allow</b></li></ol>
+      <p class="small muted">This is only for raazdar.app, not other websites. The Raazdar iPhone app (coming to the App Store) asks only once.</p>`,
+    [["OK", () => {}, "primary"]]);
 }
 // Earpiece vs loudspeaker. Voice calls start on the earpiece and video calls on the speaker, like a normal phone.
 // Start the other person's sound; if the phone blocks it, retry and offer a button to tap.
@@ -3098,7 +3116,8 @@ async function syncPush() {
     let sub = await reg.pushManager.getSubscription();
     if (sub) { const cur = sub.options && sub.options.applicationServerKey ? toB64u(new Uint8Array(sub.options.applicationServerKey)) : ""; if (cur !== key) { await sub.unsubscribe(); sub = null; } }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
-    if (inbox && inbox.readyState === 1 && ready) inbox.send(JSON.stringify({ t: "push", endpoint: sub.endpoint }));
+    const keys = (sub.toJSON && sub.toJSON().keys) || null; // the server encrypts "call"/"msg" to these, so Apple/Google can't read it
+    if (inbox && inbox.readyState === 1 && ready) inbox.send(JSON.stringify({ t: "push", endpoint: sub.endpoint, ...(keys && keys.p256dh && keys.auth ? { keys: { p256dh: keys.p256dh, auth: keys.auth } } : {}) }));
   } catch {}
 }
 async function pushOff() {
@@ -3107,11 +3126,13 @@ async function pushOff() {
   try { if (inbox && ready) inbox.send(JSON.stringify({ t: "push", endpoint: null })); } catch {}
 }
 function enableNotifs() {
+  if (WAKE_OK()) return wakeDialog();
+  if (IOS_APP) return modal("Notifications", `<p class="small">In the iPhone app, calls and messages will ring when Raazdar is closed from the App Store version (it needs Apple's push service, which is set up with the App Store listing).</p><p class="small muted">Until then, keep Raazdar open for calls, or use Raazdar from the Home Screen in Safari with notifications on.</p>`, [["OK", () => {}]]);
   if (!("Notification" in window) && !CAN_PUSH) return toast("Notifications aren't supported in this browser");
   const on = !!S.settings.push && Notification.permission === "granted";
   const iosNote = IS_IOS && !STANDALONE ? `<p class="small warn">On iPhone, first add Raazdar to your Home Screen (Share → Add to Home Screen), then open it from there and turn this on.</p>` : "";
   modal("Notifications", `<p class="small">Get told when a message arrives, even when Raazdar is closed.</p>
-    <div class="kv"><b>Shows</b><span>Only “New activity”. Never a name, ID or message text.</span><b>How</b><span>Our server sends an empty wake-up signal through Apple's, Google's or Mozilla's push service. They learn only that something arrived, not who sent it or what it says.</span></div>${iosNote}
+    <div class="kv"><b>Shows</b><span>Only “Incoming Raazdar call” or “New message”. Never a name, ID or message text.</span><b>How</b><span>Our server sends a wake-up signal through Apple's, Google's or Mozilla's push service, encrypted so that they can't read even that. They learn only that something arrived, not who sent it or what it says.</span></div>${iosNote}
     <p class="small muted">Status: ${on ? "<b>On</b>" : "Off"}</p>`,
     [[on ? "Turn off" : "Turn on", async () => {
       if (on) { await pushOff(); return toast("Notifications off"); }
@@ -3121,6 +3142,74 @@ function enableNotifs() {
       S.settings.push = true; persist(); await syncPush(); toast("On. Notifications never show names or text");
     }, "primary"], ["Close", () => {}]]);
 }
+
+// ---------------- Android app: ring when Raazdar is closed (no Google) ----------------
+// The app keeps a quiet private connection to the Raazdar server (see WakeService.kt). When a call or message
+// waits, the server sends one word ("call" or "msg"). Off while Hide my IP is on: that connection isn't via Tor.
+const WAKE_OK = () => !!(NATIVE && NATIVE.wakeOn && NATIVE.wakeState);
+const wakeInfo = () => { try { return JSON.parse(NATIVE.wakeState()) || {}; } catch { return {}; } };
+function wakeSync() {
+  if (!WAKE_OK() || !S || !inbox || inbox.readyState !== 1 || !ready) return;
+  const st = wakeInfo(), base = BASE();
+  if (S.settings.wake && !TOR_ON() && /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$)/.test(base)) { // (the app itself accepts https only)
+    if (!S.wakeTok) { S.wakeTok = toB64u(rand(32)); persist(); }
+    inbox.send(JSON.stringify({ t: "wake", token: S.wakeTok }));
+    try { NATIVE.wakeOn(base + "/api/wake/" + S.wakeTok); } catch {}
+  } else if (st.on || S.wakeTok) {
+    try { NATIVE.wakeOff(); } catch {}
+    if (S.wakeTok) { inbox.send(JSON.stringify({ t: "wake", token: null })); delete S.wakeTok; persist(); }
+  }
+}
+let wakeAsk = false;
+function wakeNext() { // after notifications are allowed: let Raazdar run in the background (many phones cut it otherwise)
+  if (!wakeAsk) return; wakeAsk = false;
+  const st = wakeInfo(); if (!st.battery) try { NATIVE.wakeBattery(); } catch {}
+}
+window.onWakeState = () => { wakeNext(); if (!$("#modal").classList.contains("hidden") && $("#modal").dataset.k === "wake") wakeDialog(); };
+function wakeDialog() {
+  const st = wakeInfo(), on = !!S.settings.wake, tor = TOR_ON();
+  const yes = (b) => (b ? "✓ Yes" : "✗ No");
+  modal("Ring when Raazdar is closed", `<p class="small">Calls ring like a normal phone call and new messages show a notice, even when Raazdar is closed or locked.</p>
+    <div class="kv"><b>Shows</b><span>“Incoming Raazdar call” or “New message”. Never a name, ID or message text.</span><b>How</b><span>A quiet private connection to the Raazdar server. No Google, no Apple. Uses very little battery.</span></div>
+    ${tor ? `<p class="small warn">Paused while <b>Hide my IP</b> is on: this connection doesn't go through Tor, so it would show your IP to our server. Keep Raazdar open for calls, or turn Hide my IP off.</p>` : ""}
+    ${on && !tor ? `<div class="kv"><b>Notifications allowed</b><span>${yes(st.notif)}</span><b>Runs in background</b><span>${yes(st.battery)}</span><b>Shows over lock screen</b><span>${yes(st.fullscreen)}</span></div>
+    ${!st.notif || !st.battery || !st.fullscreen ? `<p class="small">For calls to ring every time, switch on anything marked ✗.</p>` : `<p class="small">All set ✓</p>`}` : ""}
+    <p class="small muted">Android shows a small “Ready for calls” notice while this is on. You can hide it: long-press it → turn off “Ready for calls”.</p>`,
+    on ? [...(!tor && !st.notif ? [["Allow notifications", () => { try { NATIVE.openSettings(); } catch {} }, "primary"]] : []),
+          ...(!tor && !st.battery ? [["Allow in background", () => { try { NATIVE.wakeBattery(); } catch {} }, st.notif ? "primary" : "ghost"]] : []),
+          ...(!tor && !st.fullscreen ? [["Allow over lock screen", () => { try { NATIVE.wakeFullScreen(); } catch {} }]] : []),
+          ["Turn off", () => { S.settings.wake = false; persist(); wakeSync(); renderYou(); toast("Ring when closed: off"); }, "danger"], ["Close", () => {}]]
+       : [["Turn on", () => wakeTurnOn(), "primary"], ["Not now", () => {}]]);
+  $("#modal").dataset.k = "wake";
+}
+function wakeTurnOn() {
+  S.settings.wake = true; persist(); renderYou();
+  if (TOR_ON()) return toast("Saved. It starts when Hide my IP is off");
+  wakeAsk = true; wakeSync();
+  setTimeout(() => { if (wakeInfo().notif) wakeNext(); }, 900); // notifications already allowed: go straight to the battery step
+  toast("On. Calls will ring when Raazdar is closed");
+}
+function wakeOffer() { // once, after the update: most people expect calls to ring like WhatsApp
+  if (!WAKE_OK() || !S || S.settings.wake !== undefined || TOR_ON() || S.guest) return;
+  if (!$("#modal").classList.contains("hidden") || call || gcall) return setTimeout(wakeOffer, 20e3);
+  modal("Hear calls when Raazdar is closed?", `<p class="small">Turn this on and calls ring like a normal phone call, even when Raazdar is closed. New messages show “New message”, never a name or text.</p><p class="small muted">It uses a quiet private connection to the Raazdar server, not Google. You can change it in You → Ring when closed.</p>`,
+    [["Turn on", () => wakeTurnOn(), "primary"], ["Not now", () => { S.settings.wake = false; persist(); renderYou(); }]]);
+  $("#modal").dataset.k = "wake";
+}
+// What opened the app: a call notice ("call", or "answer" = answer it straight away) or a Raazdar link / QR code.
+let wakeAnswer = 0;
+function takeNative() {
+  if (!NATIVE || !S) return;
+  try {
+    const w = NATIVE.takeWake ? String(NATIVE.takeWake() || "") : "";
+    if (w === "answer") { if (call && !call.out && !call.t0) acceptCall(); else wakeAnswer = Date.now() + 40e3; }
+  } catch {}
+  try {
+    const l = NATIVE.takeLink ? String(NATIVE.takeLink() || "") : "";
+    if (l) { const o = JSON.parse(l); if (o.add) { if (o.add === S.me.id) toast("That's your own Raazdar ID"); else addContact(o.add).catch((e) => toast(e.message)); } }
+  } catch {}
+}
+window.onNativeIntent = () => { if (S && started) takeNative(); };
 
 // ---------------- move to a new device ----------------
 function moveDialog() {
@@ -3458,6 +3547,7 @@ async function start() {
   if (!started) { started = true; setInterval(sweep, 5000); setInterval(() => maintainKeys().catch(() => {}), 3600e3); scheduleNoise(); }
   const add = new URLSearchParams(location.search).get("add");
   if (add) { history.replaceState(null, "", "/app"); addContact(add).catch((e) => toast(e.message)); }
+  takeNative(); setTimeout(wakeOffer, 4000);
 }
 
 // ---------------- Raazdar Plus & Raazdar Work ----------------

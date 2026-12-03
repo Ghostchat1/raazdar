@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <!-- Notification icon: the Raazdar bubble with its keyhole cut out (Android draws it in one colour) -->
+    <group android:scaleX="1.15" android:scaleY="1.15" android:pivotX="256" android:pivotY="262">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M168 112H344A64 64 0 0 1 408 176V296A64 64 0 0 1 344 360H236L172 408C164 414 154 408 156 398L164 360H168A64 64 0 0 1 104 296V176A64 64 0 0 1 168 112Z M238 249.7A40 40 0 1 1 274 249.7L288 308Q290 318 280 318H232Q222 318 224 308Z" />
+    </group>
+</vector>

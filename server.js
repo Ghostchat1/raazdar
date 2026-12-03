@@ -165,19 +165,68 @@ function loadVapid() {
 }
 loadVapid();
 const validPushUrl = (u) => { try { const x = new URL(u); return x.protocol === "https:" && PUSH_HOSTS.test(x.hostname) && u.length < 800; } catch { return false; } };
+// Signing certificates of the official Android app (the APK key; add Google Play's app-signing key here once on Play).
+const ANDROID_CERTS = ["7D:9F:64:47:32:76:9B:E5:71:C2:A0:63:15:16:8A:84:4E:CA:64:34:CA:54:77:7B:28:63:CC:51:D1:13:60:CF"]
+  .concat(String(process.env.ANDROID_CERTS || "").split(",").map((x) => x.trim().toUpperCase()).filter((x) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(x)));
 const lastPush = new Map();
-function sendPush(id) {
-  const u = db.users[id]; if (!u || !u.push) return;
-  const now = Date.now(); if (now - (lastPush.get(id) || 0) < 20000) return; lastPush.set(id, now);
+// Web push payloads are encrypted for the phone (RFC 8291), so Apple/Google/Mozilla can't read them.
+// The payload is only {"k":"call"} or {"k":"msg"}: never a name, ID or text.
+function pushPayload(keys, obj) {
+  const ua = Buffer.from(String(keys.p256dh), "base64url"), auth = Buffer.from(String(keys.auth), "base64url");
+  if (ua.length !== 65 || ua[0] !== 4 || auth.length !== 16) return null;
+  const ecdh = crypto.createECDH("prime256v1"); ecdh.generateKeys();
+  const as = ecdh.getPublicKey(), secret = ecdh.computeSecret(ua), salt = crypto.randomBytes(16);
+  const ikm = Buffer.from(crypto.hkdfSync("sha256", secret, auth, Buffer.concat([Buffer.from("WebPush: info\0"), ua, as]), 32));
+  const cek = Buffer.from(crypto.hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: aes128gcm\0"), 16));
+  const nonce = Buffer.from(crypto.hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: nonce\0"), 12));
+  const c = crypto.createCipheriv("aes-128-gcm", cek, nonce);
+  const body = Buffer.concat([c.update(Buffer.concat([Buffer.from(JSON.stringify(obj)), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+  const head = Buffer.alloc(21); salt.copy(head, 0); head.writeUInt32BE(4096, 16); head[20] = 65;
+  return Buffer.concat([head, as, body]);
+}
+// A call rings at once (at most every 3 s); other activity wakes the phone at most every 20 s.
+function sendPush(id, ring) {
+  const u = db.users[id]; if (!u) return;
+  const now = Date.now(), k = ring ? id + "!" : id;
+  if (now - (lastPush.get(k) || 0) < (ring ? 3000 : 20000)) return; lastPush.set(k, now);
+  wakeSend(u, ring ? "call" : "msg");
+  if (!u.push) return;
   try {
     const url = new URL(u.push), enc64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
     const unsigned = enc64({ typ: "JWT", alg: "ES256" }) + "." + enc64({ aud: url.origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: "mailto:privacy@raazdar.app" });
     const jwt = unsigned + "." + crypto.sign("sha256", Buffer.from(unsigned), { key: vapid.key, dsaEncoding: "ieee-p1363" }).toString("base64url");
-    const req = https.request(url, { method: "POST", timeout: 10000, headers: { TTL: "86400", Urgency: "high", "Content-Length": 0, Authorization: `vapid t=${jwt}, k=${vapid.pub}` } }, (res) => {
-      res.resume(); if (res.statusCode === 404 || res.statusCode === 410) { if (db.users[id]) delete db.users[id].push; }
+    let body = null; try { if (u.pushKeys) body = pushPayload(u.pushKeys, { k: ring ? "call" : "msg" }); } catch { body = null; }
+    const headers = { TTL: ring ? "60" : "86400", Urgency: "high", "Content-Length": body ? body.length : 0, Authorization: `vapid t=${jwt}, k=${vapid.pub}` };
+    if (body) { headers["Content-Encoding"] = "aes128gcm"; headers["Content-Type"] = "application/octet-stream"; }
+    const req = https.request(url, { method: "POST", timeout: 10000, headers }, (res) => {
+      res.resume(); if (res.statusCode === 404 || res.statusCode === 410) { if (db.users[id]) { delete db.users[id].push; delete db.users[id].pushKeys; } }
     });
-    req.on("error", () => {}); req.on("timeout", () => req.destroy()); req.end();
+    req.on("error", () => {}); req.on("timeout", () => req.destroy()); req.end(body || undefined);
   } catch {}
+}
+// ---------- "Ring when closed" for the Android app, without Google ----------
+// The app keeps one quiet connection open to GET /api/wake/<secret>. When a call or message waits, the
+// server writes one word ("call" or "msg") down it. The server stores only a hash of the secret.
+const WAKE_RE = /^[A-Za-z0-9_-]{32,64}$/, MAX_WAKE = MAX_CONNS;
+const wakeConns = new Map(); // hash -> response
+const wakeHash = (t) => crypto.createHash("sha256").update("rz-wake|" + t).digest("hex");
+function wakeSend(u, what) {
+  const res = u && u.wake && wakeConns.get(u.wake); if (!res) return;
+  try { res.write("data: " + what + "\n\n"); } catch {}
+}
+function wakeOpen(req, res, token) {
+  if (!WAKE_RE.test(token)) { res.writeHead(404); return res.end(); }
+  const h = wakeHash(token);
+  if (!Object.values(db.users).some((u) => u.wake === h)) { res.writeHead(404, { "Cache-Control": "no-store" }); return res.end(); }
+  if (wakeConns.size >= MAX_WAKE && !wakeConns.has(h)) { res.writeHead(503, { "Retry-After": "600" }); return res.end(); }
+  const old = wakeConns.get(h); if (old) try { old.end(); } catch {}
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", "X-Accel-Buffering": "no" });
+  res.write(": ok\n\n");
+  wakeConns.set(h, res);
+  const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch {} }, 25000);
+  const close = () => { clearInterval(ping); if (wakeConns.get(h) === res) wakeConns.delete(h); };
+  req.on("close", close); res.on("error", close);
+  if (req.socket) req.socket.setTimeout(0);
 }
 
 // ---------- move to a new device: one-time, double-encrypted handover blobs ----------
@@ -981,6 +1030,11 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, okMem ? 200 : 503, { ok: okMem });
     }
     if (req.method === "GET" && url.pathname === "/api/vapid") return sendJson(res, 200, { key: vapid.pub });
+    if (req.method === "GET" && url.pathname.startsWith("/api/wake/")) return wakeOpen(req, res, url.pathname.slice(10));
+    if (req.method === "GET" && url.pathname === "/.well-known/assetlinks.json") { // raazdar.app/app links open in the Android app
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "max-age=3600" });
+      return res.end(JSON.stringify([{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "app.raazdar", sha256_cert_fingerprints: ANDROID_CERTS } }]));
+    }
     if (req.method === "GET" && url.pathname === "/.well-known/security.txt") { // RFC 9116: how to report a vulnerability
       res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "max-age=86400" });
       return res.end("Contact: mailto:privacy@raazdar.app\nExpires: 2027-11-30T00:00:00.000Z\nPreferred-Languages: en, hi\nPolicy: https://github.com/raazdarapp/raazdar/blob/main/SECURITY.md\nCanonical: https://raazdar.app/.well-known/security.txt\n");
@@ -1114,7 +1168,7 @@ wss.on("connection", (ws) => {
         q.push({ mid: m.mid, env: m.env, exp: now + QUEUE_TTL }); queueBytes += m.env.length; save();
         if (plans) { dayRec().env++; dailyDirty = true; }
         deliver(to, { t: "msg", mid: m.mid, env: m.env });
-        if (!online.has(to) && !toDev) sendPush(to);
+        if (!online.has(to) && !toDev) sendPush(to, m.ring === 1);
       }
       return ws.send(JSON.stringify({ t: "queued", mid: m.mid }));
     }
@@ -1143,7 +1197,17 @@ wss.on("connection", (ws) => {
     }
     if (m.t === "push") { // opt-in wake-up notifications; null = turn off
       const u = db.users[ws.uid]; if (!u) return;
-      if (m.endpoint === null) delete u.push; else if (validPushUrl(String(m.endpoint || ""))) u.push = String(m.endpoint);
+      if (m.endpoint === null) { delete u.push; delete u.pushKeys; } else if (validPushUrl(String(m.endpoint || ""))) {
+        u.push = String(m.endpoint);
+        const k = m.keys || {};
+        if (typeof k.p256dh === "string" && typeof k.auth === "string" && k.p256dh.length < 120 && k.auth.length < 40) u.pushKeys = { p256dh: k.p256dh, auth: k.auth }; else delete u.pushKeys;
+      }
+      save(); return;
+    }
+    if (m.t === "wake") { // Android app: ring when closed (null = off). Only a hash of the secret is kept.
+      const u = db.users[ws.uid]; if (!u) return;
+      if (m.token === null) { const c = u.wake && wakeConns.get(u.wake); if (c) try { c.end(); } catch {} delete u.wake; }
+      else if (WAKE_RE.test(String(m.token || ""))) u.wake = wakeHash(String(m.token));
       save(); return;
     }
     if (m.t === "spk") { // rotate signed prekey (forward secrecy)
