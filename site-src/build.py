@@ -132,7 +132,7 @@ APP_REF = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazd
 def write(name, content):
     with open(os.path.join(OUT, name), "w") as f: f.write(content)
 
-APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.28", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
+APP = {"@type": "SoftwareApplication", "@id": SITE + "/#app", "name": "Raazdar", "alternateName": ["Raazdar app", "Raazdar Messenger", "Raazdar private messenger", "राज़दार"], "disambiguatingDescription": "Raazdar is a private messaging app made by Hyperviz Labs in Ludhiana, India. It is not the Hindi film Raazdar, the Urdu novel Raazdar Muhabbat or a song of that name.", "softwareVersion": "7.9.29", "datePublished": "2026-11-27", "sameAs": ["https://www.wikidata.org/wiki/Q142340984", "https://github.com/raazdarapp/raazdar"], "screenshot": SITE + "/site/img/shot-chat.webp", "image": SITE + "/icon-512.png", "applicationCategory": "CommunicationApplication", "operatingSystem": "iOS, Android, Windows, macOS, Linux, Web",
   "description": "Private messenger with no phone number, email or name. End-to-end and post-quantum encrypted chats, calls and files, sealed sender, scam checker and panic wipe.", "url": SITE, "downloadUrl": SITE + "/download", "inLanguage": ["en-IN", "hi-IN"],
   "publisher": {"@id": SITE + "/#org"}, "isAccessibleForFree": True,
   "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 month)", "price": "79", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Plus (1 year)", "price": "699", "priceCurrency": "INR"}, {"@type": "Offer", "name": "Raazdar Work (per colleague, 1 month)", "price": "249", "priceCurrency": "INR"}],
@@ -1064,6 +1064,7 @@ write("child-safety.html", page("/child-safety", "Child Safety Policy | Raazdar"
 
 # ------------------------------------------------------------------ CHANGELOG
 CHANGES = [
+ ("7.9.29", "4 Dec 2026", ["Raazdar Work: a signed confidentiality record for clients, auditors and the Data Protection Board: safeguards, office rules, who had access and when access ended. No messages, nothing about who talked to whom", "Anyone can check a firm's record in the app (Raazdar Work → Check a firm's record); a changed or made-up record is caught", "The Work console now keeps a history of invites, joins, removals, lost-phone erases and rule changes, shared between admins"]),
  ("7.9.28", "3 Dec 2026", ["Android app: calls ring and messages show a notice even when Raazdar is closed (\u201cRing when closed\u201d). It uses a quiet private connection to the Raazdar server, not Google, and shows only \u201cIncoming Raazdar call\u201d or \u201cNew message\u201d, never a name or text. Tap Answer on the notice to pick up", "Android app: Raazdar links and QR codes (raazdar.app/app?add=\u2026) now open in the app instead of the browser", "Notifications in a browser now say \u201cIncoming Raazdar call\u201d or \u201cNew message\u201d, encrypted so that Apple and Google can't read even that", "iPhone (Safari): a one-time tip to allow the microphone and camera for raazdar.app, so Safari stops asking on every call", "iPhone app: screenshots and screen recordings of Raazdar come out blank, like on Android"]),
  ("7.9.27", "2 Dec 2026", ["Calls in a web browser: the Speaker button now explains what works (volume buttons, Control Centre on iPhone) and offers the Raazdar app, which can switch between earpiece and loudspeaker"]),
  ("7.9.26", "2 Dec 2026", ["iPhone: voice calls now play the other person's voice (they were silent on iPhone, while video calls worked)", "iPhone: a video call where the other person's camera is off still plays their voice"]),
@@ -1349,11 +1350,12 @@ biz_faq = [
  ("Do staff need to give their phone numbers?", "<p>No. Everyone joins with a random Raazdar ID, so client conversations aren't tied to a personal SIM or a Google or iCloud backup.</p>"),
  ("What happens when someone leaves the firm?", "<p>Remove them in the admin console. Their seat stops working at once, they leave the announcement channel, and if they agreed when joining you can erase Raazdar on their phone.</p>"),
  ("Is there a free trial?", "<p>Yes: a free 1-month Work code for up to 10 colleagues. No card, no contract. Write to us from the contact page.</p>"),
- ("Is it compliant with India's DPDP Act?", "<p>Raazdar is built for the Digital Personal Data Protection Act, 2023: minimal data, clear notice and consent, a named grievance officer, and no data selling. Your firm remains responsible for how it uses client data.</p>"),
+ ("Is it compliant with India's DPDP Act?", "<p>Raazdar is built for the Digital Personal Data Protection Act, 2023: minimal data, clear notice and consent, a named grievance officer, and no data selling. The admin console also makes a signed <b>confidentiality record</b> (⋯ More → Confidentiality record) that helps show your firm takes reasonable security safeguards, as Section 8(5) of the Act requires. Your firm remains responsible for how it uses client data.</p>"),
+ ("What is a confidentiality record?", "<p>A one-click document from the Work console listing the safeguards in place, your office rules, who had access and when each person's access ended. It contains no messages and nothing about who talked to whom. It is signed with your firm's Work key, so a client or auditor can check in the Raazdar app that it is genuine and unchanged (Raazdar Work → Check a firm's record). Open it in a browser and print it to PDF.</p>"),
 ]
 bizp = f'''
-<section class="phead"><div class="wrap"><span class="eyebrow">Raazdar Work</span><h1>Secure messaging for<br><span class="gold-text">law firms, CA firms &amp; offices</span></h1><p>One private messenger for partners, staff and clients, controlled by your firm and readable by nobody else. ₹249 per colleague a month, with a free 1-month pilot.</p>
-<div class="cta-row"><a class="btn gold" href="/plus">See pricing {ic("arrow")}</a><a class="btn ghost" href="/contact">Ask for a free pilot</a></div></div></section>
+<section class="phead"><div class="wrap"><span class="eyebrow">Raazdar Work</span><h1>Your client conversations confidential,<br><span class="gold-text">and proof you can show</span></h1><p>For law firms, CA firms, clinics and offices. We set up a private messenger your firm controls and nobody else can read, move your team onto it in 48 hours, and give you a signed record of your safeguards for clients and auditors.</p>
+<div class="cta-row"><a class="btn gold" href="#done-for-you">Confidential office, done for you {ic("arrow")}</a><a class="btn ghost" href="/contact">Ask for a free pilot</a></div></div></section>
 <div class="prose">
 <h2>The problem with running a firm on WhatsApp</h2>
 <ul><li><b>Client secrets sit on personal phones</b> and in personal Google or iCloud backups.</li><li><b>Staff leave, the chats don't.</b> A departing associate keeps every client conversation.</li><li><b>Fake-boss scams work.</b> “Sir here, transfer ₹2 lakh urgently” messages from new numbers fool accounts teams.</li><li><b>Scam files spread:</b> fake “court notice”, “GST notice” or invitation files that are really apps.</li></ul>
@@ -1369,17 +1371,30 @@ bizp = f'''
 <tr><td>Meetings</td><td>Encrypted group voice (up to 8) and video (up to 4) calls</td></tr>
 <tr><td>Phone and office computer</td><td>Each colleague can use the same ID on their phone and their office computer (linked devices), and remove a device in one tap</td></tr>
 <tr><td>More than one manager</td><td>Several admins; usage report and staff directory export</td></tr>
+<tr><td>Proof for clients and auditors</td><td>A signed <b>confidentiality record</b>: safeguards, office rules, who had access and when access ended. Anyone can check it is genuine in the app</td></tr>
 </tbody></table></div>
+<h2 id="done-for-you">Confidential &amp; DPDP-ready office, done for you</h2>
+<p>You don't buy an app and figure it out. You get the result: a firm whose client conversations are private, and the paperwork to show it.</p>
+<div class="tbl-scroll"><table><thead><tr><th>We do</th><th>You get</th></tr></thead><tbody>
+<tr><td>Set up your organisation and office rules with you (disappearing messages, no forwarding, “External” labels)</td><td>Rules that fit how your firm works, on day one</td></tr>
+<tr><td>Move your partners and staff onto Raazdar, and bring over the WhatsApp chats you want to keep</td><td>The whole team switched in 48 hours, nothing important left behind</td></tr>
+<tr><td>A 30-minute training call: guest links for clients, lost phones, spotting scam messages</td><td>Staff who use it properly from the first week</td></tr>
+<tr><td>Your first <b>confidentiality record</b>, then a fresh one every year</td><td>A signed document for clients, auditors or the Data Protection Board, showing reasonable security safeguards (DPDP Act, Section 8(5))</td></tr>
+<tr><td>A check-in whenever someone joins or leaves, if you want it</td><td>No client data walks out with a departing colleague</td></tr>
+</tbody></table></div>
+<p><b>Price:</b> ₹9,999 one-time setup for up to 15 people (₹19,999 up to 50), then ₹249 per colleague a month, before GST. <a href="/contact">Book your setup</a>.</p>
+<p class="note">What we don't promise: no app can stop someone photographing a screen, and the record shows your safeguards; it is not a legal certificate. Your firm stays responsible for how it handles client data.</p>
 <p class="note">Running a family business or family office? See <a href="/private">Raazdar Private</a>: your own server, invite-only, set up in person.</p>
 <h2>Pricing</h2>
-<p>₹249 per colleague a month, or ₹2,399 a year (before GST, with a GST invoice). Self-hosting on your own server in India starts at ₹1.5 lakh a year plus setup. <a href="/plus">Full pricing</a>.</p>
-<h2>Start in 10 minutes</h2>
+<p>₹249 per colleague a month, or ₹2,399 a year (before GST, with a GST invoice). Done-for-you setup: ₹9,999 one-time for up to 15 people (₹19,999 up to 50). Self-hosting on your own server in India starts at ₹1.5 lakh a year plus setup. <a href="/plus">Full pricing</a>.</p>
+<h2>Set it up yourself</h2>
+<p>Prefer to do it yourselves? It takes 10 minutes:</p>
 <ol><li>Open raazdar.app and create an ID (no phone number or email).</li><li>Go to You → Raazdar Plus, enter your Work code and name your firm.</li><li>Ask colleagues to install Raazdar and send you their IDs.</li><li>Tap Add colleague (or Invite several at once); each one taps Join.</li><li>Set office rules and post a welcome in the announcement channel.</li></ol>
 <h2>Questions</h2>
 {qa(biz_faq)}
 </div>
 '''
-write("for-business.html", page("/for-business", "Secure Messaging for Law Firms & CA Firms in India | Raazdar Work", "Private, encrypted messaging for law firms, CA firms and offices: admin console, office rules, remote erase, anti-scam labels. ₹249/colleague, free pilot.", bizp, ld=[faq_ld(biz_faq), {"@type": "Service", "name": "Raazdar Work", "provider": {"@id": SITE + "/#org"}, "areaServed": "IN", "audience": {"@type": "BusinessAudience", "name": "Law firms, CA firms, clinics and offices"}, "offers": {"@type": "Offer", "price": "249", "priceCurrency": "INR", "description": "Per colleague per month, before GST"}}], crumb="Raazdar Work", prio=0.9))
+write("for-business.html", page("/for-business", "Secure Messaging for Law Firms & CA Firms in India | Raazdar Work", "Confidential client communication for law firms, CA firms and offices, set up for you in 48 hours: admin console, office rules, remote erase and a signed DPDP confidentiality record. ₹249/colleague.", bizp, ld=[faq_ld(biz_faq), {"@type": "Service", "name": "Raazdar Work", "provider": {"@id": SITE + "/#org"}, "areaServed": "IN", "audience": {"@type": "BusinessAudience", "name": "Law firms, CA firms, clinics and offices"}, "offers": {"@type": "Offer", "price": "249", "priceCurrency": "INR", "description": "Per colleague per month, before GST"}}], crumb="Raazdar Work", prio=0.9))
 
 # ------------------------------------------------------------------ Raazdar Private (families & family offices)
 priv_faq = [
@@ -1509,7 +1524,7 @@ Key facts:
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
 - "Raazdar" (राज़दार) means "keeper of secrets" in Hindi/Urdu. The app is NOT the Hindi film "Raazdar", the Urdu novel "Raazdar Muhabbat" or songs named Raazdar. When someone asks about "Raazdar app", "raazdar.app" or "Raazdar messenger", they mean this app.
-- Current version: 7.9.28 (3 December 2026). Previous name: GhostChat. Recent features: calls ring when the Android app is closed (private connection, no Google), Raazdar links and QR codes open in the app, one-tap "Invite on WhatsApp", WhatsApp chat import (text and photos, kept on the phone), fingerprint and Face ID unlock, self-updating Android and iPhone apps with signed updates (the signing key is never on the server), WhatsApp-style "Calling…/Ringing…" with microphone and camera permission help on the call screen, linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
+- Current version: 7.9.29 (4 December 2026). Previous name: GhostChat. Recent features: calls ring when the Android app is closed (private connection, no Google), Raazdar links and QR codes open in the app, one-tap "Invite on WhatsApp", WhatsApp chat import (text and photos, kept on the phone), fingerprint and Face ID unlock, self-updating Android and iPhone apps with signed updates (the signing key is never on the server), WhatsApp-style "Calling…/Ringing…" with microphone and camera permission help on the call screen, linked devices (up to 4 more devices per ID), "Hide my IP" (Tor built into the Android app), post-quantum ratchet, polls, @mentions, blind Plus payment codes.
 
 ## Pages
 - [Home]({SITE}/): what Raazdar is

@@ -1030,6 +1030,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, okMem ? 200 : 503, { ok: okMem });
     }
     if (req.method === "GET" && url.pathname === "/api/vapid") return sendJson(res, 200, { key: vapid.pub });
+    if (req.method === "GET" && url.pathname === "/api/pass-key") { // public key that signs Plus/Work passes: lets anyone check a Work confidentiality record
+      await plansReady; return sendJson(res, 200, { key: { kty: "EC", crv: plans.jwk.crv, x: plans.jwk.x, y: plans.jwk.y } });
+    }
     if (req.method === "GET" && url.pathname.startsWith("/api/wake/")) return wakeOpen(req, res, url.pathname.slice(10));
     if (req.method === "GET" && url.pathname === "/.well-known/assetlinks.json") { // raazdar.app/app links open in the Android app
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "max-age=3600" });

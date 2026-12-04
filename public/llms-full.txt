@@ -624,10 +624,10 @@ Prices shown are before GST. Work and self-hosted plans get a GST invoice.
 
 Raazdar Work 
 
-## Secure messaging for
- law firms, CA firms & offices 
-One private messenger for partners, staff and clients, controlled by your firm and readable by nobody else. ₹249 per colleague a month, with a free 1-month pilot. 
- See pricing 
+## Your client conversations confidential,
+ and proof you can show 
+For law firms, CA firms, clinics and offices. We set up a private messenger your firm controls and nobody else can read, move your team onto it in 48 hours, and give you a signed record of your safeguards for clients and auditors. 
+ Confidential office, done for you 
  Ask for a free pilot 
 
 ## The problem with running a firm on WhatsApp 
@@ -661,13 +661,37 @@ One private messenger for partners, staff and clients, controlled by your firm a
 
  More than one manager Several admins; usage report and staff directory export 
 
+ Proof for clients and auditors A signed confidentiality record : safeguards, office rules, who had access and when access ended. Anyone can check it is genuine in the app 
+
+## Confidential & DPDP-ready office, done for you 
+
+You don't buy an app and figure it out. You get the result: a firm whose client conversations are private, and the paperwork to show it. 
+ 
+ We do You get 
+
+ Set up your organisation and office rules with you (disappearing messages, no forwarding, “External” labels) Rules that fit how your firm works, on day one 
+
+ Move your partners and staff onto Raazdar, and bring over the WhatsApp chats you want to keep The whole team switched in 48 hours, nothing important left behind 
+
+ A 30-minute training call: guest links for clients, lost phones, spotting scam messages Staff who use it properly from the first week 
+
+ Your first confidentiality record , then a fresh one every year A signed document for clients, auditors or the Data Protection Board, showing reasonable security safeguards (DPDP Act, Section 8(5)) 
+
+ A check-in whenever someone joins or leaves, if you want it No client data walks out with a departing colleague 
+
+ Price: ₹9,999 one-time setup for up to 15 people (₹19,999 up to 50), then ₹249 per colleague a month, before GST. Book your setup . 
+
+What we don't promise: no app can stop someone photographing a screen, and the record shows your safeguards; it is not a legal certificate. Your firm stays responsible for how it handles client data. 
+
 Running a family business or family office? See Raazdar Private : your own server, invite-only, set up in person. 
 
 ## Pricing 
 
-₹249 per colleague a month, or ₹2,399 a year (before GST, with a GST invoice). Self-hosting on your own server in India starts at ₹1.5 lakh a year plus setup. Full pricing . 
+₹249 per colleague a month, or ₹2,399 a year (before GST, with a GST invoice). Done-for-you setup: ₹9,999 one-time for up to 15 people (₹19,999 up to 50). Self-hosting on your own server in India starts at ₹1.5 lakh a year plus setup. Full pricing . 
 
-## Start in 10 minutes 
+## Set it up yourself 
+
+Prefer to do it yourselves? It takes 10 minutes: 
  
 - Open raazdar.app and create an ID (no phone number or email). 
 - Go to You → Raazdar Plus, enter your Work code and name your firm. 
@@ -681,7 +705,8 @@ No. Admins manage people (add, remove, office rules, remote erase with consent),
 No. Everyone joins with a random Raazdar ID, so client conversations aren't tied to a personal SIM or a Google or iCloud backup. What happens when someone leaves the firm? 
 Remove them in the admin console. Their seat stops working at once, they leave the announcement channel, and if they agreed when joining you can erase Raazdar on their phone. Is there a free trial? 
 Yes: a free 1-month Work code for up to 10 colleagues. No card, no contract. Write to us from the contact page. Is it compliant with India's DPDP Act? 
-Raazdar is built for the Digital Personal Data Protection Act, 2023: minimal data, clear notice and consent, a named grievance officer, and no data selling. Your firm remains responsible for how it uses client data.
+Raazdar is built for the Digital Personal Data Protection Act, 2023: minimal data, clear notice and consent, a named grievance officer, and no data selling. The admin console also makes a signed confidentiality record (⋯ More → Confidentiality record) that helps show your firm takes reasonable security safeguards, as Section 8(5) of the Act requires. Your firm remains responsible for how it uses client data. What is a confidentiality record? 
+A one-click document from the Work console listing the safeguards in place, your office rules, who had access and when each person's access ended. It contains no messages and nothing about who talked to whom. It is signed with your firm's Work key, so a client or auditor can check in the Raazdar app that it is genuine and unchanged (Raazdar Work → Check a firm's record). Open it in a browser and print it to PDF.
 
 
 ---

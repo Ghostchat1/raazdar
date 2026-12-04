@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.28"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.29"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -3743,7 +3743,7 @@ const seatsUsed = () => Object.keys(S.org.members || {}).length;
 function orgNameDialog(first) {
   modal(first ? "Set up your organisation" : "Organisation name", `${first ? `<p class="muted small">Raazdar Work is active with ${seatsTotal()} seats for colleagues, until ${fmtDate(S.plan.pass.exp)}.</p>` : ""}
     <label class="field"><span>Organisation name</span><input id="on" maxlength="40" value="${esc(first ? "" : S.org.name)}" placeholder="e.g. Sharma & Associates" /></label><p id="oe" class="err"></p>`,
-    [["Save", async () => { const n = $("#on").value.trim(); if (!n) return err("#oe", "Type a name"); S.org.name = n; persist(); await orgBroadcast(); orgDialog(); renderYou(); return true; }, "primary"]]);
+    [["Save", async () => { const n = $("#on").value.trim(); if (!n) return err("#oe", "Type a name"); if (n !== S.org.name) orgLog(first ? "named" : "renamed", null, n); S.org.name = n; persist(); await orgBroadcast(); orgDialog(); renderYou(); return true; }, "primary"]]);
 }
 function orgDialog() {
   const o = S.org, p = planLocal();
@@ -3751,7 +3751,7 @@ function orgDialog() {
     return modal("Raazdar Work", `<p>Private messaging for your office, firm or team.</p>
       <ul class="small plan-list"><li>Add and remove colleagues; their seat stops working the moment you remove them</li><li>Erase Raazdar on a lost phone (only if the colleague agreed when joining)</li><li>Office rules: required disappearing messages, no forwarding, no saving files</li><li>“External” label on anyone outside the organisation, against fake-boss scams</li><li>An announcement channel to reach everyone at once</li><li>Every colleague gets all Plus features</li></ul>
       <p class="muted small">The admin buys a Work code with the number of seats needed and redeems it here. Colleagues use the normal app.</p>`,
-      [...(IOS_APP ? [] : [["I have a code", () => { planDialog(); return true; }, "primary"]]), ...(STORE_BUILD ? [] : [["See prices", () => { openExternal(BUY_URL); }]]), ["Close", () => {}]]);
+      [...(IOS_APP ? [] : [["I have a code", () => { planDialog(); return true; }, "primary"]]), ...(STORE_BUILD ? [] : [["See prices", () => { openExternal(BUY_URL); }]]), ["Check a firm's record", () => verifyRecordPick()], ["Close", () => {}]]);
   }
   if (o.role === "member") {
     const rules = orgRulesText(o.policy);
@@ -3779,7 +3779,7 @@ function orgDialog() {
   $("#o-add").onclick = () => orgAddDialog();
   $("#o-ann").onclick = () => { closeModal(); orgAnnouncements(); };
   $("#o-rules").onclick = () => orgRulesDialog();
-  $("#o-more").onclick = () => menu("Organisation", "", [["👥  Invite several at once", bulkInviteDialog], ["📊  Usage report", orgReport], ["✏️  Rename organisation", () => orgNameDialog(false)], ...(isOwner() ? [["🔁  Renew or add seats", () => planDialog()]] : []), ["🗂  Who can see what", orgPrivacyNote]]);
+  $("#o-more").onclick = () => menu("Organisation", "", [["👥  Invite several at once", bulkInviteDialog], ["📊  Usage report", orgReport], ["📄  Confidentiality record (DPDP)", orgRecordDialog], ["✏️  Rename organisation", () => orgNameDialog(false)], ...(isOwner() ? [["🔁  Renew or add seats", () => planDialog()]] : []), ["🗂  Who can see what", orgPrivacyNote]]);
   document.querySelectorAll(".o-rm").forEach((b) => (b.onclick = () => orgMemberMenu(b.dataset.id)));
 }
 
@@ -3787,7 +3787,8 @@ function orgDialog() {
 async function adminSync() { // keep every admin's console identical
   const o = S.org; if (!o || o.role !== "admin") return;
   const to = [o.admin, ...(o.admins || [])].filter((x) => x && x !== S.me.id);
-  const body = { k: "org", op: "adminsync", members: o.members, admins: o.admins || [], policy: o.policy, dir: o.dir, ann: o.ann || null, oname: o.name, ...(isOwner() ? { pass: S.plan.pass } : {}) };
+  orgSeedLog();
+  const body = { k: "org", op: "adminsync", members: o.members, admins: o.admins || [], policy: o.policy, dir: o.dir, ann: o.ann || null, oname: o.name, log: o.log, logFrom: o.logFrom, ...(isOwner() ? { pass: S.plan.pass } : {}) };
   await Promise.all(to.map(async (id) => { try { await post(await ensurePeer(id), { ...body, mid: rid() }); } catch {} }));
 }
 async function makeAdmin(id, on) {
@@ -3795,7 +3796,8 @@ async function makeAdmin(id, on) {
   const m = o.members[id]; if (!m || m.state !== "active") return toast("They need to join first");
   o.admins = (o.admins || []).filter((x) => x !== id); if (on) o.admins.push(id);
   persist();
-  try { await post(await ensurePeer(id), on ? { k: "org", op: "admin", mid: rid(), key: o.key, pub: o.pub, pass: S.plan.pass, members: o.members, admins: o.admins, policy: o.policy, dir: o.dir, ann: o.ann || null, oname: o.name } : { k: "org", op: "unadmin", mid: rid() }); } catch {}
+  orgLog(on ? "admin+" : "admin-", id, m.name);
+  try { await post(await ensurePeer(id), on ? { k: "org", op: "admin", mid: rid(), key: o.key, pub: o.pub, pass: S.plan.pass, members: o.members, admins: o.admins, policy: o.policy, dir: o.dir, ann: o.ann || null, oname: o.name, log: o.log, logFrom: o.logFrom } : { k: "org", op: "unadmin", mid: rid() }); } catch {}
   await orgBroadcast(); await orgSyncAnn(); adminSync(); toast(on ? `${m.name || id} is now an admin` : "Admin removed"); orgDialog();
 }
 function bulkInviteDialog() {
@@ -3827,19 +3829,133 @@ function orgReport() {
       saveFileData({ name: `${o.name.replace(/[^\w\- ]+/g, "")} - Raazdar directory.csv`, data: b64(enc.encode(csv)) });
     }], ["Close", () => {}]]);
 }
+// ---- Work: confidentiality record (DPDP) ----
+// A signed, printable record a firm can show a client, an auditor or the Data Protection Board: the safeguards in
+// place, the office rules, who had access and when access ended. It never contains messages, chat names or who
+// talked to whom (Raazdar doesn't have that). Signed with the organisation's key; anyone can check it in the app.
+const ORG_LOG_MAX = 3000;
+const ORG_EVENTS = { created: "Organisation set up", named: "Organisation named", renamed: "Organisation renamed", rules: "Office rules changed", invited: "Invited", joined: "Joined", declined: "Declined the invite", left: "Left", removed: "Removed: access ended at once", erased: "Raazdar erased on a lost phone", "admin+": "Made an admin", "admin-": "Admin rights removed", renewed: "Raazdar Work renewed" };
+function orgSeedLog() { // first use: rebuild what the console already knows
+  const o = S && S.org; if (!o || o.log) return;
+  o.log = []; o.logFrom = Date.now();
+  if (o.created) o.log.push({ t: o.created, e: "created" });
+  for (const [id, m] of Object.entries(o.members || {})) { if (m.at) o.log.push({ t: m.at, e: "invited", id, d: m.name || "" }); if (m.joined) o.log.push({ t: m.joined, e: "joined", id, d: m.name || "" }); }
+  o.log.sort((a, b) => a.t - b.t);
+}
+function orgLog(e, id, d) {
+  const o = S && S.org; if (!o || o.role !== "admin") return;
+  orgSeedLog();
+  o.log.push({ t: Date.now(), e, ...(id ? { id } : {}), ...(d ? { d: String(d).slice(0, 200) } : {}), by: S.me.id });
+  if (o.log.length > ORG_LOG_MAX) o.log = o.log.slice(-ORG_LOG_MAX);
+}
+function mergeLog(a, b) {
+  const m = new Map();
+  for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b.slice(-ORG_LOG_MAX) : [])]) {
+    if (!x || !Number.isFinite(+x.t) || !ORG_EVENTS[x.e]) continue;
+    const y = { t: +x.t, e: x.e, ...(ID_RE.test(x.id || "") ? { id: x.id } : {}), ...(x.d ? { d: String(x.d).slice(0, 200) } : {}), ...(ID_RE.test(x.by || "") ? { by: x.by } : {}) };
+    m.set(y.t + "|" + y.e + "|" + (y.id || ""), y);
+  }
+  return [...m.values()].sort((x, y) => x.t - y.t).slice(-ORG_LOG_MAX);
+}
+const RECORD_SAFEGUARDS = [
+  "Messages, files, voice notes and calls are end-to-end encrypted (hybrid post-quantum ML-KEM-768 with P-384). Raazdar's server cannot read them.",
+  "Sealed sender: the server is not told who sent a message.",
+  "The server keeps no message history. Messages are deleted when delivered, or after 7 days if never collected. It keeps no call logs and no logs of IP addresses.",
+  "No phone numbers, email addresses or contact lists are collected. Each person is known only by a random Raazdar ID.",
+  "On each phone, chats are stored encrypted under the person's passcode, with optional fingerprint or Face ID unlock.",
+  "Removing a colleague ends their access at once: their seat certificate is revoked on the server.",
+  "Raazdar can be erased remotely on a lost or stolen phone, only for colleagues who agreed to this when they joined.",
+  "The office rules below are enforced by every colleague's app in work chats.",
+  "Admins manage seats and rules but can never read anyone's chats.",
+];
+function orgRecordDialog() {
+  modal("Confidentiality record", `<p class="small">A signed record you can give a client, an auditor or the Data Protection Board. It shows how your organisation protects confidential conversations: the safeguards in place, your office rules, who had access, and when access ended.</p>
+    <p class="small muted">It contains no messages, no chat names and nothing about who talked to whom. Raazdar doesn't have any of that.</p>
+    <label class="field"><span>Period</span><select id="rec-p"><option value="365">Last 12 months</option><option value="90">Last 3 months</option><option value="0">Since the start</option></select></label>
+    <p class="small muted">Opens in any browser. To make a PDF, open it and choose Print → Save as PDF.</p>`,
+    [["Create record", async () => { try { await orgRecordMake(+$("#rec-p").value); toast("Record saved"); } catch (e) { toast("Couldn't create it: " + e.message); } }, "primary"], ["Check a record", () => verifyRecordPick()], ["Close", () => {}]]);
+}
+async function orgRecordMake(days) {
+  const o = S.org, pass = orgPass(); if (!o || o.role !== "admin" || !pass) throw new Error("Only an admin with an active Work plan can do this");
+  orgSeedLog();
+  const now = Date.now(), first = Math.min(o.created || now, ...(o.log || []).map((x) => x.t));
+  const from = days ? Math.max(first, now - days * 864e5) : first;
+  const nameOf = (id, d) => (d && String(d).split(" · ")[0]) || (o.dir || {})[id] || (o.members[id] || {}).name || "";
+  const people = [{ name: o.dir[o.admin] || (o.admin === S.me.id ? S.me.name : "") || "Owner", id: o.admin, role: "Owner", joined: o.created || 0, erase: false },
+    ...Object.entries(o.members || {}).filter(([id, m]) => m.state === "active" && id !== o.admin).map(([id, m]) => ({ name: m.name || o.dir[id] || "", id, role: (o.admins || []).includes(id) ? "Admin" : "Colleague", joined: m.joined || 0, erase: !!m.wipe }))];
+  const data = {
+    v: 1, kind: "raazdar-work-record", org: { id: o.id, name: o.name }, issued: now, from, to: now, logFrom: o.logFrom || now,
+    by: { id: S.me.id, name: S.me.name || "" }, server: BASE(), seats: pass.seats || 1, validUntil: +pass.exp,
+    safeguards: RECORD_SAFEGUARDS, rules: orgRulesPlain(o.policy), people,
+    invitedNotJoined: Object.values(o.members || {}).filter((m) => m.state !== "active").length,
+    events: (o.log || []).filter((x) => x.t >= from).map((x) => ({ t: x.t, e: x.e, ...(x.id ? { id: x.id, name: nameOf(x.id, x.d) } : {}), ...(x.d && !x.id ? { d: x.d } : x.d && x.d.includes(" · ") ? { d: x.d.split(" · ").slice(1).join(" · ") } : {}) })),
+  };
+  const payload = JSON.stringify(data);
+  const sig = b64(new Uint8Array(await subtle.sign(SIG, await orgKeyObj(), enc.encode("rzrecord1|" + payload))));
+  const rid16 = hex(new Uint8Array(await subtle.digest("SHA-256", enc.encode(payload)))).slice(0, 16).toUpperCase().match(/.{4}/g).join("-");
+  const html = recordHtml(data, rid16, JSON.stringify({ payload, pass, sig }));
+  saveFileData({ name: `${o.name.replace(/[^\w\- ]+/g, "").replace(/\s+/g, " ").trim() || "Organisation"} - Raazdar confidentiality record - ${new Date(now).toISOString().slice(0, 10)}.html`, data: b64(enc.encode(html)) });
+}
+function recordHtml(d, recId, json) {
+  const day = (t) => (t ? new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
+  const tm = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const ev = d.events.length ? d.events.map((x) => `<tr><td>${tm(x.t)}</td><td>${esc(ORG_EVENTS[x.e] || x.e)}</td><td>${x.id ? `${esc(x.name || "")} <span class="mono">${x.id}</span>` : ""}${x.d ? `<div class="muted">${esc(x.d)}</div>` : ""}</td></tr>`).join("") : `<tr><td colspan="3" class="muted">No changes in this period.</td></tr>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.org.name)}: confidentiality record</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<style>body{font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1d1d1f;max-width:820px;margin:32px auto;padding:0 20px}h1{font-size:26px;margin:0}h2{font-size:17px;margin:28px 0 8px;border-bottom:2px solid #c9a24b;padding-bottom:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #e3e3e3;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f6f3ea}.muted{color:#666;font-size:13px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#555}
+.head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;border-bottom:3px solid #0f1a2e;padding-bottom:12px}.kv{display:grid;grid-template-columns:170px 1fr;gap:4px 12px;font-size:14px;margin-top:12px}.kv b{color:#444}table.ev td:first-child{white-space:nowrap}.box{background:#f6f3ea;border-radius:8px;padding:10px 14px;font-size:13px}
+@media print{body{margin:0}h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
+<div class="head"><div><div class="muted">Raazdar Work · Confidentiality record</div><h1>${esc(d.org.name)}</h1></div><div class="mono">Record ${recId}</div></div>
+<div class="kv"><b>Period</b><span>${day(d.from)} to ${day(d.to)}</span><b>Issued</b><span>${tm(d.issued)} by ${esc(d.by.name || "an admin")} <span class="mono">${d.by.id}</span></span><b>Raazdar Work</b><span>${d.seats} seats, valid until ${day(d.validUntil)}</span><b>Organisation ID</b><span class="mono">${d.org.id}</span></div>
+<h2>1. Safeguards in place</h2><ul>${d.safeguards.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+<h2>2. Office rules in force</h2>${d.rules.length ? `<ul>${d.rules.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">No extra rules were set.</p>`}
+<h2>3. People with access on ${day(d.to)}</h2><table><tr><th>Name</th><th>Raazdar ID</th><th>Role</th><th>Since</th><th>Remote erase agreed</th></tr>${d.people.map((p) => `<tr><td>${esc(p.name)}</td><td class="mono">${p.id}</td><td>${p.role}</td><td>${day(p.joined)}</td><td>${p.role === "Owner" ? "—" : p.erase ? "Yes" : "No"}</td></tr>`).join("")}</table>
+${d.invitedNotJoined ? `<p class="muted">${d.invitedNotJoined} invitation${d.invitedNotJoined === 1 ? "" : "s"} not yet accepted (no access until accepted).</p>` : ""}
+<h2>4. Access changes in this period</h2><table class="ev"><tr><th>When</th><th>What</th><th>Who</th></tr>${ev}</table>
+${d.logFrom > d.from + 864e5 ? `<p class="muted">Detailed changes are recorded from ${day(d.logFrom)}; earlier entries were rebuilt from invitation and joining dates.</p>` : ""}
+<h2>5. What this record does not contain</h2><p>No messages, files, call details, chat or group names, or anything about who talked to whom. Raazdar does not hold this information, and admins cannot see it.</p>
+<h2>6. How to check this record</h2><div class="box">This record is signed with the Raazdar Work key of ${esc(d.org.name)}, whose Work plan is signed by the Raazdar server. To check that it is genuine and unchanged, open Raazdar → <b>You → Raazdar Work → Check a firm's record</b> (admins: ⋯ More → Confidentiality record → Check a record) and choose this file. Any change to its content makes the check fail.</div>
+<p class="muted" style="margin-top:24px">Prepared to help show reasonable security safeguards for personal data, as required of Data Fiduciaries by Section 8(5) of the Digital Personal Data Protection Act, 2023. It describes the organisation's use of Raazdar only; it is not a certificate of compliance and not legal advice.</p>
+<script type="application/json" id="rz-record">${json.replace(/</g, "\\u003c")}</script></body></html>`;
+}
+function verifyRecordPick() {
+  const i = document.createElement("input"); i.type = "file"; i.accept = ".html,.htm,text/html";
+  i.onchange = async () => { const f = i.files && i.files[0]; if (!f) return; if (f.size > 4 * 1048576) return toast("That file is too big to be a Raazdar record"); verifyRecord(await f.text()); };
+  i.click();
+}
+async function verifyRecord(html) {
+  const bad = (why) => modal("✗ Not a genuine record", `<p class="small">${esc(why)}</p>`, [["OK", () => {}]]);
+  let rec, data;
+  try { rec = JSON.parse(String(html).match(/<script type="application\/json" id="rz-record">([\s\S]*?)<\/script>/)[1]); data = JSON.parse(rec.payload); } catch { return bad("This file isn't a Raazdar confidentiality record."); }
+  try {
+    const pass = rec.pass || {};
+    const r = await fetch(BASE() + "/api/pass-key", { cache: "no-store" }); const sk = await subtle.importKey("jwk", (await r.json()).key, ECDSA, false, ["verify"]);
+    const passText = `rzpass1|${pass.id}|${pass.tier}|${+pass.exp}|${pass.seats || 0}|${pass.org || ""}`;
+    if (pass.tier !== "work" || typeof pass.sig !== "string" || !(await subtle.verify(SIG, sk, unb64(pass.sig), enc.encode(passText)))) return bad("Its Raazdar Work plan wasn't issued by this Raazdar server. It may be made up, or come from a different Raazdar server.");
+    const ok = await subtle.verify(SIG, await subtle.importKey("raw", unb64(pass.org), ECDSA, false, ["verify"]), unb64(rec.sig), enc.encode("rzrecord1|" + rec.payload));
+    if (!ok) return bad("The record was changed after it was signed.");
+    if (!data.org || data.org.id !== (await orgIdOf(pass.org))) return bad("The record and its organisation don't match.");
+    const day = (t) => fmtDate(t);
+    modal("✓ Genuine record", `<p class="small">Signed with the Raazdar Work key of <b>${esc(data.org.name)}</b> on ${day(data.issued)}, and unchanged since.</p>
+      <div class="kv"><b>Period</b><span>${day(data.from)} – ${day(data.to)}</span><b>People with access</b><span>${data.people.length}</span><b>Access changes</b><span>${data.events.length}</span><b>Office rules</b><span>${data.rules.length ? data.rules.map(esc).join("<br>") : "None"}</span></div>
+      <p class="small muted">If a printed or PDF copy you were given shows anything different, that copy was changed.</p>`, [["OK", () => {}, "primary"]]);
+  } catch (e) { bad("It couldn't be checked right now (" + e.message + "). Check your connection and try again."); }
+}
 function orgPrivacyNote() {
   modal("Who can see what", `<ul class="small plan-list">
     <li><b>You (admin)</b> see colleagues' names, IDs and whether they joined. You can't read their chats, ever.</li>
     <li><b>Raazdar's server</b> checks seat certificates when a phone connects. It keeps no list of your colleagues on disk; removed seats are stored only as random numbers.</li>
     <li><b>Remote erase</b> works only for colleagues who ticked “allow” when they joined.</li></ul>`, [["OK", () => {}]]);
 }
-function orgRulesText(pol = {}) {
+function orgRulesText(pol = {}) { return orgRulesPlain(pol).map((x) => `<li>${esc(x)}</li>`).join(""); }
+function orgRulesPlain(pol = {}) {
   const r = [];
   if (pol.timer) r.push(`Work chats disappear after ${timerLabel(pol.timer)}`);
   if (pol.noForward) r.push("No forwarding out of work chats");
   if (pol.noSave) r.push("No saving or exporting files from work chats");
   if (pol.external) r.push("People outside the organisation are labelled “External”");
-  return r.map((x) => `<li>${esc(x)}</li>`).join("");
+  return r;
 }
 function orgRulesDialog() {
   const pol = S.org.policy;
@@ -3850,7 +3966,7 @@ function orgRulesDialog() {
     <label class="opt"><input type="checkbox" id="r-ex" ${pol.external ? "checked" : ""}/> Label outsiders “External” (stops fake-boss scams)</label>`,
     [["Save rules", async () => {
       S.org.policy = { timer: +document.querySelector("input[name=ot]:checked").value, noForward: $("#r-fw").checked, noSave: $("#r-sv").checked, external: $("#r-ex").checked };
-      persist(); await orgBroadcast(); toast("Rules sent to everyone");
+      orgLog("rules", null, orgRulesPlain(S.org.policy).join("; ") || "No rules"); persist(); await orgBroadcast(); toast("Rules sent to everyone");
     }, "primary"], ["Cancel", () => {}]]);
 }
 function orgAddDialog() {
@@ -3874,6 +3990,7 @@ async function orgInvite(id, name) {
   const csig = await signSeat(cert);
   if (!S.contacts[id]) S.contacts[id] = { id, ...(await fetchVerifiedKeys(id)), name: "", customName: name || undefined, timer: 0, unread: 0, added: Date.now() };
   S.org.members[id] = { name, seat, cid: cert.cid, state: "invited", at: Date.now() };
+  orgLog("invited", id, name);
   sysMsg(id, `🏢 You invited this person to ${S.org.name}`); persist(); renderList();
   await post(S.contacts[id], { k: "org", op: "invite", mid: rid(), org: { id: S.org.id, name: S.org.name, owner: S.org.admin }, admins: S.org.admins || [], policy: S.org.policy, dir: S.org.dir, pass: orgPass(), cert, csig, name: S.me.name }, null, id);
   adminSync();
@@ -3884,7 +4001,7 @@ function orgMemberMenu(id) {
     ["💬  Open chat", () => openColleague(id)],
     ...(isOwner() && m.state === "active" ? [[adm ? "👤  Remove as admin" : "🛡️  Make admin", async () => { if (adm || (await confirmBox("Make " + (m.name || id) + " an admin?", "Admins can add and remove colleagues, change office rules and post announcements. Only choose people you trust."))) makeAdmin(id, !adm); }]] : []),
     ["🚫  Remove from organisation", async () => { if (await confirmBox("Remove " + (m.name || id) + "?", "Their seat stops working now and they leave the announcement channel.")) await orgRemove(id); }, "danger"],
-    ...(m.wipe ? [["🔥  Erase Raazdar on their phone", async () => { if (await confirmBox("Erase their Raazdar?", "Use this only for a lost or stolen phone. Everything in Raazdar on that phone is erased and can't be recovered.")) { try { await post(await ensurePeer(id), { k: "org", op: "wipe", mid: rid() }); } catch {} await orgRemove(id); toast("Erase command sent"); } }, "danger"]] : []),
+    ...(m.wipe ? [["🔥  Erase Raazdar on their phone", async () => { if (await confirmBox("Erase their Raazdar?", "Use this only for a lost or stolen phone. Everything in Raazdar on that phone is erased and can't be recovered.")) { orgLog("erased", id, m.name); try { await post(await ensurePeer(id), { k: "org", op: "wipe", mid: rid() }); } catch {} await orgRemove(id); toast("Erase command sent"); } }, "danger"]] : []),
   ]);
 }
 async function revokeSeat(cid) {
@@ -3894,6 +4011,7 @@ async function revokeSeat(cid) {
 async function orgRemove(id) {
   const m = S.org.members[id]; if (!m) return;
   try { await revokeSeat(m.cid); } catch (e) { return toast("Couldn't remove: " + e.message); }
+  orgLog("removed", id, m.name);
   if ((S.org.admins || []).includes(id)) S.org.admins = S.org.admins.filter((x) => x !== id);
   delete S.org.members[id]; delete S.org.dir[id];
   try { await post(await ensurePeer(id), { k: "org", op: "remove", mid: rid() }); } catch {}
@@ -3907,6 +4025,7 @@ async function orgBroadcast() { // send directory + rules to everyone who joined
   await Promise.all(Object.entries(S.org.members).filter(([, m]) => m.state === "active").map(async ([id]) => { try { await post(await ensurePeer(id), { ...body, mid: rid() }); } catch {} }));
 }
 async function orgRenewAll() { // a renewed Work pass: send everyone a fresh seat certificate
+  orgLog("renewed", null, `until ${fmtDate(+S.plan.pass.exp)} · ${S.plan.pass.seats || 1} seats`);
   for (const [id, m] of Object.entries(S.org.members)) {
     const cert = { org: S.org.id, id, seat: m.seat, cid: m.cid, exp: +S.plan.pass.exp };
     try { await post(await ensurePeer(id), { k: "org", op: "renew", mid: rid(), pass: S.plan.pass, cert, csig: await signSeat(cert) }); } catch {}
@@ -3959,16 +4078,17 @@ async function onOrgMsg(from, c, body) { // incoming {k:"org"} messages
   }
   if (op === "adminsync" && o && o.role === "admin" && isOrgAdmin(from) && from !== S.me.id) { // another admin changed something
     Object.assign(o, { members: body.members || o.members, admins: isOwner() ? o.admins : body.admins || o.admins, policy: okOrgPolicy(body.policy), dir: okDir(body.dir), ann: body.ann || o.ann, name: String(body.oname || o.name).slice(0, 40), ...(body.pass && !isOwner() ? { pass: body.pass } : {}) });
+    o.log = mergeLog(o.log, body.log); if (+body.logFrom) o.logFrom = Math.min(+o.logFrom || Infinity, +body.logFrom);
     persist(); renderList(); return;
   }
   if (o && o.admin !== S.me.id && isOrgAdmin(from)) {
     if (op === "dir" && o.role === "member") { o.name = String((body.org && body.org.name) || o.name).slice(0, 40); o.policy = okOrgPolicy(body.policy); o.dir = okDir(body.dir); o.admins = Array.isArray(body.admins) ? body.admins.filter((x) => ID_RE.test(x)).slice(0, 20) : o.admins; o.ann = typeof body.ann === "string" && GID_RE.test(body.ann) ? body.ann : null; persist(); renderList(); if (current) renderMessages(); return; }
     if (op === "admin" && from === o.admin && body.key && body.pass) { // the owner made me an admin
-      Object.assign(o, { role: "admin", key: body.key, pub: body.pub, pass: body.pass, members: body.members || {}, admins: body.admins || [], policy: okOrgPolicy(body.policy), dir: okDir(body.dir), ann: body.ann || null, name: String(body.oname || o.name).slice(0, 40) });
+      Object.assign(o, { role: "admin", key: body.key, pub: body.pub, pass: body.pass, members: body.members || {}, admins: body.admins || [], policy: okOrgPolicy(body.policy), dir: okDir(body.dir), ann: body.ann || null, name: String(body.oname || o.name).slice(0, 40), log: mergeLog([], body.log), logFrom: +body.logFrom || Date.now() });
       sysMsg(from, `🏢 You're now an admin of ${o.name}`); persist(); renderList(); toast("You're now an admin of " + o.name); return;
     }
     if (op === "unadmin" && from === o.admin) { o.role = "member"; delete o.key; delete o.members; sysMsg(from, `🏢 You're no longer an admin of ${o.name}`); persist(); renderList(); return; }
-    if (op === "adminsync" && o.role === "admin") { Object.assign(o, { members: body.members || o.members, admins: body.admins || o.admins, policy: okOrgPolicy(body.policy), dir: okDir(body.dir), ann: body.ann || o.ann, name: String(body.oname || o.name).slice(0, 40), ...(body.pass ? { pass: body.pass } : {}) }); persist(); return; }
+    if (op === "adminsync" && o.role === "admin") { Object.assign(o, { members: body.members || o.members, admins: body.admins || o.admins, policy: okOrgPolicy(body.policy), dir: okDir(body.dir), ann: body.ann || o.ann, name: String(body.oname || o.name).slice(0, 40), ...(body.pass ? { pass: body.pass } : {}) }); o.log = mergeLog(o.log, body.log); if (+body.logFrom) o.logFrom = Math.min(+o.logFrom || Infinity, +body.logFrom); persist(); return; }
     if (op === "renew" && body.cert && body.cert.id === S.me.id) { o.pass = body.pass; o.cert = body.cert; o.csig = body.csig; persist(); sendPass(); return; }
     if (o.role === "admin" && o.members && o.members[from]) {} // a co-admin also handles replies from colleagues (below)
     else if (!["remove", "wipe"].includes(op)) return;
@@ -3979,9 +4099,10 @@ async function onOrgMsg(from, c, body) { // incoming {k:"org"} messages
   // ---- to the admin, from a colleague ----
   if (o && o.role === "admin" && o.members && o.members[from]) {
     const m = o.members[from];
-    if (op === "accept") { m.state = "active"; m.wipe = !!body.wipe; m.joined = Date.now(); o.dir[from] = m.name || displayName(c); sysMsg(from, `🏢 Joined ${o.name}`); persist(); await orgBroadcast(); await orgSyncAnn(); adminSync(); renderList(); return; }
+    if (op === "accept") { m.state = "active"; m.wipe = !!body.wipe; m.joined = Date.now(); orgLog("joined", from, (m.name || "") + (m.wipe ? " · agreed to remote erase of a lost phone" : "")); o.dir[from] = m.name || displayName(c); sysMsg(from, `🏢 Joined ${o.name}`); persist(); await orgBroadcast(); await orgSyncAnn(); adminSync(); renderList(); return; }
     if (op === "decline" || op === "leave") {
       try { await revokeSeat(m.cid); } catch {}
+      orgLog(op === "leave" ? "left" : "declined", from, m.name);
       delete o.members[from]; delete o.dir[from]; o.admins = (o.admins || []).filter((x) => x !== from); sysMsg(from, op === "leave" ? `🏢 Left ${o.name}` : `🏢 Declined the invite to ${o.name}`);
       persist(); await orgBroadcast(); await orgSyncAnn(); adminSync(); renderList(); return;
     }
