@@ -70,6 +70,9 @@ async def main():
     # tamper with the data
     m=re.search(r'id="rz-record">(.*?)</script>',html,re.S); j=json.loads(m.group(1)); d=json.loads(j["payload"]); d["rules"]=[]; j2=dict(j,payload=json.dumps(d))
     t=await check(html.replace(m.group(1),json.dumps(j2).replace("<","\\u003c"))); rep("changed after it was signed" in t,"A changed record is caught")
+    vis=html.split('id="rz-record">')[0]; t=await check(vis.replace(">Bala (Accounts)<",">Bala (Partner)<",1)+'id="rz-record">'+html.split('id="rz-record">')[1])
+    rep("text shown in this record was changed" in t,"Editing only the visible page (a name in the table) is caught too",t[:80])
+    t=await check(html.replace("\n","\r\n")); rep("Genuine record" in t,"Saving with Windows line endings (Notepad) still checks as genuine")
     # forge a whole new record with a made-up organisation key and copied pass
     forged=await X.evaluate("""async (j)=>{const kp=await subtle.generateKey(ECDSA,true,["sign","verify"]); const pub=b64(new Uint8Array(await subtle.exportKey("raw",kp.publicKey)));
        const pass={...j.pass,org:pub}; const sig=b64(new Uint8Array(await subtle.sign(SIG,kp.privateKey,enc.encode("rzrecord1|"+j.payload)))); return JSON.stringify({payload:j.payload,pass,sig})}""", j)

@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.34"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.35"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -3900,7 +3900,9 @@ async function orgRecordMake(days) {
   const payload = JSON.stringify(data);
   const sig = b64(new Uint8Array(await subtle.sign(SIG, await orgKeyObj(), enc.encode("rzrecord1|" + payload))));
   const rid16 = hex(new Uint8Array(await subtle.digest("SHA-256", enc.encode(payload)))).slice(0, 16).toUpperCase().match(/.{4}/g).join("-");
-  const html = recordHtml(data, rid16, JSON.stringify({ payload, pass, sig }));
+  // The visible page is signed too, so editing what a reader sees (not just the data) makes the check fail.
+  const sigv = b64(new Uint8Array(await subtle.sign(SIG, await orgKeyObj(), enc.encode("rzrecordv|" + recordVisible(recordHtml(data, rid16, ""))))));
+  const html = recordHtml(data, rid16, JSON.stringify({ payload, pass, sig, sigv }));
   saveFileData({ name: `${o.name.replace(/[^\w\- ]+/g, "").replace(/\s+/g, " ").trim() || "Organisation"} - Raazdar confidentiality record - ${new Date(now).toISOString().slice(0, 10)}.html`, data: b64(enc.encode(html)) });
 }
 function recordHtml(d, recId, json) {
@@ -3926,6 +3928,8 @@ ${d.logFrom > d.from + 864e5 ? `<p class="muted">Detailed changes are recorded f
 <p class="muted" style="margin-top:24px">Prepared to help show reasonable security safeguards for personal data, as required of Data Fiduciaries by Section 8(5) of the Digital Personal Data Protection Act, 2023. It describes the organisation's use of Raazdar only; it is not a certificate of compliance and not legal advice.</p>
 <script type="application/json" id="rz-record">${json.replace(/</g, "\\u003c")}</script></body></html>`;
 }
+// The page as a reader sees it: everything except the signed-data block, with line endings and a BOM evened out.
+const recordVisible = (html) => String(html).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/<script type="application\/json" id="rz-record">[\s\S]*?<\/script>/, "");
 function verifyRecordPick() {
   const i = document.createElement("input"); i.type = "file"; i.accept = ".html,.htm,text/html";
   i.onchange = async () => { const f = i.files && i.files[0]; if (!f) return; if (f.size > 4 * 1048576) return toast("That file is too big to be a Raazdar record"); verifyRecord(await f.text()); };
@@ -3942,11 +3946,14 @@ async function verifyRecord(html) {
     if (pass.tier !== "work" || typeof pass.sig !== "string" || !(await subtle.verify(SIG, sk, unb64(pass.sig), enc.encode(passText)))) return bad("Its Raazdar Work plan wasn't issued by this Raazdar server. It may be made up, or come from a different Raazdar server.");
     const ok = await subtle.verify(SIG, await subtle.importKey("raw", unb64(pass.org), ECDSA, false, ["verify"]), unb64(rec.sig), enc.encode("rzrecord1|" + rec.payload));
     if (!ok) return bad("The record was changed after it was signed.");
+    const orgKey = await subtle.importKey("raw", unb64(pass.org), ECDSA, false, ["verify"]);
+    if (rec.sigv && !(await subtle.verify(SIG, orgKey, unb64(rec.sigv), enc.encode("rzrecordv|" + recordVisible(html))))) return bad("The text shown in this record was changed after it was signed. Don't rely on this copy; ask the firm for the original file.");
+    const older = !rec.sigv;
     if (!data.org || data.org.id !== (await orgIdOf(pass.org))) return bad("The record and its organisation don't match.");
     const day = (t) => fmtDate(t);
     modal("✓ Genuine record", `<p class="small">Signed with the Raazdar Work key of <b>${esc(data.org.name)}</b> on ${day(data.issued)}, and unchanged since.</p>
       <div class="kv"><b>Period</b><span>${day(data.from)} – ${day(data.to)}</span><b>People with access</b><span>${data.people.length}</span><b>Access changes</b><span>${data.events.length}</span><b>Office rules</b><span>${data.rules.length ? data.rules.map(esc).join("<br>") : "None"}</span></div>
-      <p class="small muted">If a printed or PDF copy you were given shows anything different, that copy was changed.</p>`, [["OK", () => {}, "primary"]]);
+      ${older ? `<div class="card-h">People with access</div><p class="small">${data.people.map((p) => esc(p.name || p.id)).join(", ")}</p><p class="small warn">This record was made with an older version of Raazdar, which signed its data but not its page layout. Check that the names and rules in the file match the ones shown here.</p>` : `<p class="small muted">Both the data and the page you see were checked. If a printed or PDF copy you were given shows anything different, that copy was changed.</p>`}`, [["OK", () => {}, "primary"]]);
   } catch (e) { bad("It couldn't be checked right now (" + e.message + "). Check your connection and try again."); }
 }
 // ---------------- Raazdar Work dashboard (full screen, for computers) ----------------
