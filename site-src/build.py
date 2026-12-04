@@ -217,7 +217,7 @@ FAQ = [
  ("Has Raazdar been independently audited?", "<p>Not yet. Our code is public and goes through regular internal security testing (OWASP and VAPT), and we publish the results. An independent audit by an outside firm is planned, and we will publish its report in full.</p>"),
  ("How do I delete my account?", "<p>Open Raazdar → You → Privacy &amp; your data → <b>Withdraw consent &amp; erase account</b>. Your keys and chats are wiped from the device, your ID is removed from our server, and your contacts' Raazdar apps can be asked to erase your chats as well.</p>"),
  ("How does the scam checker work?", "<p>Long-press any message and tap <b>Is this safe?</b>, or paste a suspicious SMS or link in You → Check a message or link. Raazdar looks for the signs of common Indian scams (fake KYC updates, electricity-cut threats, “digital arrest”, parcel and lottery scams, task jobs, OTP and UPI-PIN tricks, fake bank links and disguised APK files) and explains what it found. Obvious scams are flagged automatically. The check runs on your phone; nothing is sent anywhere. <a href=\"/scam-check\">Learn more</a>.</p>"),
- ("What is Raazdar Work?", "<p>Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats. <a href=\"/for-business\">See Raazdar Work</a>.</p>"),
+ ("What is Raazdar Work?", "<p>Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats, and the console makes a signed confidentiality record for clients and auditors. We can set it up for your firm in 48 hours. <a href=\"/for-business\">See Raazdar Work</a>.</p>"),
  ("Can clients message me without setting up an account?", "<p>Yes. With Plus or Work, share your <b>guest link</b>. Your client taps it, types their name and can message you straight away, with no passcode or phone number. Guest accounts erase themselves after 30 days without use.</p>"),
  ("Who makes Raazdar?", "<p>Raazdar is made by Hyperviz Labs in Ludhiana, Punjab, India. The code is public under the AGPL-3.0 licence at <a href=\"https://github.com/raazdarapp/raazdar\" rel=\"noopener\">github.com/raazdarapp/raazdar</a>.</p>"),
 ]
@@ -231,7 +231,7 @@ home = f'''
       <h1>Your secrets<br><span class="gold-text">stay yours.</span></h1>
       <p class="lead">Raazdar is a private messenger made in India that needs no phone number, no email and no name. Every message and call is end-to-end encrypted, and even our own server can't see who sent it.</p>
       <div class="cta-row"><a class="btn gold" href="/download" data-dl>Download the app {ic("save")}</a><a class="btn ghost" href="/signin" data-open>Open in browser {ic("arrow")}</a></div>
-      <p class="small muted hero-firm">Running a law firm, CA practice or clinic? <a href="/for-business">See Raazdar Work {ic("arrow")}</a></p>
+      <p class="small muted hero-firm">Running a law firm, CA practice or clinic? <a href="/for-business">We'll make your office confidential in 48 hours {ic("arrow")}</a></p>
       <div class="trust"><span>{ic("check")}No phone or email</span><span>{ic("check")}No ads or trackers</span><span>{ic("check")}iPhone, Android &amp; desktop</span></div>
     </div>
     <div class="phones">
@@ -314,7 +314,7 @@ home = f'''
     <div class="grid g3 uses">
       <a class="card rv" href="/whatsapp-alternative"><div class="ico">{ic("chat")}</div><h3>A WhatsApp alternative without a phone number</h3><p>How Raazdar compares with WhatsApp, Signal and Telegram, honestly.</p></a>
       <a class="card rv" href="/scam-check"><div class="ico">{ic("shield")}</div><h3>Check a message for scams</h3><p>The scams Indians get every day, and how Raazdar flags them on your phone.</p></a>
-      <a class="card rv" href="/for-business"><div class="ico">{ic("users")}</div><h3>For law firms, CAs &amp; offices</h3><p>Raazdar Work: a private messenger your firm controls and nobody can read.</p></a>
+      <a class="card rv" href="/for-business"><div class="ico">{ic("users")}</div><h3>For law firms, CAs &amp; offices</h3><p>Client conversations confidential in 48 hours, set up by us, with a signed record to show clients and auditors.</p></a>
     </div>
   </div>
 </section>
@@ -366,7 +366,7 @@ features = f'''
  ("qr", "QR invites", "Add someone by scanning their code. No directory, no search, no way to be found by strangers."),
  ("phone", "Works everywhere", "iPhone, Android, Windows, Mac, Linux and any browser. Install it on your home screen like an app."),
  ("india", "Built for India's DPDP Act", "Clear notice, real consent, your rights honoured, and a named grievance officer."),
- ("users", "Raazdar Work for offices", "Admins, office rules, “External” labels against fake-boss scams and remote erase of lost phones. <a href=\"/for-business\">For firms</a>."),
+ ("users", "Raazdar Work for offices", "Admins, office rules, “External” labels against fake-boss scams, remote erase of lost phones and a signed confidentiality record. We can set it all up for you. <a href=\"/for-business\">For firms</a>."),
  ("chat", "Guest links for clients", "Clients message you with one tap: no passcode, no phone number. Guest accounts erase themselves after 30 days."),
  ("chat", "Invite on WhatsApp", "No phone numbers means friends can't find you by accident. One tap sends them your private link in a ready WhatsApp message."),
  ("save", "Import WhatsApp chats", "Export a chat from WhatsApp and open it in Raazdar: old messages and photos land in the chat you choose, and stay on your phone."),
@@ -636,7 +636,7 @@ pricing = f"""
 <div class="grid g4 prices" id="prices" data-bill="y">
 {tier_card("Free", '<p><b>₹0</b> <span>forever</span></p>', "", "For everyone", ["Post-quantum end-to-end encryption", "Voice &amp; video calls", "Files up to 25 MB", "Groups up to 32 people", "Panic wipe, duress passcode, decoy account", "Safe Media scam shield"], "Open Raazdar", "/signin")}
 {tier_card("✦ Plus", dual("₹79", "/ month", "₹699", "/ year", "Just ₹58 a month · save ₹249"), "", "For people who want more", ["Everything in Free", "Group voice &amp; video calls", "Files up to 64 MB, 1 GB a day", "Groups up to 256 people", "Scheduled messages &amp; reminders", "Chat folders &amp; unlimited pins", "Announcement channels, 5 app colours"], "Buy Plus", "", True, '<a class="btn gold sm by" href="/buy?plan=plus-12" rel="nofollow">Buy Plus · 1 year</a><a class="btn gold sm bm" href="/buy?plan=plus-1" rel="nofollow">Buy Plus · 1 month</a>', '<span class="tag-pop">Most popular</span>')}
-{tier_card("🏢 Work", dual("₹249", "/ colleague / month", "₹2,399", "/ colleague / year", "Just ₹200 a month · save ₹589"), "", "For law firms, CA firms, clinics, offices", ["Everything in Plus, for every colleague", "Add &amp; remove colleagues; seats stop at once", "Erase Raazdar on a lost phone (with consent)", "Office rules: timers, no forwarding, no saving", "“External” label against fake-boss scams", "Announcement channel for everyone"], "Buy Work", "", False, '<form class="buy-form" action="/buy" method="get"><label class="small muted">Colleagues <input name="seats" type="number" min="1" max="500" value="5" required></label><input type="hidden" name="plan" value="work-12" id="work-plan"><button class="btn ghost sm" type="submit">Buy Work</button></form>')}
+{tier_card("🏢 Work", dual("₹249", "/ colleague / month", "₹2,399", "/ colleague / year", "Just ₹200 a month · save ₹589"), "", "For law firms, CA firms, clinics, offices", ["Everything in Plus, for every colleague", "Add &amp; remove colleagues; seats stop at once", "Erase Raazdar on a lost phone (with consent)", "Office rules: timers, no forwarding, no saving", "“External” label against fake-boss scams", "Signed confidentiality record (DPDP)", "Optional: we set it up for you in 48 hours, from ₹9,999 one-time"], "Buy Work", "", False, '<form class="buy-form" action="/buy" method="get"><label class="small muted">Colleagues <input name="seats" type="number" min="1" max="500" value="5" required></label><input type="hidden" name="plan" value="work-12" id="work-plan"><button class="btn ghost sm" type="submit">Buy Work</button></form>')}
 {tier_card("Self-hosted", '<p><b>Talk to us</b> <span>yearly licence + setup</span></p>', "", "Banks, hospitals, government", ["Raazdar on your own server, in India", "Your own domain and Tor address", "Commercial licence (no AGPL obligations)", "Setup, updates and priority support"], "Write to us", "mailto:{{EMAIL}}?subject=Raazdar%20self-hosted")}
 </div>
 <p class="center muted small">Prices before GST · no auto-renewal · 7-day refund on unused codes</p>
@@ -789,7 +789,7 @@ contact = f'''
   <div class="card rv"><div class="ico">{ic("siren")}</div><h3>Report abuse</h3><p>Use the <a href="/report">report form</a> (no email needed: you get a ticket to track it), or the <b>Report</b> button in any chat. We act under the IT Act, 2000 and IT Rules, 2021.</p></div>
 </div>
 <div class="grid g2 mt-g">
-  <div class="card rv"><div class="ico">{ic("users")}</div><h3>Raazdar Work &amp; self-hosting</h3><p>For law firms, CA firms, clinics and offices: a free pilot, pricing for your team size, GST invoices. See <a href="/for-business">Raazdar Work</a>.</p></div>
+  <div class="card rv"><div class="ico">{ic("users")}</div><h3>Raazdar Work setup &amp; self-hosting</h3><p>For law firms, CA firms, clinics and offices: book a done-for-you setup (live in 48 hours), a free pilot, pricing for your team size, GST invoices. <a href="mailto:{{{{EMAIL}}}}?subject=Raazdar%20Work%20setup">Book a setup</a> or see <a href="/for-business">Raazdar Work</a>.</p></div>
   <div class="card rv"><div class="ico">{ic("key")}</div><h3>Plus codes &amp; refunds</h3><p>Want a refund for an unused code within 7 days? Send the payment reference and the code. (We never see Plus codes, so we can't re-send a lost one.)</p></div>
 </div>
 <p class="center"><a class="btn gold" href="/report">Report a problem or make a request {ic("arrow")}</a></p>
@@ -1355,7 +1355,7 @@ biz_faq = [
 ]
 bizp = f'''
 <section class="phead"><div class="wrap"><span class="eyebrow">Raazdar Work</span><h1>Your client conversations confidential,<br><span class="gold-text">and proof you can show</span></h1><p>For law firms, CA firms, clinics and offices. We set up a private messenger your firm controls and nobody else can read, move your team onto it in 48 hours, and give you a signed record of your safeguards for clients and auditors.</p>
-<div class="cta-row"><a class="btn gold" href="#done-for-you">Confidential office, done for you {ic("arrow")}</a><a class="btn ghost" href="/contact">Ask for a free pilot</a></div></div></section>
+<div class="cta-row"><a class="btn gold" href="#done-for-you">Confidential office, done for you {ic("arrow")}</a><a class="btn ghost" href="mailto:{{{{EMAIL}}}}?subject=Raazdar%20Work%20setup">Book a setup</a></div></div></section>
 <div class="prose">
 <h2>The problem with running a firm on WhatsApp</h2>
 <ul><li><b>Client secrets sit on personal phones</b> and in personal Google or iCloud backups.</li><li><b>Staff leave, the chats don't.</b> A departing associate keeps every client conversation.</li><li><b>Fake-boss scams work.</b> “Sir here, transfer ₹2 lakh urgently” messages from new numbers fool accounts teams.</li><li><b>Scam files spread:</b> fake “court notice”, “GST notice” or invitation files that are really apps.</li></ul>
@@ -1382,7 +1382,14 @@ bizp = f'''
 <tr><td>Your first <b>confidentiality record</b>, then a fresh one every year</td><td>A signed document for clients, auditors or the Data Protection Board, showing reasonable security safeguards (DPDP Act, Section 8(5))</td></tr>
 <tr><td>A check-in whenever someone joins or leaves, if you want it</td><td>No client data walks out with a departing colleague</td></tr>
 </tbody></table></div>
-<p><b>Price:</b> ₹9,999 one-time setup for up to 15 people (₹19,999 up to 50), then ₹249 per colleague a month, before GST. <a href="/contact">Book your setup</a>.</p>
+<h3>How it runs</h3>
+<ol><li><b>Day 0:</b> a 5-minute WhatsApp chat: your firm's name, team size, admins and the office rules you want. You buy Raazdar Work and we send the setup invoice.</li>
+<li><b>Day 1:</b> 20 minutes with the owner: the firm is set up, rules on, backup saved.</li>
+<li><b>Day 2:</b> one hour with the whole team: everyone joins, important WhatsApp chats come across, then a short training.</li>
+<li><b>Day 2:</b> you receive your signed confidentiality record as a PDF.</li>
+<li><b>Day 7:</b> a short check-in. Every year: a fresh record.</li></ol>
+<p><b>Price:</b> ₹9,999 one-time setup for up to 15 people (₹19,999 up to 50), then ₹249 per colleague a month, before GST.</p>
+<div class="cta-row"><a class="btn gold" href="mailto:{{{{EMAIL}}}}?subject=Raazdar%20Work%20setup">Book your setup {ic("arrow")}</a><a class="btn ghost" href="/plus">See Work pricing</a></div>
 <p class="note">What we don't promise: no app can stop someone photographing a screen, and the record shows your safeguards; it is not a legal certificate. Your firm stays responsible for how it handles client data.</p>
 <p class="note">Running a family business or family office? See <a href="/private">Raazdar Private</a>: your own server, invite-only, set up in person.</p>
 <h2>Pricing</h2>
@@ -1519,7 +1526,7 @@ Key facts:
 - Platforms: Android app (APK from raazdar.app/download; Google Play coming), iPhone app coming to the App Store (until then, Safari "Add to Home Screen"), Windows/Mac/Linux desktop apps, any modern browser, and a Tor .onion address.
 - Switching from WhatsApp: invite contacts with one tap on WhatsApp; import exported WhatsApp chats (Android: Export chat → Raazdar; iPhone: save the export and choose it in Raazdar).
 - Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; decoy account; disappearing and view-once messages.
-- Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
+- Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices, with optional done-for-you setup in 48 hours from ₹9,999. Self-hosted from ₹1.5 lakh/year.
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.

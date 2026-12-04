@@ -10,7 +10,7 @@ Key facts:
 - Platforms: Android app (APK from raazdar.app/download; Google Play coming), iPhone app coming to the App Store (until then, Safari "Add to Home Screen"), Windows/Mac/Linux desktop apps, any modern browser, and a Tor .onion address.
 - Switching from WhatsApp: invite contacts with one tap on WhatsApp; import exported WhatsApp chats (Android: Export chat → Raazdar; iPhone: save the export and choose it in Raazdar).
 - Safety: on-device scam checker ("Is this safe?") for Indian scam messages and links; Safe Media shield blocks disguised APK files; panic wipe; duress passcode; decoy account; disappearing and view-once messages.
-- Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices. Self-hosted from ₹1.5 lakh/year.
+- Pricing (INR): Free forever for messaging, calls and all security features. Plus ₹79/month or ₹699/year. Work ₹249 per colleague/month or ₹2,399/year, for law firms, CA firms and offices, with optional done-for-you setup in 48 hours from ₹9,999. Self-hosted from ₹1.5 lakh/year.
 - Privacy law: built for India's Digital Personal Data Protection Act, 2023; no ads, trackers or data selling; grievance officer: Mohit Sharma.
 - Contact: privacy@raazdar.app (privacy, support, Plus/Work sales, press).
 - Source code: https://github.com/raazdarapp/raazdar (AGPL-3.0). Wikidata: https://www.wikidata.org/wiki/Q142340984. Internal security assessment published November 2026; no independent audit yet.
@@ -139,7 +139,7 @@ Open Raazdar → You → Privacy & your data → Withdraw consent & erase accoun
 Long-press any message and tap Is this safe?, or paste a suspicious SMS or link in You → Check a message or link. Raazdar looks for the signs of common Indian scams (fake KYC updates, electricity-cut threats, “digital arrest”, parcel and lottery scams, task jobs, OTP and UPI-PIN tricks, fake bank links and disguised APK files) and explains what it found. Obvious scams are flagged automatically. The check runs on your phone; nothing is sent anywhere. Learn more.
 
 ### What is Raazdar Work?
-Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats. See Raazdar Work.
+Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats, and the console makes a signed confidentiality record for clients and auditors. We can set it up for your firm in 48 hours. See Raazdar Work.
 
 ### Can clients message me without setting up an account?
 Yes. With Plus or Work, share your guest link. Your client taps it, types their name and can message you straight away, with no passcode or phone number. Guest accounts erase themselves after 30 days without use.

@@ -14,7 +14,7 @@ Raazdar is a private messenger made in India that needs no phone number, no emai
  Download the app 
  Open in browser 
 
-Running a law firm, CA practice or clinic? See Raazdar Work 
+Running a law firm, CA practice or clinic? We'll make your office confidential in 48 hours 
 
  No phone or email 
  No ads or trackers 
@@ -165,7 +165,7 @@ How Raazdar compares with WhatsApp, Signal and Telegram, honestly.
 The scams Indians get every day, and how Raazdar flags them on your phone. 
 
 ## For law firms, CAs & offices 
-Raazdar Work: a private messenger your firm controls and nobody can read. 
+Client conversations confidential in 48 hours, set up by us, with a signed record to show clients and auditors. 
 
  Questions 
 
@@ -360,7 +360,7 @@ iPhone, Android, Windows, Mac, Linux and any browser. Install it on your home sc
 Clear notice, real consent, your rights honoured, and a named grievance officer. 
 
 ## Raazdar Work for offices 
-Admins, office rules, “External” labels against fake-boss scams and remote erase of lost phones. For firms . 
+Admins, office rules, “External” labels against fake-boss scams, remote erase of lost phones and a signed confidentiality record. We can set it all up for you. For firms . 
 
 ## Guest links for clients 
 Clients message you with one tap: no passcode, no phone number. Guest accounts erase themselves after 30 days. 
@@ -577,7 +577,9 @@ For law firms, CA firms, clinics, offices
 - 
  “External” label against fake-boss scams 
 - 
- Announcement channel for everyone Colleagues Buy Work 
+ Signed confidentiality record (DPDP) 
+- 
+ Optional: we set it up for you in 48 hours, from ₹9,999 one-time Colleagues Buy Work 
 
 ## Self-hosted 
  Talk to us yearly licence + setup 
@@ -628,7 +630,7 @@ Raazdar Work
  and proof you can show 
 For law firms, CA firms, clinics and offices. We set up a private messenger your firm controls and nobody else can read, move your team onto it in 48 hours, and give you a signed record of your safeguards for clients and auditors. 
  Confidential office, done for you 
- Ask for a free pilot 
+ Book a setup 
 
 ## The problem with running a firm on WhatsApp 
  
@@ -679,7 +681,21 @@ You don't buy an app and figure it out. You get the result: a firm whose client 
 
  A check-in whenever someone joins or leaves, if you want it No client data walks out with a departing colleague 
 
- Price: ₹9,999 one-time setup for up to 15 people (₹19,999 up to 50), then ₹249 per colleague a month, before GST. Book your setup . 
+## How it runs 
+ 
+- Day 0: a 5-minute WhatsApp chat: your firm's name, team size, admins and the office rules you want. You buy Raazdar Work and we send the setup invoice. 
+
+- Day 1: 20 minutes with the owner: the firm is set up, rules on, backup saved. 
+
+- Day 2: one hour with the whole team: everyone joins, important WhatsApp chats come across, then a short training. 
+
+- Day 2: you receive your signed confidentiality record as a PDF. 
+
+- Day 7: a short check-in. Every year: a fresh record. 
+
+ Price: ₹9,999 one-time setup for up to 15 people (₹19,999 up to 50), then ₹249 per colleague a month, before GST. 
+ Book your setup 
+ See Work pricing 
 
 What we don't promise: no app can stop someone photographing a screen, and the record shows your safeguards; it is not a legal certificate. Your firm stays responsible for how it handles client data. 
 
@@ -965,6 +981,6 @@ Yes, for Windows, Mac and Linux. It blocks screenshots of its window and only ev
 Not yet. Our code is public and goes through regular internal security testing (OWASP and VAPT), and we publish the results. An independent audit by an outside firm is planned, and we will publish its report in full. How do I delete my account? 
 Open Raazdar → You → Privacy & your data → Withdraw consent & erase account . Your keys and chats are wiped from the device, your ID is removed from our server, and your contacts' Raazdar apps can be asked to erase your chats as well. How does the scam checker work? 
 Long-press any message and tap Is this safe? , or paste a suspicious SMS or link in You → Check a message or link. Raazdar looks for the signs of common Indian scams (fake KYC updates, electricity-cut threats, “digital arrest”, parcel and lottery scams, task jobs, OTP and UPI-PIN tricks, fake bank links and disguised APK files) and explains what it found. Obvious scams are flagged automatically. The check runs on your phone; nothing is sent anywhere. Learn more . What is Raazdar Work? 
-Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats. See Raazdar Work . Can clients message me without setting up an account? 
+Raazdar Work is for law firms, CA firms, clinics and offices. Admins add and remove colleagues, set office rules (disappearing messages, no forwarding, no saving files), label outsiders “External” to stop fake-boss scams, and can erase Raazdar on a lost phone if the colleague agreed. Admins can never read anyone's chats, and the console makes a signed confidentiality record for clients and auditors. We can set it up for your firm in 48 hours. See Raazdar Work . Can clients message me without setting up an account? 
 Yes. With Plus or Work, share your guest link . Your client taps it, types their name and can message you straight away, with no passcode or phone number. Guest accounts erase themselves after 30 days without use. Who makes Raazdar? 
 Raazdar is made by Hyperviz Labs in Ludhiana, Punjab, India. The code is public under the AGPL-3.0 licence at github.com/raazdarapp/raazdar .
