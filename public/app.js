@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.33"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.34"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -3911,10 +3911,10 @@ function recordHtml(d, recId, json) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>body{font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1d1d1f;max-width:820px;margin:32px auto;padding:0 20px}h1{font-size:26px;margin:0}h2{font-size:17px;margin:28px 0 8px;border-bottom:2px solid #c9a24b;padding-bottom:4px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #e3e3e3;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f6f3ea}.muted{color:#666;font-size:13px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#555}
-.head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;border-bottom:3px solid #0f1a2e;padding-bottom:12px}.kv{display:grid;grid-template-columns:170px 1fr;gap:4px 12px;font-size:14px;margin-top:12px}.kv b{color:#444}table.ev td:first-child{white-space:nowrap}.box{background:#f6f3ea;border-radius:8px;padding:10px 14px;font-size:13px}
+.head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;border-bottom:3px solid #0f1a2e;padding-bottom:12px}.kv{display:grid;grid-template-columns:170px 1fr;gap:4px 12px;font-size:14px;margin-top:12px}.kv b{color:#444}table.ev td:first-child,table.ev td:nth-child(2){white-space:nowrap}.box{background:#f6f3ea;border-radius:8px;padding:10px 14px;font-size:13px}
 @media print{body{margin:0}h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
 <div class="head"><div><div class="muted">Raazdar Work · Confidentiality record</div><h1>${esc(d.org.name)}</h1></div><div class="mono">Record ${recId}</div></div>
-<div class="kv"><b>Period</b><span>${day(d.from)} to ${day(d.to)}</span><b>Issued</b><span>${tm(d.issued)} by ${esc(d.by.name || "an admin")} <span class="mono">${d.by.id}</span></span><b>Raazdar Work</b><span>${d.seats} seats, valid until ${day(d.validUntil)}</span><b>Organisation ID</b><span class="mono">${d.org.id}</span></div>
+<div class="kv"><b>Period</b><span>${day(d.from)} to ${day(d.to)}</span><b>Issued</b><span>${tm(d.issued)} by ${esc(d.by.name || "an admin")} <span class="mono">${d.by.id}</span></span><b>Raazdar Work</b><span>${Math.max(0, d.seats - 1)} colleague seats plus the owner, valid until ${day(d.validUntil)}</span><b>Organisation ID</b><span class="mono">${d.org.id}</span></div>
 <h2>1. Safeguards in place</h2><ul>${d.safeguards.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
 <h2>2. Office rules in force</h2>${d.rules.length ? `<ul>${d.rules.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">No extra rules were set.</p>`}
 <h2>3. People with access on ${day(d.to)}</h2><table><tr><th>Name</th><th>Raazdar ID</th><th>Role</th><th>Since</th><th>Remote erase agreed</th></tr>${d.people.map((p) => `<tr><td>${esc(p.name)}</td><td class="mono">${p.id}</td><td>${p.role}</td><td>${day(p.joined)}</td><td>${p.role === "Owner" ? "—" : p.erase ? "Yes" : "No"}</td></tr>`).join("")}</table>
@@ -3922,7 +3922,7 @@ ${d.invitedNotJoined ? `<p class="muted">${d.invitedNotJoined} invitation${d.inv
 <h2>4. Access changes in this period</h2><table class="ev"><tr><th>When</th><th>What</th><th>Who</th></tr>${ev}</table>
 ${d.logFrom > d.from + 864e5 ? `<p class="muted">Detailed changes are recorded from ${day(d.logFrom)}; earlier entries were rebuilt from invitation and joining dates.</p>` : ""}
 <h2>5. What this record does not contain</h2><p>No messages, files, call details, chat or group names, or anything about who talked to whom. Raazdar does not hold this information, and admins cannot see it.</p>
-<h2>6. How to check this record</h2><div class="box">This record is signed with the Raazdar Work key of ${esc(d.org.name)}, whose Work plan is signed by the Raazdar server. To check that it is genuine and unchanged, open Raazdar → <b>You → Raazdar Work → Check a firm's record</b> (admins: ⋯ More → Confidentiality record → Check a record) and choose this file. Any change to its content makes the check fail.</div>
+<h2>6. How to check this record</h2><div class="box">This record is signed with the Raazdar Work key of ${esc(d.org.name)}, whose Work plan is signed by the Raazdar server. To check that it is genuine and unchanged, open Raazdar → <b>You → Raazdar Work → Check a firm's record</b> (admins: Raazdar Work → Records → Check a record) and choose this file. Any change to its content makes the check fail.</div>
 <p class="muted" style="margin-top:24px">Prepared to help show reasonable security safeguards for personal data, as required of Data Fiduciaries by Section 8(5) of the Digital Personal Data Protection Act, 2023. It describes the organisation's use of Raazdar only; it is not a certificate of compliance and not legal advice.</p>
 <script type="application/json" id="rz-record">${json.replace(/</g, "\\u003c")}</script></body></html>`;
 }
