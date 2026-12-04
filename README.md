@@ -150,10 +150,10 @@ HOST=0.0.0.0 npm start      # http://localhost:3000
 
 ## Limits (no app can promise "untraceable")
 1. **A hacked or seized phone beats any encryption.** Spyware, someone watching the screen, or the other person screenshotting your chat can't be prevented by the app. Use a strong passcode.
-2. **Web app trust.** The app's code is loaded from the server every time. If the server is taken over, an attacker could serve altered code. Self-hosting reduces this risk. A fully packaged mobile app (next step) removes it.
-3. **Timing analysis.** Someone who can watch both people's internet connections at once could match up their traffic timing. Tor makes this hard, but no low-latency system can make it impossible.
+2. **Web app trust.** The web and desktop versions load the app's code from the server every time. If the server is taken over, an attacker could serve altered code. The Android and iPhone apps carry their code inside and accept only signed updates.
+3. **Timing analysis and operator records.** Someone who can watch both people's internet connections at once could match up their traffic timing. Indian mobile operators also keep IP detail records (IPDR) for two years. Messages ride a long-lived connection and can go over Tor, which makes this hard. Calls are relayed through the TURN server and can't run over Tor, so a call between two watched phones can be matched by its start and end times (never its content).
 4. **Hosting provider.** The provider can see that your server runs Tor, but not what passes through it. For extra separation, pay for the VPS anonymously.
-5. **No voice notes or calls yet.** Each one needs its own careful crypto design.
+5. **Calls reveal your IP to our relay.** The other person never sees it, and it isn't logged, but Hide my IP has to be off for a call.
 6. **Not independently audited.** The design follows established patterns: X3DH-style prekeys and Signal-style sealed sender. Get a professional audit before relying on it for life-or-death situations.
 
 ## Files

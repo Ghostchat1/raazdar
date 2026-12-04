@@ -390,7 +390,7 @@ No sign-up form. No phone number. Free. Open Raazdar
 Security 
 
 ## How Raazdar
- keeps you invisible 
+ keeps you private 
 A plain-language tour of what protects you, and an honest list of what can't. 
 
 ## Post-quantum, start to finish 
@@ -415,7 +415,7 @@ Messages are padded to fixed sizes and your app sends random dummy traffic, so a
 Prekeys are signed by your identity key and rotate daily, so a server can't swap in its own keys unnoticed. Compare safety numbers to be sure. 
 
 ## Tor, built in 
-Turn on “Hide my IP” in the Android app, or open our .onion address, and no one, not your ISP and not us, learns your IP address. Nothing is sent until Tor is connected. 
+Turn on “Hide my IP” in the Android app, or open our .onion address, and no one, not your ISP and not us, learns your IP address. Nothing is sent until Tor is connected. (Calls can't use Tor; they go through our private relay instead.) 
 
 ## Tested & public 
 Our code is public on GitHub, and our protocol is published . Our November 2026 internal security assessment (OWASP and VAPT) is on the Transparency page. An independent audit is planned. 
@@ -459,6 +459,8 @@ Plain answers to "what if…", including the cases where no app can help.
 
  Your internet provider or Wi-Fi owner watches your traffic Yes Everything is encrypted. They can see that you connect to Raazdar, unless you use the Tor address. 
 
+ Police get both people's internet records (IPDR) from the mobile operator Partly By law, operators keep a record of when your phone connects to which server, for two years. These records never show what was said or written. Messages travel on a connection that stays open, so they are hard to match, and with Hide my IP the records show only Tor. Calls can't go through Tor: if both phones are watched, a call that starts and ends at the same moment on both can suggest the two were talking. 
+
  Someone sends you a doctored invite link or QR code, putting themselves in the middle If you check Messages flow, but your safety number and call pictures won't match your contact's. Compare them once, in person or on a video call. 
 
  Someone tricks you into linking their computer to your account (a fake QR code or link) If you check Only you can link a device, from You → Linked devices on your own phone, and the link needs your passcode. Never scan or open a Raazdar link someone else sends you, and remove any device you don't recognise; it is cut off at once. 
@@ -498,6 +500,8 @@ No tool makes you invisible on its own. Raazdar can't protect you if:
 - Someone knows your passcode. Use a few random words, and set a duress passcode for emergencies. 
 
 - The other person shares your messages. They can photograph their screen. Use disappearing messages and view-once photos. 
+
+- You need to hide that two people talk, from a mobile operator. Operators keep records of when your phone connects to which server (IPDR), for two years. They never show content, but a call between two watched phones can be matched by its start and end times. Hide my IP covers messages; calls can't go through Tor. 
 
 - You use the normal web address and need to hide your IP. The fast address shows your IP to our hosting provider. For full anonymity use the Tor address . 
 
@@ -917,7 +921,7 @@ It runs Tor inside the Android app and sends all of Raazdar's traffic through it
 Yes, for what you say. On café, airport or hotel Wi-Fi, the network owner can only see that you connect to raazdar.app, not your messages, contacts or calls. Even someone controlling the network can't read or change messages: we test exactly this attack, and your safety number would expose any interference. 
 Still, on public Wi-Fi: install Raazdar from our site or app store only (never from a link someone sends), ignore pop-ups asking you to install a "certificate" or "update", and use the Tor address if you don't want the network to know you use Raazdar. Does Raazdar work without internet? 
 Partly. In the Android app, Raazdar can pass your already-encrypted messages phone to phone over Bluetooth when there is no internet (menu → Offline Bluetooth). Phones in between can carry messages for others but can't read them. It works over short distances (roughly the same room or building), for text messages, not calls or large files. On iPhone and computers you need an internet connection. Who can see that I use Raazdar? 
-On the normal web address, your internet provider can see you connect to raazdar.app (not what you send). For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. See Security . Is Raazdar legal to use in India? 
+On the normal web address, your internet provider can see you connect to raazdar.app (not what you send), and by law keeps that record for two years. For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. Calls can't go through Tor, so during a call your provider can see your phone talking to Raazdar's call relay. See Security . Is Raazdar legal to use in India? 
 Yes. Private, encrypted communication is lawful. Using Raazdar for anything illegal is not, and is prohibited by our Terms . We follow the Digital Personal Data Protection Act, 2023 and the IT Act, 2000. How do you make money without selling data? 
 From optional paid plans, never from your data. Raazdar Plus (₹79 a month or ₹699 a year) adds bigger files, group calls, scheduled messages, folders and more. Raazdar Work (₹249 per colleague a month) gives offices an admin console. Firms can also license a self-hosted server. The free app has no ads, ever. See pricing . How do my friends find me if there are no phone numbers? 
 You invite them. Open You → Invite a friend → Invite on WhatsApp : WhatsApp opens with a ready message and your private Raazdar link. When they tap it, they can message you straight away. You can also show them your QR code. The link only carries your anonymous ID. Can I bring my WhatsApp chats to Raazdar? 

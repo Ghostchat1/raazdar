@@ -1145,7 +1145,7 @@ function renderYou() {
       ${rowItem("lock", "Lock (sign out for now)", "Your chats stay here, locked; unlock with your passcode", 'data-act="lock"')}
       ${rowItem("phone", myDev() ? "Sign out and unlink this device" : "Sign out of this device", myDev() ? "Removes Raazdar from this device; your main phone keeps everything" : "Removes this account from this device only; your ID keeps working", 'data-act="signout"', "danger")}
     </div>
-    <p class="ver">${APP_VER} · no phone · no email · no trace</p>`;
+    <p class="ver">${APP_VER} · no phone · no email · no logs</p>`;
   $("#you-name").onclick = renameSelf;
   $("#you-qr").onclick = myQrDialog;
   $("#you-share").onclick = shareInvite;

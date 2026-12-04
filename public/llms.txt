@@ -82,7 +82,7 @@ Yes, for what you say. On café, airport or hotel Wi-Fi, the network owner can o
 Partly. In the Android app, Raazdar can pass your already-encrypted messages phone to phone over Bluetooth when there is no internet (menu → Offline Bluetooth). Phones in between can carry messages for others but can't read them. It works over short distances (roughly the same room or building), for text messages, not calls or large files. On iPhone and computers you need an internet connection.
 
 ### Who can see that I use Raazdar?
-On the normal web address, your internet provider can see you connect to raazdar.app (not what you send). For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. See Security.
+On the normal web address, your internet provider can see you connect to raazdar.app (not what you send), and by law keeps that record for two years. For maximum anonymity use our Tor address, which hides your IP address from everyone, including us. Calls can't go through Tor, so during a call your provider can see your phone talking to Raazdar's call relay. See Security.
 
 ### Is Raazdar legal to use in India?
 Yes. Private, encrypted communication is lawful. Using Raazdar for anything illegal is not, and is prohibited by our Terms. We follow the Digital Personal Data Protection Act, 2023 and the IT Act, 2000.
