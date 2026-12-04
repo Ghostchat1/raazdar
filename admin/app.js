@@ -69,6 +69,7 @@ function show(v) {
   if (v === "money") loadMoney();
   if (v === "reports") loadReports();
   if (v === "analytics") loadAnalytics();
+  if (v === "codes") loadSetups();
   history.replaceState(null, "", "#" + v);
 }
 $$("#nav a").forEach((a) => (a.onclick = () => show(a.dataset.v)));
@@ -176,6 +177,33 @@ $("#cancel").onclick = async () => {
   if (!(await confirmBox("Cancel this code?", "It can never be used after this. Use it for refunds or leaked codes.", "Cancel code"))) return;
   try { await api("cancel", { code: $("#ccode").value.trim() }); $("#cres").innerHTML = `<div class="result ok">Cancelled</div>`; toast("Code cancelled", "ok"); refresh(); } catch (e) { handle(e); }
 };
+
+// ---------- firm setup links ----------
+const b64u = (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const dt = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+let SU_LINK = "";
+async function loadSetups() {
+  try {
+    const r = await api("setups"), lab = { waiting: "Waiting", used: "Set up ✓", expired: "Expired", cancelled: "Cancelled" };
+    $("#su-list").innerHTML = r.setups.length ? r.setups.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.seats}</td><td>${x.months} mo</td><td>${dt(x.made)}</td><td>${lab[x.status]}${x.status === "waiting" ? `<div class="tiny muted">until ${dt(x.exp)}</div>` : ""}</td><td>${x.status === "waiting" ? `<button class="btn ghost sm su-x" data-k="${esc(x.key)}">Cancel</button>` : ""}</td></tr>`).join("") : `<tr><td colspan="6" class="muted">None yet</td></tr>`;
+    $$(".su-x").forEach((b) => b.addEventListener("click", async () => {
+      if (!(await confirmBox("Cancel this setup link?", "The link and its Work code stop working at once.", "Cancel link"))) return;
+      try { await api("setup_cancel", { key: b.dataset.k }); toast("Setup link cancelled", "ok"); loadSetups(); } catch (e) { handle(e); }
+    }));
+  } catch (e) { handle(e); }
+}
+$("#su-make").onclick = async () => {
+  const name = $("#su-name").value.trim(); if (!name) return toast("Type the firm's name", "bad");
+  const rules = { timer: +$("#su-timer").value, noForward: $("#su-fw").checked, noSave: $("#su-sv").checked, external: $("#su-ex").checked };
+  try {
+    const r = await api("setup_make", { name, seats: +$("#su-seats").value, months: +$("#su-months").value, hours: +$("#su-hours").value });
+    SU_LINK = `${location.origin}/app#setup=${b64u(JSON.stringify({ v: 1, c: r.code, n: name, r: rules, x: r.exp }))}`;
+    $("#su-link").textContent = SU_LINK; $("#su-exp").textContent = dt(r.exp); $("#su-out").classList.remove("hidden");
+    toast("Setup link made", "ok"); loadSetups(); refresh();
+  } catch (e) { handle(e); }
+};
+$("#su-copy").onclick = async () => { try { await navigator.clipboard.writeText(SU_LINK); toast("Copied", "ok"); } catch { toast("Select the link and copy it", "bad"); } };
+$("#su-wa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(`Your firm's Raazdar Work is ready to set up. Open this link on your phone, create your Raazdar ID, and your firm is set up with its office rules. The link works once, until ${$("#su-exp").textContent}:\n${SU_LINK}`), "_blank", "noopener");
 
 // ---------- safety ----------
 const idv = () => $("#banid").value.trim().toUpperCase();

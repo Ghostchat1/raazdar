@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.29"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.30"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -3206,7 +3206,7 @@ function takeNative() {
   } catch {}
   try {
     const l = NATIVE.takeLink ? String(NATIVE.takeLink() || "") : "";
-    if (l) { const o = JSON.parse(l); if (o.add) { if (o.add === S.me.id) toast("That's your own Raazdar ID"); else addContact(o.add).catch((e) => toast(e.message)); } }
+    if (l) { const o = JSON.parse(l); if (o.add) { if (o.add === S.me.id) toast("That's your own Raazdar ID"); else addContact(o.add).catch((e) => toast(e.message)); } if (o.setup || o.team) takeWorkLinks({ setup: o.setup, team: o.team }); }
   } catch {}
 }
 window.onNativeIntent = () => { if (S && started) takeNative(); };
@@ -3547,7 +3547,7 @@ async function start() {
   if (!started) { started = true; setInterval(sweep, 5000); setInterval(() => maintainKeys().catch(() => {}), 3600e3); scheduleNoise(); }
   const add = new URLSearchParams(location.search).get("add");
   if (add) { history.replaceState(null, "", "/app"); addContact(add).catch((e) => toast(e.message)); }
-  takeNative(); setTimeout(wakeOffer, 4000);
+  takeNative(); takeWorkLinks(); setTimeout(wakeOffer, 4000);
 }
 
 // ---------------- Raazdar Plus & Raazdar Work ----------------
@@ -3658,7 +3658,7 @@ function planDialog() {
     IOS_APP ? [["Close", () => {}]] : [["Redeem code", async () => { err("#ve", "Checking…"); const r = await redeem($("#vcode").value); if (r !== true) err("#ve", r); return true; }, "primary"], ["Close", () => {}]]);
   const bp = $("#buy-plus"); if (bp) bp.onclick = () => openExternal(BUY_URL);
 }
-async function redeem(code) {
+async function redeem(code, preset) {
   code = String(code || "").trim(); if (code.replace(/[^0-9A-Za-z]/g, "").length < 20) return "Type the whole code";
   // A Work code needs an organisation key; we always offer one (a Plus code simply ignores it).
   let kp = null, orgPub = S.org && S.org.role === "admin" ? S.org.pub : null;
@@ -3670,12 +3670,14 @@ async function redeem(code) {
   if (r.pass.tier === "work" && S.org && S.org.role === "admin" && S.org.admin !== S.me.id) { S.plan = { pass: was, at: Date.now() }; if (!was) delete S.plan; return `You're an admin of ${S.org.name}. Only its owner can renew it. A new Work code starts a separate organisation: leave this one first.`; }
   if (r.pass.tier === "work" && !(S.org && S.org.role === "admin")) {
     if (S.org && S.org.role === "member") { try { await post(await ensurePeer(S.org.admin), { k: "org", op: "leave", mid: rid() }); } catch {} S.org = null; }
-    S.org = { id: await orgIdOf(r.pass.org), name: "My organisation", role: "admin", admin: S.me.id, pub: r.pass.org, key: await subtle.exportKey("jwk", kp.privateKey),
-      policy: { timer: 0, noForward: false, noSave: false, external: true }, dir: { [S.me.id]: S.me.name || "Admin" }, members: {}, created: Date.now() };
+    S.org = { id: await orgIdOf(r.pass.org), name: (preset && preset.name) || "My organisation", role: "admin", admin: S.me.id, pub: r.pass.org, key: await subtle.exportKey("jwk", kp.privateKey),
+      policy: (preset && preset.policy) || { timer: 0, noForward: false, noSave: false, external: true }, dir: { [S.me.id]: S.me.name || "Admin" }, members: {}, created: Date.now() };
+    if (preset) { orgLog("named", null, S.org.name + " · from a Raazdar setup link"); orgLog("rules", null, orgRulesPlain(S.org.policy).join("; ") || "No rules"); }
   }
   persist(); sendPass(); closeModal(); renderYou();
   if (r.pass.tier === "work") {
     if (was && was.tier === "work") { await orgRenewAll(); toast(`Work renewed until ${fmtDate(r.pass.exp)}`); orgDialog(); }
+    else if (preset && S.org && S.org.admin === S.me.id) setupDone();
     else orgNameDialog(true);
   } else toast(`✦ Plus active until ${fmtDate(r.pass.exp)}`);
   return true;
@@ -3771,6 +3773,7 @@ function orgDialog() {
     <div class="org-actions">
       <button class="btn primary" id="o-add">➕ Add colleague</button><button class="btn ghost" id="o-ann">📢 Announcement</button>
       <button class="btn ghost" id="o-rules">📋 Office rules</button><button class="btn ghost" id="o-more">⋯ More</button>
+      <button class="btn ghost" id="o-link">🔗 Team join link${Object.keys(o.joinReqs || {}).length ? ` · ${Object.keys(o.joinReqs).length} waiting` : ""}</button><button class="btn ghost" id="o-rec">📄 Confidentiality record</button>
     </div>
     <div class="card-h">Colleagues</div>
     ${ms.length ? ms.map(([id, m]) => `<div class="opt"><span class="flex1">${esc(m.name || "Colleague")} <span class="tag">${m.state === "active" ? "joined" : "invited"}</span>${id === o.admin ? ' <span class="tag">owner</span>' : (o.admins || []).includes(id) ? ' <span class="tag">admin</span>' : ""}${m.wipe ? ' <span class="tag">erase allowed</span>' : ""}<br><span class="muted small mono">${id} · seat ${m.seat}</span></span>
@@ -3779,6 +3782,8 @@ function orgDialog() {
   $("#o-add").onclick = () => orgAddDialog();
   $("#o-ann").onclick = () => { closeModal(); orgAnnouncements(); };
   $("#o-rules").onclick = () => orgRulesDialog();
+  $("#o-link").onclick = () => teamLinksDialog();
+  $("#o-rec").onclick = () => orgRecordDialog();
   $("#o-more").onclick = () => menu("Organisation", "", [["👥  Invite several at once", bulkInviteDialog], ["📊  Usage report", orgReport], ["📄  Confidentiality record (DPDP)", orgRecordDialog], ["✏️  Rename organisation", () => orgNameDialog(false)], ...(isOwner() ? [["🔁  Renew or add seats", () => planDialog()]] : []), ["🗂  Who can see what", orgPrivacyNote]]);
   document.querySelectorAll(".o-rm").forEach((b) => (b.onclick = () => orgMemberMenu(b.dataset.id)));
 }
@@ -3834,7 +3839,7 @@ function orgReport() {
 // place, the office rules, who had access and when access ended. It never contains messages, chat names or who
 // talked to whom (Raazdar doesn't have that). Signed with the organisation's key; anyone can check it in the app.
 const ORG_LOG_MAX = 3000;
-const ORG_EVENTS = { created: "Organisation set up", named: "Organisation named", renamed: "Organisation renamed", rules: "Office rules changed", invited: "Invited", joined: "Joined", declined: "Declined the invite", left: "Left", removed: "Removed: access ended at once", erased: "Raazdar erased on a lost phone", "admin+": "Made an admin", "admin-": "Admin rights removed", renewed: "Raazdar Work renewed" };
+const ORG_EVENTS = { created: "Organisation set up", named: "Organisation named", renamed: "Organisation renamed", rules: "Office rules changed", invited: "Invited", joined: "Joined", declined: "Declined the invite", left: "Left", removed: "Removed: access ended at once", erased: "Raazdar erased on a lost phone", "admin+": "Made an admin", "admin-": "Admin rights removed", renewed: "Raazdar Work renewed", link: "Team join link made", linkoff: "Team join link cancelled" };
 function orgSeedLog() { // first use: rebuild what the console already knows
   const o = S && S.org; if (!o || o.log) return;
   o.log = []; o.logFrom = Date.now();
@@ -3984,15 +3989,15 @@ function orgAddDialog() {
       toast("Invite sent"); orgDialog(); return true;
     }, "primary"], ["Cancel", () => {}]]);
 }
-async function orgInvite(id, name) {
+async function orgInvite(id, name, opts = {}) {
   const used = new Set(Object.values(S.org.members).map((m) => m.seat)); let seat = 2; while (used.has(seat)) seat++;
   const cert = { org: S.org.id, id, seat, cid: rid(12), exp: +orgPass().exp };
   const csig = await signSeat(cert);
   if (!S.contacts[id]) S.contacts[id] = { id, ...(await fetchVerifiedKeys(id)), name: "", customName: name || undefined, timer: 0, unread: 0, added: Date.now() };
   S.org.members[id] = { name, seat, cid: cert.cid, state: "invited", at: Date.now() };
-  orgLog("invited", id, name);
+  orgLog("invited", id, (name || "") + (opts.via === "link" ? " · joined with a team link" : ""));
   sysMsg(id, `🏢 You invited this person to ${S.org.name}`); persist(); renderList();
-  await post(S.contacts[id], { k: "org", op: "invite", mid: rid(), org: { id: S.org.id, name: S.org.name, owner: S.org.admin }, admins: S.org.admins || [], policy: S.org.policy, dir: S.org.dir, pass: orgPass(), cert, csig, name: S.me.name }, null, id);
+  await post(S.contacts[id], { k: "org", op: "invite", mid: rid(), org: { id: S.org.id, name: S.org.name, owner: S.org.admin }, admins: S.org.admins || [], policy: S.org.policy, dir: S.org.dir, pass: orgPass(), cert, csig, name: S.me.name, ...(opts.auto ? { auto: opts.auto } : {}) }, null, id);
   adminSync();
 }
 function orgMemberMenu(id) {
@@ -4067,11 +4072,15 @@ function okDir(d) { const out = {}; if (d && typeof d === "object") for (const [
 
 async function onOrgMsg(from, c, body) { // incoming {k:"org"} messages
   const op = body.op, o = S.org;
+  if (op === "joinreq" && typeof body.t === "string") { if (o && o.role === "admin" && o.key) await onJoinRequest(from, c, body); return; }
+  if (op === "joinno") { const pend = S.orgPending; if (pend && pend.a === from) { delete S.orgPending; persist(); modal("Couldn't join", `<p class="small">${esc(String(body.why || "The admin couldn't add you").slice(0, 160))}</p>`, [["OK", () => {}]]); } return; }
   // ---- to a member, from their admin ----
   if (op === "invite" && body.org && body.pass && body.cert && body.cert.id === S.me.id && typeof body.csig === "string") {
     if (o && o.role === "admin") return; // admins can't join another organisation
     S.orgInvites = S.orgInvites || {};
     S.orgInvites[from] = { org: { id: String(body.org.id).slice(0, 20), name: String(body.org.name || "Organisation").slice(0, 40), owner: ID_RE.test(body.org.owner) ? body.org.owner : from }, admins: Array.isArray(body.admins) ? body.admins.filter((x) => ID_RE.test(x)).slice(0, 20) : [], policy: okOrgPolicy(body.policy), dir: okDir(body.dir), pass: body.pass, cert: body.cert, csig: body.csig, at: Date.now() };
+    const pend = S.orgPending;
+    if (pend && pend.a === from && typeof body.auto === "string" && body.auto === pend.t) { c.request = false; persist(); await orgJoin(from, !!pend.wipe); return; } // we asked with a team link: join now
     sysMsg(from, `🏢 ${displayName(c)} invited you to join “${S.orgInvites[from].org.name}” on Raazdar Work. Open the ⋮ menu to answer.`);
     if (!c.request) c.request = false;
     persist(); renderList(); if (current === from) renderMessages(); orgInviteDialog(from); return;
@@ -4115,17 +4124,137 @@ function orgInviteDialog(from) {
     <ul class="small plan-list"><li>You get all Plus features while you're a member</li><li>Colleagues see your name and ID in the organisation directory</li><li>The admin <b>can't read your chats</b></li>${rules}</ul>
     <label class="opt"><input type="checkbox" id="oi-w" /> Allow the admin to erase Raazdar on this phone if it's lost</label>
     ${S.org && S.org.role === "member" ? `<p class="warn small">You'll leave ${esc(S.org.name)}.</p>` : ""}`,
-    [["Join", async () => {
-      if (S.org && S.org.role === "member" && S.org.admin !== from) { try { await post(await ensurePeer(S.org.admin), { k: "org", op: "leave", mid: rid() }); } catch {} }
-      const wipe = $("#oi-w").checked;
-      S.org = { id: inv.org.id, name: inv.org.name, role: "member", admin: inv.org.owner || from, inviter: from, admins: inv.admins || [], policy: inv.policy, dir: inv.dir, pass: inv.pass, cert: inv.cert, csig: inv.csig, wipeOk: wipe, joined: Date.now() };
-      delete S.orgInvites[from]; const c = S.contacts[from]; if (c) c.request = false;
-      persist(); sendPass();
-      try { await post(await ensurePeer(from), { k: "org", op: "accept", mid: rid(), wipe, name: S.me.name }); } catch {}
-      sysMsg(from, `🏢 You joined ${inv.org.name}`); applyTheme(); renderList(); if (current) renderMessages(); toast("Welcome to " + inv.org.name);
-    }, "primary"],
+    [["Join", () => orgJoin(from, $("#oi-w").checked), "primary"],
     ["Decline", async () => { delete S.orgInvites[from]; persist(); try { await post(await ensurePeer(from), { k: "org", op: "decline", mid: rid() }); } catch {} }], ["Later", () => {}]]);
 }
+async function orgJoin(from, wipe) {
+  const inv = (S.orgInvites || {})[from]; if (!inv) return;
+  if (S.org && S.org.role === "member" && S.org.admin !== from) { try { await post(await ensurePeer(S.org.admin), { k: "org", op: "leave", mid: rid() }); } catch {} }
+  S.org = { id: inv.org.id, name: inv.org.name, role: "member", admin: inv.org.owner || from, inviter: from, admins: inv.admins || [], policy: inv.policy, dir: inv.dir, pass: inv.pass, cert: inv.cert, csig: inv.csig, wipeOk: wipe, joined: Date.now() };
+  delete S.orgInvites[from]; delete S.orgPending; const c = S.contacts[from]; if (c) c.request = false;
+  persist(); sendPass();
+  try { await post(await ensurePeer(from), { k: "org", op: "accept", mid: rid(), wipe, name: S.me.name }); } catch {}
+  if ($("#modal-title").textContent === "Request sent") closeModal();
+  sysMsg(from, `🏢 You joined ${inv.org.name}`); applyTheme(); renderList(); if (current) renderMessages(); if (tab === "you") renderYou(); toast("Welcome to " + inv.org.name);
+}
+
+// ---------------- Raazdar Work: setup links and team join links ----------------
+// A SETUP LINK (made in the owner panel) carries a Work code with the firm's name and rules: the owner opens it and
+// the firm is set up on their phone, where its key is made. A TEAM LINK (made in the Work console) lets colleagues
+// join by tapping it: their app sends a join request to the admin's app, which checks the link (expiry, how many
+// people, approve-each) and sends the seat. The server only ever relays sealed messages.
+const packLink = (o) => toB64u(enc.encode(JSON.stringify(o)));
+function unpackLink(s) { try { const o = JSON.parse(new TextDecoder().decode(unb64(String(s).replace(/-/g, "+").replace(/_/g, "/")))); return o && o.v === 1 ? o : null; } catch { return null; } }
+(function grabWorkLinks() { // keep a link safe through sign-up and unlock
+  try {
+    const h = location.hash, su = h.match(/[#&]setup=([A-Za-z0-9_-]{20,3000})/), tm = h.match(/[#&]team=([A-Za-z0-9_-]{20,1000})/);
+    if (su) sessionStorage.setItem("rz_setup", su[1]); if (tm) sessionStorage.setItem("rz_team", tm[1]);
+    if (su || tm) history.replaceState(null, "", location.pathname + location.search);
+  } catch {}
+})();
+function takeWorkLinks(extra) {
+  let su = (extra && extra.setup) || "", tm = (extra && extra.team) || "";
+  try { su = su || sessionStorage.getItem("rz_setup") || ""; tm = tm || sessionStorage.getItem("rz_team") || ""; sessionStorage.removeItem("rz_setup"); sessionStorage.removeItem("rz_team"); } catch {}
+  if (su) { const d = unpackLink(su); setTimeout(() => (d && typeof d.c === "string" ? setupLinkDialog(d) : toast("That setup link is damaged. Ask for a new one")), 700); }
+  else if (tm) { const d = unpackLink(tm); setTimeout(() => (d && ID_RE.test(d.a || "") ? teamLinkDialog(d) : toast("That join link is damaged. Ask for a new one")), 700); }
+}
+function setupLinkDialog(d) {
+  const name = String(d.n || "Your firm").slice(0, 40), pol = okOrgPolicy(d.r);
+  if (+d.x && Date.now() > +d.x) return modal("This setup link has expired", `<p class="small">Ask Raazdar for a new link for ${esc(name)}.</p>`, [["OK", () => {}]]);
+  if (IOS_APP) return modal("Set up in Safari", `<p class="small">Open this link in Safari (raazdar.app) to set up ${esc(name)}. The iPhone app can't redeem plans.</p>`, [["OK", () => {}]]);
+  if (S.org && S.org.role === "admin") return modal("You already run an organisation", `<p class="small">You're an admin of ${esc(S.org.name)}. To set up ${esc(name)}, use a separate Raazdar ID (another device or browser).</p>`, [["OK", () => {}]]);
+  modal(`Set up ${name}`, `<p class="small">Raazdar Work for <b>${esc(name)}</b> is ready. You'll be its owner.</p>
+    <div class="card-h">Office rules</div><ul class="small plan-list">${orgRulesText(pol) || "<li>No extra rules</li>"}</ul>
+    <p class="small muted">Your firm's master key is made on this phone. Raazdar never has it and can't see who joins.${S.org ? ` You'll leave ${esc(S.org.name)}.` : ""}</p>`,
+    [["Set up now", async () => {
+      toast("Setting up…");
+      const r = await redeem(d.c, { name, policy: pol });
+      if (r !== true) modal("Couldn't set it up", `<p class="small">${esc(r)}</p>`, [["OK", () => {}]]);
+      return true; // the next screen is already showing
+    }, "primary"], ["Not now", () => {}]]);
+}
+function setupDone() {
+  modal(`🏢 ${S.org.name} is ready`, `<p class="small">Your firm is set up with its office rules. Two things now:</p>
+    <ol class="small plist"><li><b>Save your backup</b> (You → Encrypted backup). If this phone is lost, it's the only way back in.</li><li><b>Bring in your team</b> with a join link: post it in your office group, and everyone who taps it joins.</li></ol>`,
+    [["Make team join link", () => { teamLinkNew(); return true; }, "primary"], ["Save backup", () => { closeModal(); try { backupDialog(); } catch { setTab("you"); } return true; }], ["Later", () => { orgDialog(); return true; }]]);
+}
+const TEAM_DAYS = [[1, "1 day"], [3, "3 days"], [7, "7 days"], [30, "30 days"]];
+function teamLinkUrl(tok, x) { return `${NATIVE ? BASE() : location.origin}/app#team=${packLink({ v: 1, a: S.me.id, t: tok, n: S.org.name, x })}`; }
+function teamLinksDialog() {
+  const o = S.org, now = Date.now(), ls = Object.entries(o.links || {}).filter(([, l]) => l.by === S.me.id && !l.off && l.x > now);
+  const reqs = Object.entries(o.joinReqs || {});
+  modal("Team join links", `<p class="small">Post a link in your office WhatsApp group. Everyone who taps it joins ${esc(o.name)}: no IDs to collect.</p>
+    ${reqs.length ? `<div class="card-h">Waiting for your approval (${reqs.length})</div>${reqs.map(([id, r]) => `<div class="opt"><span class="flex1">${esc(r.name || "New colleague")}<br><span class="muted small mono">${id}</span></span><button class="btn primary small jr-ok" data-id="${id}">Approve</button><button class="btn ghost small jr-no" data-id="${id}">Decline</button></div>`).join("")}` : ""}
+    <div class="card-h">Active links</div>
+    ${ls.length ? ls.map(([t, l]) => `<div class="opt"><span class="flex1">Until ${fmtDate(l.x)} · ${l.used}/${l.max} joined${l.approve ? " · you approve each" : ""}</span><button class="btn ghost small tl-share" data-t="${t}">Share</button><button class="btn ghost small tl-off" data-t="${t}">Cancel</button></div>`).join("") : `<p class="muted small">No active links.</p>`}`,
+    [["New link", () => { teamLinkNew(); return true; }, "primary"], ["Close", () => {}]]);
+  document.querySelectorAll(".tl-share").forEach((b) => (b.onclick = () => teamLinkShare(b.dataset.t)));
+  document.querySelectorAll(".tl-off").forEach((b) => (b.onclick = () => { const l = o.links[b.dataset.t]; if (l) { l.off = true; orgLog("linkoff", null, `link made ${fmtDate(l.t)}`); persist(); adminSync(); toast("Link cancelled"); } teamLinksDialog(); }));
+  document.querySelectorAll(".jr-ok").forEach((b) => (b.onclick = async () => { const r = o.joinReqs[b.dataset.id]; if (!r) return; delete o.joinReqs[b.dataset.id]; await teamApprove(b.dataset.id, r); teamLinksDialog(); }));
+  document.querySelectorAll(".jr-no").forEach((b) => (b.onclick = async () => { const id = b.dataset.id; delete o.joinReqs[id]; persist(); try { await post(await ensurePeer(id), { k: "org", op: "joinno", mid: rid(), why: "The admin declined the request" }); } catch {} teamLinksDialog(); }));
+}
+function teamLinkNew() {
+  const left = seatsTotal() - seatsUsed();
+  if (left <= 0) return modal("All seats used", `<p>You've used all ${seatsTotal()} seats. Remove someone, or add seats.</p>`, [["Add seats", () => { planDialog(); return true; }, "primary"], ["Close", () => {}]]);
+  modal("New team join link", `<label class="field"><span>Works for</span><select id="tl-d">${TEAM_DAYS.map(([d, l]) => `<option value="${d}" ${d === 7 ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="field"><span>How many people can join (${left} seats left)</span><input id="tl-n" type="number" min="1" max="${left}" value="${Math.min(left, 20)}" /></label>
+    <label class="opt"><input type="checkbox" id="tl-a" /> I'll approve each person before they join</label>
+    <p class="small muted">Anyone with the link can ask to join, so share it only with your team. You can cancel it at any time.</p>`,
+    [["Create link", () => {
+      const days = +$("#tl-d").value, max = Math.max(1, Math.min(left, Math.floor(+$("#tl-n").value) || 1)), approve = $("#tl-a").checked;
+      const tok = toB64u(rand(18)), x = Date.now() + days * 864e5;
+      S.org.links = S.org.links || {}; S.org.links[tok] = { t: Date.now(), x, max, used: 0, approve, by: S.me.id };
+      orgLog("link", null, `works until ${fmtDate(x)}, up to ${max} people${approve ? ", each approved by an admin" : ""}`); persist(); adminSync();
+      teamLinkShare(tok); return true;
+    }, "primary"], ["Cancel", () => {}]]);
+}
+function teamLinkShare(tok) {
+  const l = S.org.links[tok]; if (!l) return; const url = teamLinkUrl(tok, l.x);
+  const text = `Join ${S.org.name} on Raazdar, our private office messenger. Tap the link, create your Raazdar ID (no phone number needed) and you'll join automatically:\n${url}`;
+  modal("Share your team link", `<div class="idbox mono small" style="word-break:break-all">${esc(url)}</div><p class="small muted">Works until ${fmtDate(l.x)}, for up to ${l.max} people.</p>`,
+    [["Share on WhatsApp", () => { openExternal("https://wa.me/?text=" + encodeURIComponent(text)); }, "primary"], ["Copy", () => { copy(text, "Copied. Paste it in your office group"); }], ["Close", () => {}]]);
+}
+function teamLinkDialog(d) {
+  const name = String(d.n || "an organisation").slice(0, 40);
+  if (+d.x && Date.now() > +d.x) return modal("This join link has expired", `<p class="small">Ask ${esc(name)}'s admin for a new link.</p>`, [["OK", () => {}]]);
+  if (d.a === S.me.id) return teamLinksDialog();
+  if (S.org && S.org.role === "admin") return modal("You run an organisation", `<p class="small">Admins can't join another organisation. Use a separate Raazdar ID to join ${esc(name)}.</p>`, [["OK", () => {}]]);
+  if (S.org && S.org.admin === d.a) return toast(`You're already in ${S.org.name}`);
+  modal(`Join ${name}?`, `<p class="small">You're joining <b>${esc(name)}</b> on Raazdar Work.</p>
+    <ul class="small plan-list"><li>You get all Plus features while you're a member</li><li>Colleagues see your name and ID in the directory</li><li>The admin <b>can't read your chats</b></li></ul>
+    <label class="field"><span>Your name as colleagues will see it</span><input id="tj-n" maxlength="30" value="${esc(S.me.name || "")}" placeholder="e.g. Priya (Accounts)" /></label>
+    <label class="opt"><input type="checkbox" id="tj-w" /> Allow the admin to erase Raazdar on this phone if it's lost</label>
+    ${S.org ? `<p class="warn small">You'll leave ${esc(S.org.name)}.</p>` : ""}<p id="tj-e" class="err"></p>`,
+    [["Join", async () => {
+      const nm = $("#tj-n").value.trim().slice(0, 30), wipe = $("#tj-w").checked; if (!nm) return err("#tj-e", "Type your name");
+      try { const c = await ensurePeer(d.a); c.request = false; S.orgPending = { a: d.a, t: d.t, n: name, wipe, at: Date.now() }; persist(); await post(c, { k: "org", op: "joinreq", mid: rid(), t: d.t, wipe, name: nm }); }
+      catch (e) { return err("#tj-e", e.message || "Couldn't reach the admin"); }
+      modal("Request sent", `<p class="small">You'll join ${esc(name)} as soon as the admin's phone is online, usually within seconds. Keep Raazdar open for a moment.</p>`, [["OK", () => {}]]);
+      return true;
+    }, "primary"], ["Cancel", () => {}]]);
+}
+async function teamApprove(id, r) {
+  const o = S.org, l = (o.links || {})[r.t];
+  if (seatsUsed() >= seatsTotal()) { try { await post(await ensurePeer(id), { k: "org", op: "joinno", mid: rid(), why: "The organisation has no free seats. Ask the admin" }); } catch {} return; }
+  if (l) { l.used++; }
+  const c = S.contacts[id]; if (c) { c.request = false; if (!c.customName && r.name) c.customName = r.name; }
+  try { await orgInvite(id, r.name || "", { auto: r.t, via: "link" }); } catch (e) { toast("Couldn't add " + (r.name || id) + ": " + e.message); }
+  persist(); renderList();
+}
+async function onJoinRequest(from, c, body) { // admin's app: someone tapped our team link
+  const o = S.org, l = (o.links || {})[body.t], now = Date.now();
+  const no = async (why) => { try { await post(c, { k: "org", op: "joinno", mid: rid(), why }); } catch {} };
+  if (!l || l.by !== S.me.id) return no("This join link isn't valid any more. Ask for a new one");
+  if (l.off) return no("This join link was cancelled. Ask for a new one");
+  if (now > l.x) return no("This join link has expired. Ask for a new one");
+  if (o.members[from]) return; // already invited or in
+  if (l.used + Object.values(o.joinReqs || {}).filter((x) => x.t === body.t).length >= l.max) return no("This join link has been used by as many people as it allows. Ask for a new one");
+  if (seatsUsed() >= seatsTotal()) return no("The organisation has no free seats. Ask the admin");
+  const r = { t: body.t, name: String(body.name || "").replace(/[\r\n]/g, " ").slice(0, 30), wipe: !!body.wipe, at: now };
+  if (l.approve) { o.joinReqs = o.joinReqs || {}; o.joinReqs[from] = r; c.request = false; sysMsg(from, `🏢 ${r.name || "Someone"} asked to join ${o.name} with your link`); persist(); renderList(); notify(`${r.name || "Someone"} asked to join ${o.name}`); return; }
+  await teamApprove(from, r);
+}
+
 // owner's notice banner (maintenance, new version) from /api/notice
 async function fetchNotice() {
   try {

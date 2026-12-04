@@ -125,7 +125,7 @@ async def main():
     await B.wait_for_selector("#lock:not(.hidden)",timeout=20000)
     await B.fill("#unlock-pass",P); await B.evaluate("document.getElementById('unlock-form').requestSubmit()")
     ok=await until(A,"call&&call.pc&&call.pc.connectionState==='connected'",45000) and await until(B,"call&&call.pc&&call.pc.connectionState==='connected'",15000)
-    rep(ok,"'Answer' on the notice: Raazdar opens, and after unlocking the call connects by itself")
+    rep(ok,"'Answer' on the notice: Raazdar opens, and after unlocking the call connects by itself", await B.evaluate("JSON.stringify({c:!!call, t0:call&&call.t0, st:call&&call.pc&&call.pc.connectionState, wa:wakeAnswer, m:document.getElementById('modal-title').textContent})") + await A.evaluate("String(call&&call.pc&&call.pc.connectionState)"))
     rep(await B.evaluate("__n.g('callNote',null)")==False,"…and the ringing notice is cleared")
     await A.evaluate("hangUp()"); await A.wait_for_timeout(1500)
     # ---- open app: nothing is sent down the line (the app itself rings)

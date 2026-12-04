@@ -282,7 +282,7 @@ let plans = null, licKey = null;
 function savePlans() {
   const out = { v: 1, mac: plans.mac, jwk: plans.jwk, vk: plans.vk, counter: plans.counter, spent: [...(plans.spentSet || plans.spent || [])], revoked: [...(plans.revokedSet || plans.revoked || [])], banned: plans.banned || [], issued: plans.issued, redeemed: plans.redeemed, notice: plans.notice || "",
     // fix: online orders (7 days) and paid counts were kept in memory only and lost on every restart
-    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {}, legal: plans.legal || [], legalSeq: plans.legalSeq || {}, priv: plans.priv || null, invites: plans.invites || {}, legacy: plans.legacy || {}, legacyOut: plans.legacyOut || {} };
+    orders: plans.orders || {}, paid: plans.paid || {}, ledger: plans.ledger || [], daily: plans.daily || {}, invoiceSeq: plans.invoiceSeq || {}, reports: plans.reports || {}, legal: plans.legal || [], legalSeq: plans.legalSeq || {}, priv: plans.priv || null, invites: plans.invites || {}, legacy: plans.legacy || {}, legacyOut: plans.legacyOut || {}, setups: plans.setups || {} };
   try { fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify(out), { mode: 0o600 }); fs.renameSync(STATE_FILE + ".tmp", STATE_FILE); } catch {}
 }
 async function loadPlans() {
@@ -888,6 +888,26 @@ const server = http.createServer(async (req, res) => {
         plans.issued[`${tier}-${months}m`] = (plans.issued[`${tier}-${months}m`] || 0) + count; savePlans();
         return sendJson(res, 200, { codes, tier, months, seats });
       }
+      if (op === "setup_make") { // a firm setup link: a Work code + the firm's name and rules, valid for a few days
+        const months = Math.floor(+body.months), seats = Math.floor(+body.seats), hours = Math.floor(+body.hours) || 72, name = String(body.name || "").replace(/[\r\n<>]/g, "").trim().slice(0, 40);
+        if (!name || !(months >= 1 && months <= 36) || !(seats >= 1 && seats <= 5000) || !(hours >= 1 && hours <= 720)) return sendJson(res, 400, { error: "Check the firm name and numbers" });
+        const code = makeVoucher("work", months, seats), v = readCode(code), key = crypto.randomBytes(9).toString("base64url"), now2 = Date.now();
+        plans.setups = plans.setups || {};
+        for (const [k, x] of Object.entries(plans.setups)) if (now2 - x.made > 400 * 864e5) delete plans.setups[k]; // keep about a year
+        plans.setups[key] = { name, seats, months, made: now2, exp: now2 + hours * 36e5, spent: v.spent };
+        plans.issued[`work-${months}m`] = (plans.issued[`work-${months}m`] || 0) + 1;
+        secLog(`owner panel: setup link made for a ${seats}-seat firm`); savePlans();
+        return sendJson(res, 200, { code, exp: plans.setups[key].exp, key });
+      }
+      if (op === "setups") {
+        const now2 = Date.now(), list = Object.entries(plans.setups || {}).map(([key, x]) => ({ key, name: x.name, seats: x.seats, months: x.months, made: x.made, exp: x.exp, status: plans.spentSet.has(x.spent) ? (x.cancelled ? "cancelled" : "used") : now2 > x.exp ? "expired" : "waiting" }));
+        list.sort((a, b) => b.made - a.made); return sendJson(res, 200, { setups: list });
+      }
+      if (op === "setup_cancel") {
+        const x = (plans.setups || {})[String(body.key || "")]; if (!x) return sendJson(res, 404, { error: "No such setup link" });
+        if (!plans.spentSet.has(x.spent)) { plans.spentSet.add(x.spent); x.cancelled = true; }
+        secLog("owner panel: setup link cancelled"); savePlans(); return sendJson(res, 200, { ok: true });
+      }
       if (op === "check") {
         const v = readCode(body.code); if (!v) return sendJson(res, 200, { valid: false });
         const { spent, ...info } = v; return sendJson(res, 200, { valid: true, ...info, used: plans.spentSet.has(spent) });
@@ -1241,6 +1261,8 @@ wss.on("connection", (ws) => {
       if (!v) { f.n++; redeemFails.set(ws.uid, f); return ws.send(JSON.stringify({ t: "redeemed", error: "That code isn't valid. Check it and try again" })); }
       const sk = v.spent;
       if (plans.spentSet.has(sk)) return ws.send(JSON.stringify({ t: "redeemed", error: "This code has already been used" }));
+      const su = Object.values(plans.setups || {}).find((x) => x.spent === sk); // a firm setup link stops working when it expires
+      if (su && now > su.exp) return ws.send(JSON.stringify({ t: "redeemed", error: "This setup link has expired. Ask Raazdar for a new one" }));
       let orgPub;
       if (v.tier === "work") { orgPub = typeof m.org === "string" && unb64(m.org).length === RAW_LEN ? m.org : null; if (!orgPub) return ws.send(JSON.stringify({ t: "redeemed", error: "bad request" })); }
       // renewing: time is added to a valid pass of the same kind (and a Work pass keeps its organisation)

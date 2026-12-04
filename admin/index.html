@@ -168,6 +168,26 @@
         </div>
       </div>
       <div class="card">
+        <div class="card-h"><h3>Firm setup link</h3><span class="pill tiny">Raazdar Work, done for you</span></div>
+        <p class="muted">Makes a Work code with the firm's name and office rules already filled in, as one link. Send it to the firm's owner: they open it, create their ID and the firm is ready. The firm's master key is made on their phone; this panel never sees it, or who joins.</p>
+        <div class="row">
+          <label class="field"><span>Firm name</span><input id="su-name" maxlength="40" placeholder="e.g. Sharma &amp; Associates" autocomplete="off"></label>
+          <label class="field"><span>Seats (colleagues besides the owner)</span><input id="su-seats" type="number" min="1" max="5000" value="10" autocomplete="off"></label>
+          <label class="field"><span>Plan</span><select id="su-months"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12" selected>12 months</option><option value="24">24 months</option></select></label>
+          <label class="field"><span>Link works for</span><select id="su-hours"><option value="24">1 day</option><option value="72" selected>3 days</option><option value="168">7 days</option></select></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>Disappearing messages in work chats</span><select id="su-timer"><option value="0">No rule</option><option value="86400000">24 hours</option><option value="604800000" selected>7 days</option></select></label>
+          <label class="check"><input type="checkbox" id="su-fw" checked> No forwarding out of work chats</label>
+          <label class="check"><input type="checkbox" id="su-sv"> No saving files</label>
+          <label class="check"><input type="checkbox" id="su-ex" checked> Label outsiders “External”</label>
+        </div>
+        <button class="btn gold" id="su-make">Make setup link</button>
+        <div id="su-out" class="hidden"><div class="codebox sens" id="su-link"></div><div class="row"><button class="btn ghost sm" id="su-copy">Copy link</button><button class="btn ghost sm" id="su-wa">Send on WhatsApp</button></div><p class="tiny muted">Works once, until <span id="su-exp"></span>. Treat it like money: anyone with the link can set up this firm.</p></div>
+        <div class="card-h" style="margin-top:14px"><h3>Setup links</h3></div>
+        <table class="tbl"><thead><tr><th>Firm</th><th>Seats</th><th>Plan</th><th>Made</th><th>Status</th><th></th></tr></thead><tbody id="su-list"><tr><td colspan="6" class="muted">None yet</td></tr></tbody></table>
+      </div>
+      <div class="card">
         <div class="card-h"><h3>Prices</h3><span class="muted tiny">Before GST</span></div>
         <table class="tbl"><thead><tr><th>Plan</th><th>Monthly</th><th>Yearly</th></tr></thead><tbody>
           <tr><td>Plus</td><td>₹79</td><td>₹699</td></tr>

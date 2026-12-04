@@ -66,9 +66,15 @@ class MainActivity : Activity() {
         if (intent == null) return false
         val d = intent.data ?: return false
         if (intent.action != android.content.Intent.ACTION_VIEW || d.scheme != "https" || d.host != "raazdar.app" || d.path != "/app") return false
+        val o = JSONObject()
         val add = d.getQueryParameter("add") ?: ""
-        if (!Regex("^[A-Za-z0-9]{4,40}$").matches(add)) return false
-        pendingLink = JSONObject().put("add", add).toString(); return true
+        if (Regex("^[A-Za-z0-9]{4,40}$").matches(add)) o.put("add", add)
+        // Raazdar Work: a firm setup link (#setup=…) or a team join link (#team=…); the app checks them itself
+        val frag = d.encodedFragment ?: ""
+        Regex("(?:^|&)setup=([A-Za-z0-9_-]{20,3000})").find(frag)?.let { o.put("setup", it.groupValues[1]) }
+        Regex("(?:^|&)team=([A-Za-z0-9_-]{20,1000})").find(frag)?.let { o.put("team", it.groupValues[1]) }
+        if (o.length() == 0) return false
+        pendingLink = o.toString(); return true
     }
 
     // ---- "Ring when closed": which notice opened the app ("call", "answer" or "msg") ----

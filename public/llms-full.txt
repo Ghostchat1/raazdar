@@ -643,7 +643,7 @@ For law firms, CA firms, clinics and offices. We set up a private messenger your
  
  You need Raazdar Work does 
 
- Control over who's in Add colleagues one at a time or many at once; remove them and their seat stops at once 
+ Control over who's in Colleagues join by tapping a team link (expires, limited, optional approval), or are added by ID; remove them and their seat stops at once 
 
  Lost or stolen phones Erase Raazdar on that phone remotely (if the colleague agreed when joining) 
 
@@ -683,11 +683,11 @@ You don't buy an app and figure it out. You get the result: a firm whose client 
 
 ## How it runs 
  
-- Day 0: a 5-minute WhatsApp chat: your firm's name, team size, admins and the office rules you want. You buy Raazdar Work and we send the setup invoice. 
+- Day 0: a 5-minute WhatsApp chat: your firm's name, team size and the office rules you want. We send the setup invoice and your setup link . 
 
-- Day 1: 20 minutes with the owner: the firm is set up, rules on, backup saved. 
+- Day 1: the owner taps the link and creates their ID: the firm is ready, rules on. They post a team join link in the office group, and everyone who taps it joins. No IDs to collect. 
 
-- Day 2: one hour with the whole team: everyone joins, important WhatsApp chats come across, then a short training. 
+- Day 2: a 30-minute training call with the whole team, and we bring over the WhatsApp chats you want to keep. 
 
 - Day 2: you receive your signed confidentiality record as a PDF. 
 
@@ -697,7 +697,7 @@ You don't buy an app and figure it out. You get the result: a firm whose client 
  Book your setup 
  See Work pricing 
 
-What we don't promise: no app can stop someone photographing a screen, and the record shows your safeguards; it is not a legal certificate. Your firm stays responsible for how it handles client data. 
+What we don't promise: no app can stop someone photographing a screen, and the record shows your safeguards; it is not a legal certificate. Your firm stays responsible for how it handles client data. With a setup link, Raazdar knows which Work plan went to your firm (as your GST invoice does anyway); it never sees who joins, your firm's key, or anything you say. 
 
 Running a family business or family office? See Raazdar Private : your own server, invite-only, set up in person. 
 
@@ -711,9 +711,9 @@ Prefer to do it yourselves? It takes 10 minutes:
  
 - Open raazdar.app and create an ID (no phone number or email). 
 - Go to You → Raazdar Plus, enter your Work code and name your firm. 
-- Ask colleagues to install Raazdar and send you their IDs. 
-- Tap Add colleague (or Invite several at once); each one taps Join. 
-- Set office rules and post a welcome in the announcement channel. 
+- Set office rules, then tap Team join link and post the link in your office group. 
+- Colleagues tap it, create their ID and join. 
+- Post a welcome in the announcement channel. 
 
 ## Questions 
  Can the firm's admin read employees' chats? 
