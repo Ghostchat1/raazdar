@@ -45,7 +45,7 @@ async def main():
     # ---- open the dashboard the normal way (You → Raazdar Work) on a computer
     await O.evaluate("orgDialog()"); ok=await until(O,"!!document.querySelector('#workdash:not(.hidden)')",5000)
     rep(ok,"On a computer, Raazdar Work opens the full-screen dashboard")
-    t=await O.inner_text("#workdash"); rep("2/5" in t and "people with access" in t and "No forwarding" in t,"Overview: seats, people with access, office rules")
+    t=await O.inner_text("#workdash"); rep("2/5" in t and "colleague seats used" in t and "No forwarding" in t,"Overview: seats, people with access, office rules")
     rep("Joined" in t and "Recent activity" in t,"Overview: recent activity from the access history")
     await O.screenshot(path="/tmp/wd-overview.png")
     # people: search, filter, manage

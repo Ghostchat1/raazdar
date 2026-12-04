@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.32"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.33"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -4004,7 +4004,7 @@ function wdBody(keepFocus) {
   if (WD.tab === "overview") {
     const people = wdPeople(), joined = people.filter((x) => x.state === "joined").length, days = p.exp ? Math.max(0, Math.ceil((p.exp - now) / 864e5)) : 0;
     const waiting = Object.keys(o.joinReqs || {}).length, links = Object.values(o.links || {}).filter((l) => !l.off && l.x > now).length;
-    b.innerHTML = `<div class="wd-tiles">${tile(`${seatsUsed()}/${seatsTotal()}`, "seats used")}${tile(joined, "people with access")}${tile(people.length - joined, "invites pending")}${tile(1 + (o.admins || []).length, "admins")}${tile(people.filter((x) => x.wipe).length, "allow lost-phone erase")}${tile(days, `days left · until ${fmtDate(p.exp || 0)}`, days < 15 ? "warn" : "")}</div>
+    b.innerHTML = `<div class="wd-tiles">${tile(`${seatsUsed()}/${seatsTotal()}`, "colleague seats used (you don't use one)")}${tile(joined, "people with access")}${tile(people.length - joined, "invites pending")}${tile(1 + (o.admins || []).length, "admins")}${tile(people.filter((x) => x.wipe).length, "allow lost-phone erase")}${tile(days, `days left · until ${fmtDate(p.exp || 0)}`, days < 15 ? "warn" : "")}</div>
       ${waiting ? `<div class="wd-alert" data-wd-tab="links">⏳ ${waiting} ${waiting === 1 ? "person is" : "people are"} waiting for your approval <u>Review</u></div>` : ""}
       <div class="wd-grid2"><section class="wd-card"><h3>Office rules</h3><ul class="small plan-list">${orgRulesText(o.policy) || "<li>No rules set</li>"}</ul><button class="btn ghost sm" data-wd="rules">Edit rules</button></section>
       <section class="wd-card"><h3>Join links</h3><p class="small">${links ? `${links} active link${links === 1 ? "" : "s"}` : "No active links"}. Post one in your office group and colleagues join by tapping it.</p><button class="btn ghost sm" data-wd-tab="links">Manage links</button></section></div>
