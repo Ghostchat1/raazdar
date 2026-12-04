@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.31"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.32"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -4332,7 +4332,7 @@ function teamLinkShare(tok) {
   const l = S.org.links[tok]; if (!l) return; const url = teamLinkUrl(tok, l.x);
   const text = `Join ${S.org.name} on Raazdar, our private office messenger. Tap the link, create your Raazdar ID (no phone number needed) and you'll join automatically:\n${url}`;
   modal("Share your team link", `<div class="idbox mono small" style="word-break:break-all">${esc(url)}</div><p class="small muted">Works until ${fmtDate(l.x)}, for up to ${l.max} people.</p>`,
-    [["Share on WhatsApp", () => { openExternal("https://wa.me/?text=" + encodeURIComponent(text)); }, "primary"], ["Copy", () => { copy(text, "Copied. Paste it in your office group"); }], ["Close", () => {}]]);
+    [["Share on WhatsApp", () => { openExternal("https://wa.me/?text=" + encodeURIComponent(text)); }, "primary"], ["Copy link", () => { copy(url, "Link copied"); }], ["Copy message", () => { copy(text, "Message with the link copied. Paste it in your office group"); }], ["Close", () => {}]]);
 }
 function teamLinkDialog(d) {
   const name = String(d.n || "an organisation").slice(0, 40);
