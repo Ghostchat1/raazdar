@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.30"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.31"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -3766,14 +3766,15 @@ function orgDialog() {
     document.querySelectorAll(".colleague").forEach((b) => (b.onclick = () => { closeModal(); openColleague(b.dataset.id); }));
     return;
   }
-  // admin console
+  // admin console: full-screen dashboard on computers (and whenever it's already open)
+  if (WD.open || (wdWide() && !orgDialog.small)) { workDash(); return; }
   const ms = Object.entries(o.members || {});
   modal(`🏢 ${o.name}`, `
     <div class="org-stats"><div><b>${seatsUsed()}/${seatsTotal()}</b><span>seats used</span></div><div><b>${fmtDate(p.exp || 0)}</b><span>valid until</span></div><div><b>${ms.filter(([, m]) => m.state === "active").length}</b><span>joined</span></div></div>
     <div class="org-actions">
       <button class="btn primary" id="o-add">➕ Add colleague</button><button class="btn ghost" id="o-ann">📢 Announcement</button>
       <button class="btn ghost" id="o-rules">📋 Office rules</button><button class="btn ghost" id="o-more">⋯ More</button>
-      <button class="btn ghost" id="o-link">🔗 Team join link${Object.keys(o.joinReqs || {}).length ? ` · ${Object.keys(o.joinReqs).length} waiting` : ""}</button><button class="btn ghost" id="o-rec">📄 Confidentiality record</button>
+      <button class="btn ghost" id="o-dash">🖥 Open dashboard</button><button class="btn ghost" id="o-link">🔗 Team join link${Object.keys(o.joinReqs || {}).length ? ` · ${Object.keys(o.joinReqs).length} waiting` : ""}</button><button class="btn ghost" id="o-rec">📄 Confidentiality record</button>
     </div>
     <div class="card-h">Colleagues</div>
     ${ms.length ? ms.map(([id, m]) => `<div class="opt"><span class="flex1">${esc(m.name || "Colleague")} <span class="tag">${m.state === "active" ? "joined" : "invited"}</span>${id === o.admin ? ' <span class="tag">owner</span>' : (o.admins || []).includes(id) ? ' <span class="tag">admin</span>' : ""}${m.wipe ? ' <span class="tag">erase allowed</span>' : ""}<br><span class="muted small mono">${id} · seat ${m.seat}</span></span>
@@ -3783,6 +3784,7 @@ function orgDialog() {
   $("#o-ann").onclick = () => { closeModal(); orgAnnouncements(); };
   $("#o-rules").onclick = () => orgRulesDialog();
   $("#o-link").onclick = () => teamLinksDialog();
+  $("#o-dash").onclick = () => workDash();
   $("#o-rec").onclick = () => orgRecordDialog();
   $("#o-more").onclick = () => menu("Organisation", "", [["👥  Invite several at once", bulkInviteDialog], ["📊  Usage report", orgReport], ["📄  Confidentiality record (DPDP)", orgRecordDialog], ["✏️  Rename organisation", () => orgNameDialog(false)], ...(isOwner() ? [["🔁  Renew or add seats", () => planDialog()]] : []), ["🗂  Who can see what", orgPrivacyNote]]);
   document.querySelectorAll(".o-rm").forEach((b) => (b.onclick = () => orgMemberMenu(b.dataset.id)));
@@ -3946,6 +3948,124 @@ async function verifyRecord(html) {
       <div class="kv"><b>Period</b><span>${day(data.from)} – ${day(data.to)}</span><b>People with access</b><span>${data.people.length}</span><b>Access changes</b><span>${data.events.length}</span><b>Office rules</b><span>${data.rules.length ? data.rules.map(esc).join("<br>") : "None"}</span></div>
       <p class="small muted">If a printed or PDF copy you were given shows anything different, that copy was changed.</p>`, [["OK", () => {}, "primary"]]);
   } catch (e) { bad("It couldn't be checked right now (" + e.message + "). Check your connection and try again."); }
+}
+// ---------------- Raazdar Work dashboard (full screen, for computers) ----------------
+// The same Work console, laid out for an office manager: People, Join links, Office rules, History, Records.
+// Everything is read from this device's encrypted vault (S.org); actions reuse the console's own functions,
+// so the firm's key never leaves this device and the server learns nothing new.
+const WD = { open: false, tab: "overview", q: "", f: "all", sig: "", t: null };
+const WD_TABS = [["overview", "Overview", "home"], ["people", "People", "users"], ["links", "Join links", "link"], ["rules", "Office rules", "list"], ["history", "History", "clock"], ["records", "Records", "file"]];
+const WD_IC = { home: '<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>' };
+const wdIcon = (k) => `<svg viewBox="0 0 24 24">${WD_IC[k] || ""}</svg>`;
+const wdWide = () => window.innerWidth >= 900;
+function workDash(tab) {
+  if (!S || !S.org || S.org.role !== "admin") return;
+  closeModal();
+  let d = $("#workdash");
+  if (!d) {
+    d = document.createElement("div"); d.id = "workdash"; d.className = "wd"; document.body.appendChild(d);
+    d.addEventListener("click", wdClick); d.addEventListener("input", (e) => { if (e.target.id === "wd-q") { WD.q = e.target.value; wdBody(true); } });
+  }
+  WD.open = true; if (tab) WD.tab = tab; d.classList.remove("hidden");
+  wdRender();
+  clearInterval(WD.t); WD.t = setInterval(() => { if (!WD.open || !S || !S.org) return; const s = wdSig(); if (s !== WD.sig) wdRender(); }, 1500);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && WD.open && $("#modal").classList.contains("hidden")) workDashClose(); });
+function workDashClose() { WD.open = false; clearInterval(WD.t); const d = $("#workdash"); if (d) d.classList.add("hidden"); }
+const wdSig = () => { const o = S.org || {}; return JSON.stringify([o.name, o.policy, Object.keys(o.members || {}).length, Object.values(o.members || {}).map((m) => m.state + (m.wipe ? 1 : 0)).join(""), (o.admins || []).length, (o.log || []).length, Object.keys(o.joinReqs || {}).length, Object.values(o.links || {}).map((l) => l.used + (l.off ? "x" : "")).join(","), (orgPass() || {}).exp]); };
+function wdRender() {
+  const o = S.org, d = $("#workdash"); if (!d || !o) return workDashClose();
+  if (o.role !== "admin") return workDashClose();
+  WD.sig = wdSig();
+  const waiting = Object.keys(o.joinReqs || {}).length;
+  d.innerHTML = `<aside class="wd-side"><div class="wd-brand"><span class="wd-logo">🏢</span><div><b>${esc(o.name)}</b><span class="muted small">Raazdar Work</span></div></div>
+    <nav>${WD_TABS.map(([k, l, i]) => `<button class="wd-tab${WD.tab === k ? " on" : ""}" data-wd-tab="${k}">${wdIcon(i)}<span>${l}</span>${k === "links" && waiting ? `<i class="wd-badge">${waiting}</i>` : ""}</button>`).join("")}</nav>
+    <button class="wd-tab wd-close" data-wd="close"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>Back to chats</span></button></aside>
+    <main class="wd-main"><header class="wd-head"><h1>${esc(WD_TABS.find((t) => t[0] === WD.tab)[1])}</h1><div class="wd-head-r">${wdHeadActions()}</div></header><div id="wd-body"></div></main>`;
+  wdBody();
+}
+function wdHeadActions() {
+  if (WD.tab === "people") return `<button class="btn ghost sm" data-wd="bulk">Invite several</button><button class="btn primary sm" data-wd="add">➕ Add colleague</button>`;
+  if (WD.tab === "links") return `<button class="btn primary sm" data-wd="newlink">🔗 New join link</button>`;
+  if (WD.tab === "rules") return `<button class="btn primary sm" data-wd="rules">Edit rules</button>`;
+  if (WD.tab === "history") return `<button class="btn ghost sm" data-wd="logcsv">Download CSV</button>`;
+  if (WD.tab === "records") return `<button class="btn primary sm" data-wd="record">📄 Create record</button>`;
+  return `<button class="btn ghost sm" data-wd="ann">📢 Announcement</button><button class="btn primary sm" data-wd="newlink">🔗 Invite team by link</button>`;
+}
+function wdPeople() {
+  const o = S.org, rows = [[o.admin, { name: o.dir[o.admin] || (o.admin === S.me.id ? S.me.name : "") || "Owner", state: "active", joined: o.created, owner: true }], ...Object.entries(o.members || {}).filter(([id]) => id !== o.admin)];
+  return rows.map(([id, m]) => ({ id, name: m.name || o.dir[id] || "", state: m.state === "active" ? "joined" : "invited", role: m.owner ? "Owner" : (o.admins || []).includes(id) ? "Admin" : "Colleague", since: m.joined || m.at || 0, wipe: !!m.wipe, seat: m.seat || 1, me: id === S.me.id }));
+}
+function wdBody(keepFocus) {
+  const b = $("#wd-body"); if (!b) return; const o = S.org, p = orgPass() || {}, now = Date.now();
+  const tile = (n, l, cls = "") => `<div class="wd-tile ${cls}"><b>${n}</b><span>${l}</span></div>`;
+  const evRow = (x) => `<tr><td class="nowrap">${new Date(x.t).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td><td>${esc(ORG_EVENTS[x.e] || x.e)}</td><td>${x.id ? `${esc((o.dir || {})[x.id] || (x.d || "").split(" · ")[0] || "")} <span class="mono muted small">${x.id}</span>` : ""}${x.d && (!x.id || x.d.includes(" · ")) ? `<div class="muted small">${esc(x.id ? x.d.split(" · ").slice(1).join(" · ") : x.d)}</div>` : ""}</td><td class="muted small">${x.by ? esc(x.by === S.me.id ? "You" : (o.dir || {})[x.by] || x.by) : ""}</td></tr>`;
+  orgSeedLog();
+  if (WD.tab === "overview") {
+    const people = wdPeople(), joined = people.filter((x) => x.state === "joined").length, days = p.exp ? Math.max(0, Math.ceil((p.exp - now) / 864e5)) : 0;
+    const waiting = Object.keys(o.joinReqs || {}).length, links = Object.values(o.links || {}).filter((l) => !l.off && l.x > now).length;
+    b.innerHTML = `<div class="wd-tiles">${tile(`${seatsUsed()}/${seatsTotal()}`, "seats used")}${tile(joined, "people with access")}${tile(people.length - joined, "invites pending")}${tile(1 + (o.admins || []).length, "admins")}${tile(people.filter((x) => x.wipe).length, "allow lost-phone erase")}${tile(days, `days left · until ${fmtDate(p.exp || 0)}`, days < 15 ? "warn" : "")}</div>
+      ${waiting ? `<div class="wd-alert" data-wd-tab="links">⏳ ${waiting} ${waiting === 1 ? "person is" : "people are"} waiting for your approval <u>Review</u></div>` : ""}
+      <div class="wd-grid2"><section class="wd-card"><h3>Office rules</h3><ul class="small plan-list">${orgRulesText(o.policy) || "<li>No rules set</li>"}</ul><button class="btn ghost sm" data-wd="rules">Edit rules</button></section>
+      <section class="wd-card"><h3>Join links</h3><p class="small">${links ? `${links} active link${links === 1 ? "" : "s"}` : "No active links"}. Post one in your office group and colleagues join by tapping it.</p><button class="btn ghost sm" data-wd-tab="links">Manage links</button></section></div>
+      <section class="wd-card"><h3>Recent activity</h3><table class="wd-tbl">${(o.log || []).slice(-8).reverse().map(evRow).join("") || `<tr><td class="muted">Nothing yet</td></tr>`}</table><button class="btn ghost sm" data-wd-tab="history">Full history</button></section>
+      <p class="muted small">You manage people and rules. You can't read anyone's chats, and neither can Raazdar.</p>`;
+  } else if (WD.tab === "people") {
+    const q = WD.q.trim().toLowerCase(), all = wdPeople();
+    const rows = all.filter((x) => (WD.f === "all" || (WD.f === "joined" && x.state === "joined") || (WD.f === "invited" && x.state === "invited") || (WD.f === "admins" && x.role !== "Colleague")) && (!q || x.name.toLowerCase().includes(q) || x.id.toLowerCase().includes(q.replace(/\s/g, ""))));
+    const chip = (k, l, n) => `<button class="wd-chip${WD.f === k ? " on" : ""}" data-wd-f="${k}">${l} <span>${n}</span></button>`;
+    const html = `<div class="wd-tools"><input id="wd-q" placeholder="Search by name or ID" value="${esc(WD.q)}" autocomplete="off" />
+      <div class="wd-chips">${chip("all", "All", all.length)}${chip("joined", "Joined", all.filter((x) => x.state === "joined").length)}${chip("invited", "Invited", all.filter((x) => x.state === "invited").length)}${chip("admins", "Admins", all.filter((x) => x.role !== "Colleague").length)}</div></div>
+      <div id="wd-rows"></div>`;
+    const tbl = `<table class="wd-tbl wd-people"><thead><tr><th>Name</th><th>Raazdar ID</th><th>Role</th><th>Status</th><th>Since</th><th>Lost-phone erase</th><th></th></tr></thead><tbody>${rows.map((x) => `<tr><td><b>${esc(x.name || "—")}</b>${x.me ? ' <span class="tag">you</span>' : ""}</td><td class="mono small">${x.id}</td><td>${x.role}</td><td><span class="wd-st ${x.state}">${x.state}</span></td><td class="nowrap">${x.since ? fmtDate(x.since) : "—"}</td><td>${x.role === "Owner" ? "—" : x.wipe ? "Agreed" : "No"}</td>
+      <td class="wd-acts">${x.me ? "" : `<button class="btn ghost sm" data-wd-chat="${x.id}">Chat</button>`}${x.role === "Owner" || x.me ? "" : `<button class="btn ghost sm" data-wd-person="${x.id}">Manage</button>`}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">No one matches.</td></tr>`}</tbody></table>`;
+    if (keepFocus && $("#wd-rows")) { $("#wd-rows").innerHTML = tbl; return; }
+    b.innerHTML = html; $("#wd-rows").innerHTML = tbl;
+  } else if (WD.tab === "links") {
+    const reqs = Object.entries(o.joinReqs || {}), ls = Object.entries(o.links || {}).sort((a, c) => c[1].t - a[1].t);
+    const status = (l) => (l.off ? "Cancelled" : l.x < now ? "Expired" : l.used >= l.max ? "Full" : "Active");
+    b.innerHTML = `${reqs.length ? `<section class="wd-card"><h3>Waiting for your approval</h3><table class="wd-tbl">${reqs.map(([id, r]) => `<tr><td><b>${esc(r.name || "New colleague")}</b></td><td class="mono small">${id}</td><td class="nowrap">${fmtDate(r.at)}</td><td>${r.wipe ? "Agreed to lost-phone erase" : "No lost-phone erase"}</td><td class="wd-acts"><button class="btn primary sm" data-wd-ok="${id}">Approve</button><button class="btn ghost sm" data-wd-no="${id}">Decline</button></td></tr>`).join("")}</table></section>` : ""}
+      <section class="wd-card"><h3>Your links</h3>${ls.length ? `<table class="wd-tbl"><thead><tr><th>Made</th><th>Works until</th><th>Joined</th><th>Approval</th><th>Status</th><th></th></tr></thead><tbody>${ls.map(([t, l]) => `<tr><td class="nowrap">${fmtDate(l.t)}</td><td class="nowrap">${fmtDate(l.x)}</td><td>${l.used} of ${l.max}</td><td>${l.approve ? "You approve each" : "Automatic"}</td><td><span class="wd-st ${status(l) === "Active" ? "joined" : "invited"}">${status(l)}</span></td><td class="wd-acts">${status(l) === "Active" && l.by === S.me.id ? `<button class="btn ghost sm" data-wd-share="${t}">Share</button><button class="btn ghost sm" data-wd-off="${t}">Cancel</button>` : ""}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">No links yet. A join link lets colleagues join by tapping it: no IDs to collect. It expires, has a limit on how many people can use it, and you can cancel it at any time.</p>`}</section>`;
+  } else if (WD.tab === "rules") {
+    const pol = o.policy || {};
+    const row = (l, v) => `<tr><td>${l}</td><td><b>${v}</b></td></tr>`;
+    b.innerHTML = `<section class="wd-card"><table class="wd-tbl">${row("Disappearing messages in work chats", pol.timer ? timerLabel(pol.timer) : "No rule")}${row("Forwarding out of work chats", pol.noForward ? "Not allowed" : "Allowed")}${row("Saving or exporting files", pol.noSave ? "Not allowed" : "Allowed")}${row("“External” label on outsiders", pol.external ? "On" : "Off")}</table>
+      <p class="muted small">Rules apply to chats between colleagues and to groups made only of colleagues. Every colleague's app enforces them. Changes are sent to everyone at once and recorded in the history.</p></section>`;
+  } else if (WD.tab === "history") {
+    const log = (o.log || []).slice().reverse();
+    b.innerHTML = `<section class="wd-card"><table class="wd-tbl"><thead><tr><th>When</th><th>What</th><th>Who</th><th>By</th></tr></thead><tbody>${log.map(evRow).join("") || `<tr><td colspan="4" class="muted">Nothing yet</td></tr>`}</tbody></table>
+      ${o.logFrom && o.created && o.logFrom - o.created > 864e5 ? `<p class="muted small">Detailed history starts ${fmtDate(o.logFrom)}; earlier entries were rebuilt from invite and join dates.</p>` : ""}<p class="muted small">History records access and rules only: never messages or who talked to whom.</p></section>`;
+  } else if (WD.tab === "records") {
+    b.innerHTML = `<div class="wd-grid2"><section class="wd-card"><h3>Create a confidentiality record</h3><p class="small">A signed document for a client, an auditor or the Data Protection Board: safeguards, office rules, who had access and when access ended. No messages, nothing about who talked to whom.</p><button class="btn primary sm" data-wd="record">Create record</button></section>
+      <section class="wd-card"><h3>Check a record</h3><p class="small">Check that a record from your firm, or another firm, is genuine and hasn't been changed.</p><button class="btn ghost sm" data-wd="check">Check a record</button></section></div>
+      <p class="muted small">Tip: open the record in a browser and choose Print → Save as PDF. Make a fresh one every year.</p>`;
+  }
+}
+async function wdClick(e) {
+  const t = e.target.closest("[data-wd],[data-wd-tab],[data-wd-f],[data-wd-person],[data-wd-chat],[data-wd-ok],[data-wd-no],[data-wd-share],[data-wd-off]"); if (!t) return;
+  const o = S.org, ds = t.dataset;
+  if (ds.wdTab) { WD.tab = ds.wdTab; return wdRender(); }
+  if (ds.wdF) { WD.f = ds.wdF; return wdBody(); }
+  if (ds.wdPerson) return orgMemberMenu(ds.wdPerson);
+  if (ds.wdChat) { workDashClose(); return openColleague(ds.wdChat); }
+  if (ds.wdOk) { const r = (o.joinReqs || {})[ds.wdOk]; if (!r) return; delete o.joinReqs[ds.wdOk]; await teamApprove(ds.wdOk, r); return wdRender(); }
+  if (ds.wdNo) { const id = ds.wdNo; delete (o.joinReqs || {})[id]; persist(); try { await post(await ensurePeer(id), { k: "org", op: "joinno", mid: rid(), why: "The admin declined the request" }); } catch {} return wdRender(); }
+  if (ds.wdShare) return teamLinkShare(ds.wdShare);
+  if (ds.wdOff) { const l = (o.links || {})[ds.wdOff]; if (l && (await confirmBox("Cancel this link?", "Nobody else can join with it. People who already joined stay."))) { l.off = true; orgLog("linkoff", null, `link made ${fmtDate(l.t)}`); persist(); adminSync(); toast("Link cancelled"); } return wdRender(); }
+  const a = ds.wd;
+  if (a === "close") return workDashClose();
+  if (a === "add") return orgAddDialog();
+  if (a === "bulk") return bulkInviteDialog();
+  if (a === "newlink") return teamLinkNew();
+  if (a === "rules") return orgRulesDialog();
+  if (a === "record") return orgRecordDialog();
+  if (a === "check") return verifyRecordPick();
+  if (a === "ann") { workDashClose(); return orgAnnouncements(); }
+  if (a === "logcsv") {
+    const rows = [["When", "What", "Name", "Raazdar ID", "Details", "By"], ...(o.log || []).map((x) => [new Date(x.t).toISOString(), ORG_EVENTS[x.e] || x.e, x.id ? (o.dir || {})[x.id] || (x.d || "").split(" · ")[0] : "", x.id || "", x.id ? (x.d || "").split(" · ").slice(1).join(" · ") : x.d || "", x.by || ""])];
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    return saveFileData({ name: `${o.name.replace(/[^\w\- ]+/g, "").replace(/\s+/g, " ").trim()} - Raazdar access history.csv`, data: b64(enc.encode(csv)) });
+  }
 }
 function orgPrivacyNote() {
   modal("Who can see what", `<ul class="small plan-list">

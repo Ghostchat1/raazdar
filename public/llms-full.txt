@@ -661,6 +661,8 @@ For law firms, CA firms, clinics and offices. We set up a private messenger your
 
  Phone and office computer Each colleague can use the same ID on their phone and their office computer (linked devices), and remove a device in one tap 
 
+ An admin dashboard A full-screen dashboard on the office computer: people, join links and approvals, office rules, access history (CSV) and records. It runs on your own device, so even the dashboard can't be used by Raazdar to see your firm 
+
  More than one manager Several admins; usage report and staff directory export 
 
  Proof for clients and auditors A signed confidentiality record : safeguards, office rules, who had access and when access ended. Anyone can check it is genuine in the app 

@@ -581,3 +581,59 @@ input.secret-in.shown { -webkit-text-security: none; text-security: none; }
 .famrow2 { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
 .famedit { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin: 6px 0; } .famedit select, .famedit input { margin: 0; }
 .famrule { color: #e2c27a; }
+
+/* ---------- Raazdar Work dashboard (full screen, computers) ---------- */
+.wd { position: fixed; inset: 0; z-index: 45; background: var(--bg); display: flex; animation: fade .15s; }
+.wd-side { width: 240px; flex: none; background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: calc(18px + var(--safe-t)) 12px 18px; gap: 4px; }
+.wd-brand { display: flex; gap: 10px; align-items: center; padding: 4px 8px 18px; }
+.wd-brand b { display: block; font-size: 15px; line-height: 1.25; }
+.wd-logo { font-size: 26px; }
+.wd-side nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.wd-tab { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; border-radius: 12px; padding: 11px 12px; color: var(--muted); font-weight: 560; text-align: left; position: relative; }
+.wd-tab svg { width: 20px; height: 20px; }
+.wd-tab:hover { background: var(--panel); color: var(--text); }
+.wd-tab.on { background: var(--panel2); color: var(--gold2); }
+.wd-badge { margin-left: auto; background: var(--gold); color: var(--accent-ink); font-style: normal; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 1px 8px; }
+.wd-main { flex: 1; min-width: 0; overflow-y: auto; padding: calc(22px + var(--safe-t)) 32px 40px; }
+.wd-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.wd-head h1 { margin: 0; font-size: 26px; }
+.wd-head-r { display: flex; gap: 8px; flex-wrap: wrap; }
+.wd .btn.sm { display: inline-block; width: auto; padding: 9px 16px; margin: 0; border-radius: 12px; font-size: 14px; }
+.wd-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.wd-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.wd-tile b { display: block; font-size: 26px; color: var(--gold2); }
+.wd-tile span { color: var(--muted); font-size: 13px; }
+.wd-tile.warn b { color: var(--danger); }
+.wd-alert { background: rgba(214, 179, 106, .12); border: 1px solid var(--gold3); color: var(--gold2); border-radius: 14px; padding: 12px 16px; margin-bottom: 16px; cursor: pointer; }
+.wd-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.wd-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+.wd-card h3 { margin: 0 0 8px; font-size: 16px; }
+.wd-card .btn.sm { margin-top: 10px; }
+.wd-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.wd-tbl th { text-align: left; color: var(--muted); font-weight: 560; font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.wd-tbl td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.wd-tbl tr:last-child td { border-bottom: 0; }
+.wd-tbl .nowrap { white-space: nowrap; }
+.wd-acts { text-align: right; white-space: nowrap; }
+.wd-acts .btn.sm { margin-left: 6px; padding: 7px 12px; }
+.wd-tools { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.wd-tools input { max-width: 320px; padding: 10px 14px; }
+.wd-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.wd-chip { background: var(--panel); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 7px 14px; font-size: 13.5px; }
+.wd-chip span { color: var(--faint); margin-left: 4px; }
+.wd-chip.on { border-color: var(--gold3); color: var(--gold2); }
+.wd-st { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--panel3); color: var(--muted); text-transform: capitalize; }
+.wd-st.joined { background: rgba(127, 209, 168, .14); color: var(--ok); }
+@media (max-width: 899px) {
+  .wd { flex-direction: column; }
+  .wd-side { width: auto; flex-direction: row; align-items: center; padding: calc(8px + var(--safe-t)) 8px 8px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .wd-brand { display: none; }
+  .wd-side nav { flex-direction: row; }
+  .wd-tab { width: auto; white-space: nowrap; padding: 9px 12px; }
+  .wd-tab span { font-size: 14px; }
+  .wd-close { order: -1; }
+  .wd-close span { display: none; }
+  .wd-main { padding: 16px; }
+  .wd-grid2 { grid-template-columns: 1fr; }
+  .wd-people th:nth-child(2), .wd-people td:nth-child(2), .wd-people th:nth-child(5), .wd-people td:nth-child(5) { display: none; }
+}
