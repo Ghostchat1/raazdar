@@ -48,6 +48,10 @@ async def main():
     t=await O.inner_text("#workdash"); rep("2/5" in t and "colleague seats used" in t and "No forwarding" in t,"Overview: seats, people with access, office rules")
     rep("Joined" in t and "Recent activity" in t,"Overview: recent activity from the access history")
     await O.screenshot(path="/tmp/wd-overview.png")
+    await O.click("[data-wd=more]"); await O.wait_for_selector("#modal:not(.hidden)"); t=await O.inner_text("#modal")
+    rep("Rename organisation" in t and "Renew or add seats" in t and "Usage report" in t,"Settings in the dashboard: rename, renew or add seats, usage report")
+    await O.click("#modal button:has-text('Rename organisation')"); await O.wait_for_selector("#on"); await O.fill("#on","Demo Law Associates"); await O.click("#modal button:has-text('Save')")
+    ok=await until(O,"S.org.name==='Demo Law Associates' && document.querySelector('.wd-brand').innerText.includes('Demo Law Associates')",8000); rep(ok,"Rename from the dashboard updates it at once")
     # people: search, filter, manage
     await O.click("[data-wd-tab=people]"); await O.fill("#wd-q","anil"); await O.wait_for_timeout(200)
     rows=await O.locator(".wd-people tbody tr").count(); t=await O.inner_text(".wd-people")
@@ -68,7 +72,7 @@ async def main():
     ok=await until(O,"!!document.querySelector('[data-wd-ok]')",20000); rep(ok,"Join links: a request appears for approval, with a badge in the sidebar")
     rep(await O.locator(".wd-badge").count()==1,"…badge shown")
     await O.screenshot(path="/tmp/wd-links.png")
-    await O.click("[data-wd-ok]"); ok=await until(C,"S.org&&S.org.name==='Mehta Legal'",20000); rep(ok,"Approve in the dashboard: they join")
+    await O.click("[data-wd-ok]"); ok=await until(C,"S.org&&S.org.role==='member'",20000); rep(ok,"Approve in the dashboard: they join")
     t=await O.inner_text("#wd-body"); rep("1 of" in t and "You approve each" in t,"Links table shows uses and approval mode")
     # rules: edit from dashboard
     await O.click("[data-wd-tab=rules]"); await O.click(".wd-head [data-wd=rules]"); await O.wait_for_selector("#r-sv"); await O.check("#r-sv"); await O.click("#modal button:has-text('Save rules')")

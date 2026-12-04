@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.35"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.9.36"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -3786,7 +3786,7 @@ function orgDialog() {
   $("#o-link").onclick = () => teamLinksDialog();
   $("#o-dash").onclick = () => workDash();
   $("#o-rec").onclick = () => orgRecordDialog();
-  $("#o-more").onclick = () => menu("Organisation", "", [["👥  Invite several at once", bulkInviteDialog], ["📊  Usage report", orgReport], ["📄  Confidentiality record (DPDP)", orgRecordDialog], ["✏️  Rename organisation", () => orgNameDialog(false)], ...(isOwner() ? [["🔁  Renew or add seats", () => planDialog()]] : []), ["🗂  Who can see what", orgPrivacyNote]]);
+  $("#o-more").onclick = () => orgMoreMenu();
   document.querySelectorAll(".o-rm").forEach((b) => (b.onclick = () => orgMemberMenu(b.dataset.id)));
 }
 
@@ -3978,6 +3978,9 @@ function workDash(tab) {
   clearInterval(WD.t); WD.t = setInterval(() => { if (!WD.open || !S || !S.org) return; const s = wdSig(); if (s !== WD.sig) wdRender(); }, 1500);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && WD.open && $("#modal").classList.contains("hidden")) workDashClose(); });
+function orgMoreMenu() {
+  menu("Organisation", "", [["👥  Invite several at once", bulkInviteDialog], ["📊  Usage report", orgReport], ["📄  Confidentiality record (DPDP)", orgRecordDialog], ["✏️  Rename organisation", () => orgNameDialog(false)], ...(isOwner() ? [["🔁  Renew or add seats", () => planDialog()]] : []), ["🗂  Who can see what", orgPrivacyNote]]);
+}
 function workDashClose() { WD.open = false; clearInterval(WD.t); const d = $("#workdash"); if (d) d.classList.add("hidden"); }
 const wdSig = () => { const o = S.org || {}; return JSON.stringify([o.name, o.policy, Object.keys(o.members || {}).length, Object.values(o.members || {}).map((m) => m.state + (m.wipe ? 1 : 0)).join(""), (o.admins || []).length, (o.log || []).length, Object.keys(o.joinReqs || {}).length, Object.values(o.links || {}).map((l) => l.used + (l.off ? "x" : "")).join(","), (orgPass() || {}).exp]); };
 function wdRender() {
@@ -3987,6 +3990,7 @@ function wdRender() {
   const waiting = Object.keys(o.joinReqs || {}).length;
   d.innerHTML = `<aside class="wd-side"><div class="wd-brand"><span class="wd-logo">🏢</span><div><b>${esc(o.name)}</b><span class="muted small">Raazdar Work</span></div></div>
     <nav>${WD_TABS.map(([k, l, i]) => `<button class="wd-tab${WD.tab === k ? " on" : ""}" data-wd-tab="${k}">${wdIcon(i)}<span>${l}</span>${k === "links" && waiting ? `<i class="wd-badge">${waiting}</i>` : ""}</button>`).join("")}</nav>
+    <button class="wd-tab" data-wd="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <button class="wd-tab wd-close" data-wd="close"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>Back to chats</span></button></aside>
     <main class="wd-main"><header class="wd-head"><h1>${esc(WD_TABS.find((t) => t[0] === WD.tab)[1])}</h1><div class="wd-head-r">${wdHeadActions()}</div></header><div id="wd-body"></div></main>`;
   wdBody();
@@ -4061,6 +4065,7 @@ async function wdClick(e) {
   if (ds.wdOff) { const l = (o.links || {})[ds.wdOff]; if (l && (await confirmBox("Cancel this link?", "Nobody else can join with it. People who already joined stay."))) { l.off = true; orgLog("linkoff", null, `link made ${fmtDate(l.t)}`); persist(); adminSync(); toast("Link cancelled"); } return wdRender(); }
   const a = ds.wd;
   if (a === "close") return workDashClose();
+  if (a === "more") return orgMoreMenu();
   if (a === "add") return orgAddDialog();
   if (a === "bulk") return bulkInviteDialog();
   if (a === "newlink") return teamLinkNew();
