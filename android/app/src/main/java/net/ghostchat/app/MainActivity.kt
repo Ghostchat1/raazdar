@@ -521,7 +521,7 @@ class MainActivity : Activity() {
         const val REQ_MIC = 4
         const val REQ_NOTIF = 5
         const val CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob:; " +
-            "connect-src 'self' http: https: ws: wss:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            "connect-src 'self' http: https: ws: wss:; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         fun q(s: String): String = JSONObject.quote(s)
     }
 }

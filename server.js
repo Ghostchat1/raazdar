@@ -532,7 +532,7 @@ function headers(res, host) {
   res.setHeader("Cache-Control", "no-store");
   res.removeHeader("X-Powered-By");
 }
-const SITE_PAGES = { "/private": "private.html", "/": "index.html", "/features": "features.html", "/security": "security.html", "/download": "download.html", "/faq": "faq.html",
+const SITE_PAGES = { "/private": "private.html", "/": "index.html", "/features": "features.html", "/security": "security.html", "/quantum": "quantum.html", "/download": "download.html", "/faq": "faq.html",
   "/privacy": "privacy.html", "/terms": "terms.html", "/contact": "contact.html", "/signin": "signin.html",
   "/about": "about.html", "/transparency": "transparency.html", "/changelog": "changelog.html", "/press": "press.html",
   "/hi": "hi-index.html", "/hi/faq": "hi-faq.html", "/hi/privacy": "hi-privacy.html", "/plus": "plus.html", "/pricing": "plus.html", "/work": "for-business.html",

@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.9.36"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.10.0"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -2365,10 +2365,11 @@ function wipeDialog() {
 function securityDialog() {
   const cur = S.spks[S.spks.length - 1];
   modal("Security", `
-    <div class="kv"><b>Key exchange</b><span>ECDH P-384 + ML-KEM-768 (hybrid)</span><b>Post-quantum</b><span>✓ NIST FIPS 203</span><b>Per-message keys</b><span>✓ Double Ratchet (self-healing)</span><b>Encryption</b><span>AES-256-GCM</span><b>Key derivation</b><span>HKDF-SHA-384</span><b>Signatures</b><span>ECDSA P-384</span><b>Device vault</b><span>PBKDF2-SHA-384 ×600k</span><b>Crypto engine</b><span>${BUILTIN_CRYPTO ? "Raazdar built-in (audited @noble)" : "Browser built-in"}</span><b>Prekey age</b><span>${Math.round((Date.now() - cur.created) / 3600e3)} h (rotates daily)</span><b>App code</b><span>${NATIVE ? "Bundled in the app ✓" : "Loaded from server"}</span><b>Screenshots</b><span>${NATIVE ? "Blocked ✓" : "Not blockable in a browser"}</span><b>Cover traffic</b><span>${S.settings.cover !== false ? "On ✓" : "Off"}</span><b>Connection</b><span>${location.hostname.endsWith(".onion") ? "Tor onion service ✓" : TOR_ON() ? "Through Tor (Hide my IP) ✓" : "⚠ Not via Tor"}</span></div>
+    <div class="kv"><b>Key exchange</b><span>ECDH P-384 + ML-KEM-768 (hybrid)</span><b>Post-quantum</b><span>✓ NIST FIPS 203</span><b>Per-message keys</b><span>✓ Double Ratchet (self-healing)</span><b>Encryption</b><span>AES-256-GCM</span><b>Key derivation</b><span>HKDF-SHA-384</span><b>Calls</b><span id="sec-calls">Post-quantum shield (AES-256-GCM, key via ML-KEM)</span><b>Signatures</b><span>ECDSA P-384</span><b>Device vault</b><span>PBKDF2-SHA-384 ×600k</span><b>Crypto engine</b><span>${BUILTIN_CRYPTO ? "Raazdar built-in (audited @noble)" : "Browser built-in"}</span><b>Prekey age</b><span>${Math.round((Date.now() - cur.created) / 3600e3)} h (rotates daily)</span><b>App code</b><span>${NATIVE ? "Bundled in the app ✓" : "Loaded from server"}</span><b>Screenshots</b><span>${NATIVE ? "Blocked ✓" : "Not blockable in a browser"}</span><b>Cover traffic</b><span>${S.settings.cover !== false ? "On ✓" : "Off"}</span><b>Connection</b><span>${location.hostname.endsWith(".onion") ? "Tor onion service ✓" : TOR_ON() ? "Through Tor (Hide my IP) ✓" : "⚠ Not via Tor"}</span></div>
     <p class="small"><b>Sealed sender:</b> the server can't see who sent a message. <b>Padding:</b> it can't tell how long a message is. <b>Cover traffic:</b> it can't tell when you're really chatting.</p>
     <p class="muted small">No app can protect you if your phone itself is hacked, if someone sees your screen, or if the person you're messaging shares your messages.</p>`,
     [["Close", () => {}]]);
+  shieldMode().then((m) => { const e = $("#sec-calls"); if (e && !m) e.textContent = "Standard DTLS-SRTP (this device can't add the post-quantum layer)"; });
 }
 
 // ---------------- offline Bluetooth mesh (Android app) ----------------
@@ -2701,8 +2702,83 @@ function getTurn() {
 }
 // Audit 2026-11 L1: only ever call through the relay, so a misconfigured or tampered server can't make us reveal our IP.
 const relayOk = (cfg) => cfg.relay === true || /^(localhost|127\.0\.0\.1)$/.test(new URL(BASE()).hostname);
-async function newPC(cfg) {
-  const pc = new RTCPeerConnection({ iceServers: cfg.iceServers || [], iceTransportPolicy: cfg.relay === true ? "relay" : "all" });
+// ---------------- post-quantum call shield ----------------
+// WebRTC sets up call encryption (DTLS-SRTP) with classical elliptic-curve keys, which a future quantum computer
+// could break in a recording. So every audio and video frame is encrypted AGAIN (AES-256-GCM) with a fresh
+// 256-bit key made for this call only. That key travels inside our end-to-end encrypted messages, which are
+// hybrid ML-KEM-768 + P-384, so it is as safe as the messages themselves. Both phones must support it; if the
+// other phone is older, the call still works with standard encryption and the screen says so.
+let shieldProbe = null;
+const SHIELD_LEGACY = () => !!(window.RTCRtpSender && "createEncodedStreams" in RTCRtpSender.prototype);
+function shieldMode() { // "script" (worker, modern browsers), "legacy" (Android WebView), or "" (not possible here)
+  if (shieldProbe) return shieldProbe;
+  const fall = () => (SHIELD_LEGACY() ? "legacy" : "");
+  shieldProbe = new Promise((res) => {
+    if (!window.RTCRtpScriptTransform) return res(fall());
+    let w; try { w = new Worker("/callshield.js"); } catch { return res(fall()); }
+    const t = setTimeout(() => { try { w.terminate(); } catch {} res(fall()); }, 2000);
+    w.onmessage = (e) => { if (e.data && e.data.pong) { clearTimeout(t); w.terminate(); res("script"); } };
+    w.onerror = () => { clearTimeout(t); try { w.terminate(); } catch {} res(fall()); };
+    w.postMessage({ ping: 1 });
+  });
+  return shieldProbe;
+}
+const shieldKey = () => b64(rand(32));
+const okShieldKey = (k) => typeof k === "string" && /^[A-Za-z0-9+/]{43}=$/.test(k);
+function makeShield(mode, keyB64) {
+  const raw = unb64(keyB64), sh = { mode, on: false, st: { enc: 0, dec: 0, bad: 0 }, ck: null, w: null };
+  if (mode === "script") { sh.w = new Worker("/callshield.js"); sh.w.postMessage({ key: raw }); }
+  else sh.ck = subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  const head = (f) => (f.type === "key" ? 10 : f.type === "delta" ? 3 : 1); // VP8 key/delta frame, or audio
+  const seal = async (f, c) => {
+    if (sh.on) {
+      const d = new Uint8Array(f.data), h = Math.min(head(f), d.length), iv = rand(12);
+      const ct = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv, additionalData: d.subarray(0, h) }, await sh.ck, d.subarray(h)));
+      const out = new Uint8Array(h + ct.length + 12); out.set(d.subarray(0, h)); out.set(ct, h); out.set(iv, h + ct.length); f.data = out.buffer; sh.st.enc++;
+    }
+    c.enqueue(f);
+  };
+  const open = async (f, c) => {
+    if (sh.on) {
+      const d = new Uint8Array(f.data), h = head(f);
+      if (d.length < h + 28) { sh.st.bad++; return; }
+      try {
+        const pt = new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: d.subarray(d.length - 12), additionalData: d.subarray(0, h) }, await sh.ck, d.subarray(h, d.length - 12)));
+        const out = new Uint8Array(h + pt.length); out.set(d.subarray(0, h)); out.set(pt, h); f.data = out.buffer; sh.st.dec++;
+      } catch { sh.st.bad++; return; }
+    }
+    c.enqueue(f);
+  };
+  const legacy = (x, side) => { try { const s = x.createEncodedStreams(); s.readable.pipeThrough(new TransformStream({ transform: side === "send" ? seal : open })).pipeTo(s.writable).catch(() => {}); } catch {} };
+  sh.cfg = () => (mode === "legacy" ? { encodedInsertableStreams: true } : {});
+  sh.send = (s, pc) => {
+    if (!s.__rz) { s.__rz = 1; if (mode === "script") s.transform = new RTCRtpScriptTransform(sh.w, { side: "send" }); else legacy(s, "send"); }
+    const t = pc && pc.getTransceivers().find((x) => x.sender === s); if (t) sh.recv(t.receiver); // the matching receiver gets its shield before any media arrives
+  };
+  sh.recv = (r) => { if (r.__rz) return; r.__rz = 1; if (mode === "script") r.transform = new RTCRtpScriptTransform(sh.w, { side: "recv" }); else legacy(r, "recv"); };
+  sh.setOn = (v, ok) => { sh.on = !!v; sh.ok = !!(v && ok); if (sh.w) sh.w.postMessage({ on: sh.on }); }; // ok: both phones confirmed it
+  sh.setOn(true); // encrypt from the first frame: media can start before the answer arrives (the answer switches it off for an older phone)
+  sh.stats = () => (!sh.w ? Promise.resolve({ ...sh.st }) : new Promise((res) => { const f = (e) => { if (e.data && e.data.stats) { sh.w.removeEventListener("message", f); res(e.data.stats); } }; sh.w.addEventListener("message", f); sh.w.postMessage({ stats: 1 }); setTimeout(() => res({ ...sh.st }), 1500); }));
+  sh.wipe = () => { sh.on = false; sh.ck = null; if (sh.w) { try { sh.w.postMessage({ wipe: 1 }); sh.w.terminate(); } catch {} sh.w = null; } };
+  return sh;
+}
+// Frames are encrypted whole except a few header bytes, which only VP8 handles safely, so a shielded call
+// prefers VP8 for video (every phone and browser supports it).
+function preferVP8(pc) {
+  try {
+    const caps = RTCRtpReceiver.getCapabilities && RTCRtpReceiver.getCapabilities("video"); if (!caps) return;
+    const vp8 = caps.codecs.filter((c) => /vp8/i.test(c.mimeType)), rest = caps.codecs.filter((c) => !/vp8|h264|vp9|av1|h265/i.test(c.mimeType));
+    if (!vp8.length) return;
+    for (const t of pc.getTransceivers()) if (t.receiver && t.receiver.track && t.receiver.track.kind === "video" && t.setCodecPreferences) t.setCodecPreferences([...vp8, ...rest]);
+  } catch {}
+}
+function shieldUI() { // the call screen says which kind of encryption this call has
+  const e = document.querySelector("#call .call-e2e"); if (!e || !call || e.querySelector(".callcode")) return;
+  e.innerHTML = call.sh && call.sh.ok ? "🔐 Post-quantum encrypted call · relayed, IP hidden" : e.dataset.orig || e.innerHTML;
+}
+async function newPC(cfg, sh) {
+  const pc = new RTCPeerConnection({ iceServers: cfg.iceServers || [], iceTransportPolicy: cfg.relay === true ? "relay" : "all", ...(sh ? sh.cfg() : {}) });
+  if (sh) pc.addEventListener("track", (e) => sh.recv(e.receiver));
   pc.ontrack = (e) => {
     const v = $("#call-remote"); if (!v) return;
     const st = e.streams[0];
@@ -2817,11 +2893,15 @@ async function startCall(video) {
   const id = rid(12);
   call = { id, peer: c.id, video, out: true, stream, t0: 0, speaker: !!video };
   applyAudioRoute();
-  call.pc = await newPC(cfg); stream.getTracks().forEach((t) => call.pc.addTrack(t, stream));
+  const mode = await shieldMode(), pq = mode ? shieldKey() : "";
+  if (!call || call.id !== id) { stream.getTracks().forEach((t) => t.stop()); return; }
+  call.sh = pq ? makeShield(mode, pq) : null;
+  call.pc = await newPC(cfg, call.sh); stream.getTracks().forEach((t) => { const s = call.pc.addTrack(t, stream); if (call.sh) call.sh.send(s, call.pc); });
+  if (call.sh) preferVP8(call.pc);
   showCall("Calling…", false);
   await call.pc.setLocalDescription(await call.pc.createOffer()); await iceDone(call.pc);
   if (!call || call.id !== id) return;
-  try { await callSignal(c, { t: "offer", id, video, sdp: call.pc.localDescription.sdp, ts: Date.now(), name: S.me.name }); } catch { return endCall("Couldn't place the call"); }
+  try { await callSignal(c, { t: "offer", id, video, sdp: call.pc.localDescription.sdp, ts: Date.now(), name: S.me.name, ...(pq ? { pq } : {}) }); } catch { return endCall("Couldn't place the call"); }
   setCallStatus("Calling…"); // becomes "Ringing…" when their phone says it's ringing (like WhatsApp)
   call.timeout = setTimeout(() => { if (call && call.id === id && !call.t0) { callSignal(c, { t: "end", id }).catch(() => {}); endCall("No answer"); } }, 45000);
 }
@@ -2838,7 +2918,7 @@ function onCallSignal(c, b) {
       callLog(c, { out: false, video: !!b.video, cst: "missed" });
       return;
     }
-    call = { id, peer: c.id, video: !!b.video, out: false, offer: String(b.sdp || "").slice(0, 20000), t0: 0 };
+    call = { id, peer: c.id, video: !!b.video, out: false, offer: String(b.sdp || "").slice(0, 20000), t0: 0, pq: okShieldKey(b.pq) ? b.pq : "" };
     showCall(`Incoming ${kind}`, true); ringStart(); notify(`Incoming ${kind}`);
     if (wakeAnswer > Date.now()) { wakeAnswer = 0; setTimeout(() => { if (call && call.id === id && !call.t0) acceptCall(); }, 300); } // "Answer" was tapped on the notice
     else if (document.hidden && NATIVE && NATIVE.callNote) try { NATIVE.callNote(true); } catch {}
@@ -2847,7 +2927,7 @@ function onCallSignal(c, b) {
     return;
   }
   if (!call || call.id !== id || call.peer !== c.id) return;
-  if (b.t === "answer" && call.out && call.pc) { setCallStatus("Connecting…"); call.pc.setRemoteDescription({ type: "answer", sdp: String(b.sdp || "").slice(0, 20000) }).catch(() => endCall("Call failed")); }
+  if (b.t === "answer" && call.out && call.pc) { setCallStatus("Connecting…"); if (call.sh) { call.sh.setOn(b.pq === 1, true); shieldUI(); } call.pc.setRemoteDescription({ type: "answer", sdp: String(b.sdp || "").slice(0, 20000) }).catch(() => endCall("Call failed")); }
   else if (b.t === "ringing" && call.out && !call.t0 && !call.rang) { call.rang = true; if (!call.pc || call.pc.connectionState !== "connected") { setCallStatus("Ringing…"); ringBackStart(); } }
   else if (b.t === "decline") endCall("Declined");
   else if (b.t === "busy") endCall("Busy on another call");
@@ -2864,13 +2944,17 @@ async function acceptCall() {
   if (!media) { showCall(`Incoming ${call.video ? "video" : "voice"} call`, true); setCallStatus("Allow the microphone, then tap Accept"); return; } // keep the call waiting (it still ends after 45 s)
   call.stream = media.stream; call.video = media.video;
   call.speaker = !!call.video; applyAudioRoute();
-  call.pc = await newPC(cfg); call.stream.getTracks().forEach((t) => call.pc.addTrack(t, call.stream));
-  showCall("Connecting…", false);
+  const mode = call.pq ? await shieldMode() : "";
+  if (!call || call.id !== id) { media.stream.getTracks().forEach((t) => t.stop()); return; }
+  call.sh = mode ? makeShield(mode, call.pq) : null; if (call.sh) call.sh.setOn(true, true);
+  call.pc = await newPC(cfg, call.sh); call.stream.getTracks().forEach((t) => { const s = call.pc.addTrack(t, call.stream); if (call.sh) call.sh.send(s, call.pc); });
+  showCall("Connecting…", false); shieldUI();
   try {
     await call.pc.setRemoteDescription({ type: "offer", sdp: call.offer });
+    if (call.sh) preferVP8(call.pc);
     await call.pc.setLocalDescription(await call.pc.createAnswer()); await iceDone(call.pc);
     if (!call || call.id !== id) return;
-    await callSignal(c, { t: "answer", id, sdp: call.pc.localDescription.sdp });
+    await callSignal(c, { t: "answer", id, sdp: call.pc.localDescription.sdp, ...(call.sh ? { pq: 1 } : {}) });
   } catch { endCall("Call failed"); }
 }
 // Call code: both phones turn the two encryption fingerprints of THIS call into 4 pictures. If you both see the
@@ -2889,7 +2973,7 @@ async function callCode() {
 function onCallConnected() {
   if (!call || call.t0) return;
   callSound(); setTimeout(callSound, 1500); // make sure the other person's voice is playing
-  callCode().then((code) => { const e = document.querySelector("#call .call-e2e"); if (e && code && call) { e.innerHTML = `🔒 Call code <b class="callcode">${code}</b><small>Read the pictures to each other. Same on both screens = no one in the middle.</small>`; } });
+  callCode().then((code) => { const e = document.querySelector("#call .call-e2e"); if (e && code && call) { e.innerHTML = `${call.sh && call.sh.ok ? "🔐 Post-quantum · " : "🔒 "}Call code <b class="callcode">${code}</b><small>Read the pictures to each other. Same on both screens = no one in the middle.</small>`; } });
   clearTimeout(call.timeout); call.t0 = Date.now(); $("#call").classList.add("live"); ringBackStop();
   applyAudioRoute(); setTimeout(applyAudioRoute, 800);
   call.tick = setInterval(() => { setCallStatus(fmtDur((Date.now() - call.t0) / 1000)); if (!$("#call-pill").classList.contains("hidden")) syncPill(); }, 1000); setCallStatus("0:00");
@@ -2917,6 +3001,7 @@ function endCall(text, missed) {
   ringStop(); ringBackStop(); clearTimeout(k.timeout); clearInterval(k.tick);
   try { k.stream && k.stream.getTracks().forEach((t) => t.stop()); } catch {}
   try { k.pc && k.pc.close(); } catch {}
+  try { k.sh && k.sh.wipe(); } catch {}
   applyAudioRoute();
   const cst = k.t0 ? "ok" : missed ? "missed" : k.out ? (text === "No answer" ? "noanswer" : text === "Declined" ? "declined" : /busy/i.test(text || "") ? "busy" : "cancelled") : "declined";
   if (S && conv(k.peer)) callLog(conv(k.peer), { out: k.out, video: k.video, dur: k.t0 ? (Date.now() - k.t0) / 1000 : 0, cst });
@@ -4601,23 +4686,28 @@ async function startGroupCall(video) {
   if (g.members.length > max) return toast(`Group ${video ? "video" : "voice"} calls work with up to ${max} people. This group has ${g.members.length}.`);
   const cfg = await getTurn(); if (cfg.error || !relayOk(cfg)) return toast("Calls aren't available right now");
   let stream; try { stream = await getMedia(video); } catch { return toast("Microphone or camera access was blocked"); }
-  gcall = { gid: g.gid, id: rid(12), video, stream, cfg, peers: new Map(), joined: new Set([S.me.id]), out: true, t0: 0 };
+  const mode = await shieldMode();
+  gcall = { gid: g.gid, id: rid(12), video, stream, cfg, peers: new Map(), joined: new Set([S.me.id]), out: true, t0: 0, mode, pq: mode ? shieldKey() : "" };
   showGroupCall("Ringing…");
-  for (const uid of others(g)) gSig(uid, { t: "ring", gid: g.gid, id: gcall.id, video, name: S.me.name, ts: Date.now() });
+  for (const uid of others(g)) gSig(uid, { t: "ring", gid: g.gid, id: gcall.id, video, name: S.me.name, ts: Date.now(), ...(gcall.pq ? { pq: gcall.pq } : {}) });
   gcall.timeout = setTimeout(() => { if (gcall && gcall.joined.size < 2) leaveGroupCall("No one answered"); }, 45000);
 }
 async function acceptGroupCall() {
   if (!gcall || gcall.stream) return; ringStop();
   const cfg = await getTurn(); if (cfg.error || !relayOk(cfg)) return leaveGroupCall("Couldn't connect");
   try { gcall.stream = await getMedia(gcall.video); } catch { return leaveGroupCall("Microphone or camera access was blocked"); }
+  gcall.mode = gcall.pq ? await shieldMode() : ""; if (!gcall) return;
   gcall.cfg = cfg; gcall.joined.add(S.me.id); showGroupCall("Connecting…");
   const g = conv(gcall.gid); for (const uid of others(g)) gSig(uid, { t: "join", gid: gcall.gid, id: gcall.id });
 }
 async function gPeer(uid) { // one encrypted connection per other person
   let p = gcall.peers.get(uid); if (p) return p;
-  const pc = new RTCPeerConnection({ iceServers: gcall.cfg.iceServers || [], iceTransportPolicy: gcall.cfg.relay === true ? "relay" : "all" });
-  p = { pc, stream: null }; gcall.peers.set(uid, p);
-  gcall.stream.getTracks().forEach((t) => pc.addTrack(t, gcall.stream));
+  const sh = gcall.mode && gcall.pq ? makeShield(gcall.mode, gcall.pq) : null; // same post-quantum shield as 1:1 calls, per person
+  const pc = new RTCPeerConnection({ iceServers: gcall.cfg.iceServers || [], iceTransportPolicy: gcall.cfg.relay === true ? "relay" : "all", ...(sh ? sh.cfg() : {}) });
+  p = { pc, stream: null, sh }; gcall.peers.set(uid, p);
+  if (sh) pc.addEventListener("track", (e) => sh.recv(e.receiver));
+  gcall.stream.getTracks().forEach((t) => { const s = pc.addTrack(t, gcall.stream); if (sh) sh.send(s, pc); });
+  if (sh) preferVP8(pc);
   pc.ontrack = (e) => { p.stream = e.streams[0]; renderGroupTiles(); };
   pc.onconnectionstatechange = () => {
     if (!gcall) return;
@@ -4628,14 +4718,14 @@ async function gPeer(uid) { // one encrypted connection per other person
 }
 async function gOffer(uid) {
   const p = await gPeer(uid); await p.pc.setLocalDescription(await p.pc.createOffer()); await iceDone(p.pc);
-  if (gcall) gSig(uid, { t: "offer", gid: gcall.gid, id: gcall.id, sdp: p.pc.localDescription.sdp });
+  if (gcall) gSig(uid, { t: "offer", gid: gcall.gid, id: gcall.id, sdp: p.pc.localDescription.sdp, ...(p.sh ? { pq: 1 } : {}) });
 }
 async function onGroupCallSignal(from, b) {
   const g = (S.groups || {})[b.gid]; if (!g || !g.members.includes(from) || !g.members.includes(S.me.id) || typeof b.id !== "string") return;
   if (b.t === "ring") {
     if (Date.now() - (+b.ts || 0) > 60000) return;
     if (gcall || call || !CALL_OK()) { sysMsg(g.gid, `📞 Missed group ${b.video ? "video" : "voice"} call from ${memberName(from)}`); persist(); renderList(); if (current === g.gid) renderMessages(); return; }
-    gcall = { gid: g.gid, id: b.id, video: !!b.video, stream: null, peers: new Map(), joined: new Set([from]), out: false, t0: 0, from };
+    gcall = { gid: g.gid, id: b.id, video: !!b.video, stream: null, peers: new Map(), joined: new Set([from]), out: false, t0: 0, from, pq: okShieldKey(b.pq) ? b.pq : "" };
     showGroupCall(`${memberName(from)} is calling the group`, true); ringStart(); notify("Incoming group call");
     gcall.timeout = setTimeout(() => { if (gcall && !gcall.stream) { sysMsg(g.gid, `📞 Missed group call from ${memberName(from)}`); leaveGroupCall(); } }, 45000);
     return;
@@ -4650,18 +4740,19 @@ async function onGroupCallSignal(from, b) {
   }
   if (b.t === "offer" && gcall.stream && typeof b.sdp === "string") {
     gcall.joined.add(from); const p = await gPeer(from);
+    if (p.sh) p.sh.setOn(b.pq === 1, true); // both sides must have it, or neither uses it
     await p.pc.setRemoteDescription({ type: "offer", sdp: b.sdp.slice(0, 20000) });
     await p.pc.setLocalDescription(await p.pc.createAnswer()); await iceDone(p.pc);
-    gSig(from, { t: "answer", gid: gcall.gid, id: gcall.id, sdp: p.pc.localDescription.sdp }); return;
+    gSig(from, { t: "answer", gid: gcall.gid, id: gcall.id, sdp: p.pc.localDescription.sdp, ...(p.sh && p.sh.ok ? { pq: 1 } : {}) }); renderGroupTiles(); return;
   }
-  if (b.t === "answer" && typeof b.sdp === "string") { const p = gcall.peers.get(from); if (p && p.pc.signalingState === "have-local-offer") await p.pc.setRemoteDescription({ type: "answer", sdp: b.sdp.slice(0, 20000) }); return; }
+  if (b.t === "answer" && typeof b.sdp === "string") { const p = gcall.peers.get(from); if (p && p.pc.signalingState === "have-local-offer") { if (p.sh) p.sh.setOn(b.pq === 1, true); await p.pc.setRemoteDescription({ type: "answer", sdp: b.sdp.slice(0, 20000) }); renderGroupTiles(); } return; }
   if (b.t === "leave") { const p = gcall.peers.get(from); if (p) try { p.pc.close(); } catch {} gcall.peers.delete(from); gcall.joined.delete(from); renderGroupTiles(); if (!gcall.stream && from === gcall.from) leaveGroupCall(); else if (gcall.stream && gcall.joined.size < 2 && gcall.t0) leaveGroupCall("Everyone left"); }
 }
 function leaveGroupCall(text) {
   const k = gcall; if (!k) return; gcall = null; ringStop(); ringBackStop(); clearTimeout(k.timeout); clearInterval(k.tick);
   const g = conv(k.gid);
   if (k.stream && g) for (const uid of others(g)) gSig(uid, { t: "leave", gid: k.gid, id: k.id });
-  for (const p of k.peers.values()) try { p.pc.close(); } catch {}
+  for (const p of k.peers.values()) { try { p.pc.close(); } catch {} try { p.sh && p.sh.wipe(); } catch {} }
   try { k.stream && k.stream.getTracks().forEach((t) => t.stop()); } catch {}
   if (g && (k.t0 || k.out)) { sysMsg(k.gid, `${k.video ? "🎥" : "📞"} Group ${k.video ? "video" : "voice"} call${k.t0 ? " · " + fmtDur((Date.now() - k.t0) / 1000) : " · " + (text || "ended")}`); persist(); renderList(); if (current === k.gid) renderMessages(); }
   const el = $("#gcall"); if (el) el.remove(); if (text) toast(text);
@@ -4692,6 +4783,8 @@ function renderGroupTiles() {
   const people = gcall.stream ? [S.me.id, ...[...gcall.joined].filter((x) => x !== S.me.id)] : [gcall.from]; // ringing: just the caller
   grid.className = "gc-grid n" + Math.min(people.length, 8);
   const sig = people.join(",") + "|" + people.map((u) => ((gcall.peers.get(u) || {}).stream ? 1 : 0)).join("");
+  const ps = [...gcall.peers.values()], e2e = document.querySelector("#gcall .call-e2e");
+  if (e2e) e2e.textContent = ps.length && ps.every((p) => p.sh && p.sh.ok) ? "🔐 Group call · post-quantum encrypted · relayed, IPs hidden" : "🔒 Group call · end-to-end encrypted · relayed, IPs hidden";
   if (grid.dataset.sig === sig) return; grid.dataset.sig = sig; // only rebuild when someone joins, leaves or connects
   grid.innerHTML = people.map((uid) => `<div class="gc-tile" data-u="${uid}">${gcall.video ? `<video autoplay playsinline ${uid === S.me.id ? "muted" : ""}></video>` : `<audio autoplay></audio>`}<div class="gc-av">${identicon(uid)}</div><span class="gc-name">${esc(uid === S.me.id ? "You" : memberName(uid))}${uid !== S.me.id && !(gcall.peers.get(uid) || {}).stream ? " · connecting" : ""}</span></div>`).join("");
   for (const t of grid.querySelectorAll(".gc-tile")) {

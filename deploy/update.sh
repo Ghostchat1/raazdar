@@ -63,6 +63,12 @@ systemctl daemon-reload
 systemctl restart ghostchat
 systemctl is-enabled --quiet raazdar-demo 2>/dev/null && systemctl restart raazdar-demo || true # the private demo server, if installed
 sleep 2
+# Post-quantum HTTPS: Caddy 2.10 and newer offer the hybrid X25519MLKEM768 key exchange to browsers by default.
+if command -v caddy >/dev/null; then
+  CV=$(caddy version 2>/dev/null | grep -oE '^v?[0-9]+\.[0-9]+' | tr -d v)
+  if [ -n "$CV" ] && [ "$(printf '%s\n' 2.10 "$CV" | sort -V | head -1)" = "2.10" ]; then echo "✅ Post-quantum HTTPS on (Caddy $CV)"
+  else echo "⚠️  Caddy ${CV:-?} is older than 2.10, so HTTPS isn't post-quantum yet. Fix: apt-get update && apt-get install -y caddy && systemctl restart caddy"; fi
+fi
 if systemctl is-active --quiet ghostchat; then
   echo "✅ Raazdar updated: v$(grep -oE 'APP_VER = "Raazdar [0-9.]+' $APP/public/app.js | grep -oE '[0-9.]+$')"
   sleep 1
