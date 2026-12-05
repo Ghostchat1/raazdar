@@ -59,6 +59,7 @@
 <tr><td>Who sent a message (sealed sender)</td><td class="yes">Yes</td><td>Every envelope gets its own fresh ML-KEM-768 encapsulation and one-time P-384 key, so a recording doesn't reveal the sender later either.</td></tr>
 <tr><td>Voice, video and group calls</td><td class="yes">Yes, new in 7.10</td><td>Every frame is encrypted again with AES-256-GCM using a fresh key made for that call, sent inside the post-quantum chat. Older app versions fall back to standard call encryption, and the call screen says which one you have.</td></tr>
 <tr><td>Photos, files, voice notes</td><td class="yes">Yes</td><td>Each file has its own AES-256 key, sent inside a post-quantum message.</td></tr>
+<tr><td>The connection to our server (HTTPS)</td><td class="yes">Yes</td><td>Our web server offers the hybrid X25519MLKEM768 key exchange, which current Chrome, Edge, Firefox and Safari use automatically. Older browsers fall back to the classic exchange; your messages are end-to-end encrypted either way.</td></tr>
 <tr><td>Your phone's vault and backups</td><td class="yes">Yes</td><td>AES-256 with your passcode. Quantum computers don't meaningfully weaken 256-bit AES.</td></tr>
 <tr><td>Proving an ID is genuine (signatures)</td><td class="part">Not yet</td><td>Classic P-384, as in iMessage PQ3 and Signal: a signature can't be attacked later from a recording. ML-DSA signatures are planned.</td></tr>
 </tbody></table></div>

@@ -462,7 +462,7 @@ Plain answers to "what if…", including the cases where no app can help.
 
  Someone takes over our server and tries to push a fake app update Yes, in the Android and iPhone apps Updates are only installed if they're signed with Raazdar's update key, which is kept on GitHub and never on the server. The app checks the signature and every file, refuses older versions, and goes back to its built-in version if a new one fails to start. 
 
- Your internet provider or Wi-Fi owner watches your traffic Yes Everything is encrypted. They can see that you connect to Raazdar, unless you use the Tor address. 
+ Your internet provider or Wi-Fi owner watches your traffic Yes Everything is encrypted, and the connection to our server uses post-quantum HTTPS (X25519MLKEM768) with current browsers and the Android and desktop apps. They can see that you connect to Raazdar, unless you use the Tor address. 
 
  Police get both people's internet records (IPDR) from the mobile operator Partly By law, operators keep a record of when your phone connects to which server, for two years. These records never show what was said or written. Messages travel on a connection that stays open, so they are hard to match, and with Hide my IP the records show only Tor. Calls can't go through Tor: if both phones are watched, a call that starts and ends at the same moment on both can suggest the two were talking. 
 
@@ -553,6 +553,8 @@ Nothing you use has been shown to be broken. But the direction is clear: encrypt
  Voice, video and group calls Yes, new in 7.10 Every frame is encrypted again with AES-256-GCM using a fresh key made for that call, sent inside the post-quantum chat. Older app versions fall back to standard call encryption, and the call screen says which one you have. 
 
  Photos, files, voice notes Yes Each file has its own AES-256 key, sent inside a post-quantum message. 
+
+ The connection to our server (HTTPS) Yes Our web server offers the hybrid X25519MLKEM768 key exchange, which current Chrome, Edge, Firefox and Safari use automatically. Older browsers fall back to the classic exchange; your messages are end-to-end encrypted either way. 
 
  Your phone's vault and backups Yes AES-256 with your passcode. Quantum computers don't meaningfully weaken 256-bit AES. 
 
