@@ -18,7 +18,7 @@
 // although Tor already encrypts and authenticates .onion connections. There we use our bundled,
 // audited implementation (pq.js), which is byte-for-byte compatible with the browser's own.
 const IS_ONION = /\.onion$/i.test(location.hostname);
-const APP_VER = "Raazdar 7.10.0"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
+const APP_VER = "Raazdar 7.10.1"; // the one place the version lives (server, update script and error screen read it); bump sw.js cache too
 const BUILTIN_CRYPTO = !crypto.subtle && IS_ONION && !!(self.PQ && self.PQ.subtle);
 const subtle = crypto.subtle || (BUILTIN_CRYPTO ? self.PQ.subtle : undefined);
 const $ = (s) => document.querySelector(s);
@@ -1377,7 +1377,7 @@ function headerFor(c) {
 }
 function openChat(id) {
   if (current !== id) { endSelect(); cancelReply(); closeFind(); seen = new Set(); seenFor = null; }
-  const c = conv(id);
+  const c = conv(id); if (!c) return;
   if (current !== id) { const real = msgs(id).filter((m) => !m.sys && !m.me); unreadN = Math.min(c.unread || 0, real.length); unreadMark = unreadN ? real[real.length - unreadN].mid : null; }
   current = id; c.unread = 0; c.mention = false; persist();
   $("#main").classList.add("in-chat"); $("#no-chat").classList.add("hidden"); $("#chat").classList.remove("hidden");
@@ -2286,7 +2286,7 @@ async function addContact(raw) {
   const id = m[0].replace(/-/g, "").match(/.{4}/g).join("-");
   if (id === S.me.id) throw new Error("That's your own ID");
   if (S.staffMode && !S.contacts[id] && !(S.hidden || {})[id]) throw new Error("Staff accounts can only message people who have messaged them first");
-  if (!S.contacts[id]) { S.contacts[id] = { id, ...(await fetchVerifiedKeys(id)), name: "", request: false, timer: 0, unread: 0, added: Date.now() }; persist(); }
+  if (!S.contacts[id]) { const keys = await fetchVerifiedKeys(id); if (!S.contacts[id]) { S.contacts[id] = { id, ...keys, name: "", request: false, timer: 0, unread: 0, added: Date.now() }; persist(); } } // fetch first: S may be replaced while we wait
   renderList(); openChat(id);
 }
 function newChatDialog() {
